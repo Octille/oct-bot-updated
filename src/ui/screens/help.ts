@@ -33,10 +33,11 @@ const EXAMPLES: Record<string, string> = {
   rolepanel: '/rolepanel create channel:#roles title:Pick your colours role:@Red',
 };
 
-/** The public legal pages (github.com/Octille/oct-bot-legal) and the contact line, on every help page. */
+/** The website and its legal pages (github.com/Octille/octbot-website) and the contact line, on every help page. */
 const LEGAL_LINKS = [
-  { label: 'Terms', url: 'https://octille.github.io/oct-bot-legal/TERMS_OF_SERVICE.html' },
-  { label: 'Privacy', url: 'https://octille.github.io/oct-bot-legal/PRIVACY_POLICY.html' },
+  { label: 'Website', url: 'https://octbot.xyz' },
+  { label: 'Terms', url: 'https://octbot.xyz/terms' },
+  { label: 'Privacy', url: 'https://octbot.xyz/privacy' },
 ];
 const CONTACT = 'Questions or data requests: octbotdiscord@gmail.com';
 

@@ -361,14 +361,15 @@ describe('icon set', () => {
 });
 
 describe('help', () => {
-  it('links the Terms and Privacy pages and gives the contact address on every page', () => {
+  it('links the website, Terms and Privacy pages and gives the contact address on every page', () => {
     for (const path of ['help', 'help.music']) {
       const payload = render(path, { owner: OWNER, origin: 'c', profile: players.newbie!, userName: 'Oct' });
       const last = payload.components.at(-1)!.toJSON().components;
       const links = last.filter((c) => c.type === ComponentType.Button && c.style === ButtonStyle.Link).map((c) => 'url' in c && c.url);
       expect(links, path).toEqual([
-        'https://octille.github.io/oct-bot-legal/TERMS_OF_SERVICE.html',
-        'https://octille.github.io/oct-bot-legal/PRIVACY_POLICY.html',
+        'https://octbot.xyz',
+        'https://octbot.xyz/terms',
+        'https://octbot.xyz/privacy',
       ]);
       expect(payload.embeds[0]!.toJSON().footer?.text, path).toContain('octbotdiscord@gmail.com');
     }
