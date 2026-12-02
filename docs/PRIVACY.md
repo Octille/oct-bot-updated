@@ -19,7 +19,9 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 - Moderation records made by that server's moderators with OctBot: warnings (the reason they typed, who gave it and when) and case numbers.
 - Role panels and the role each button gives.
 
-**Messages and member lists.** OctBot doesn't read the text of your messages and doesn't download servers' member lists (it doesn't ask Discord for either). It only notices *that* you sent a message, for chat XP (at most once a minute), and who you mentioned, to point out AFK members. The only text it saves is what you type into its own commands, such as warning reasons and AFK notes.
+**Messages and member lists.** OctBot doesn't download servers' member lists. Apart from TTS mode (below), it doesn't read the text of your messages: it only notices *that* you sent a message, for chat XP (at most once a minute), and who you mentioned, to point out AFK members. The only text it saves is what you type into its own commands, such as warning reasons and AFK notes.
+
+**TTS (text-to-speech) mode.** When a server uses TTS mode, OctBot reads out messages typed by members who are in its voice channel, in that voice channel's text chat (or a channel the server's admins chose). Each message is converted to speech and then immediately discarded. Message text is never stored, logged or used for anything else. OctBot only remembers your TTS choices, such as opting out or the voice you picked. You can opt out at any time with `/tts me off`, and a server's admins can turn TTS off for their server.
 
 **Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server. Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
 
