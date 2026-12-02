@@ -48,10 +48,13 @@ export class VoiceStatusBook {
     }
   }
 
-  /** Empty, or still the text we set. */
+  /**
+   * Empty, still the text we set, or a status we set earlier and lost track of (it starts with our
+   * icon: after a restart, or a forced disconnect where it couldn't be cleared).
+   */
   free(channelId: string): boolean {
     const now = this.current.get(channelId) ?? null;
-    return !now || now === this.ours.get(channelId);
+    return !now || now === this.ours.get(channelId) || looksLikeOurs(now);
   }
 }
 
@@ -136,9 +139,14 @@ export async function clearNowPlaying(client: Client, guildId: string): Promise<
   }
 }
 
-/** Our icon at the start of a status: how a status we set before a restart is recognised. */
+/**
+ * Our icon at the start of a status: how a status we set before a restart or a forced disconnect is
+ * recognised. Our music or TTS icon (by emoji name, so a re-uploaded icon still counts), or the
+ * fallbacks 🎵 / 🎙️. A status starting with anything else is someone else's and is never touched.
+ */
 export function looksLikeOurs(status: string | null | undefined): boolean {
-  return !!status && (status.startsWith(`${titleIcon('music')} `) || status.startsWith('🎵 ') || status === ttsStatusText() || status === ttsStatusText('🎙️'));
+  if (!status) return false;
+  return status.startsWith(`${titleIcon('music')} `) || /^<a?:oi_(music|tts)_\w+:\d+> /.test(status) || status.startsWith('🎵 ') || status.startsWith('🎙️ ');
 }
 
 /**

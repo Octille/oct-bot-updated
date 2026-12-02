@@ -14,7 +14,7 @@ The server's single voice connection (one Lavalink player) is in one of two mode
 | `/tts off` | Leaves TTS mode (the `/leave` rule). The bot stays connected and the music idle timer starts |
 
 - **Panel:** TTS mode posts a small panel: "🎙️ TTS mode · reading #channel", with a Leave button and a "use `/play` for music" hint. The music panel gets a "🎵 Music mode" line.
-- **Voice channel status:** "🎙️ TTS mode", set through the existing `voiceStatus.ts` rules (never overwrites someone else's status; cleared on leave).
+- **Voice channel status:** "🎙️ TTS mode", set through the existing `voiceStatus.ts` rules (never overwrites someone else's status; cleared on leave). If someone disconnects the bot by hand, the status can't be cleared (Discord needs the bot in the channel); it's fixed the next time the bot joins that channel, or by the startup cleanup (see PLAN.md, music).
 - **Auto-leave:** both modes leave immediately when everyone leaves (`checkAlone`, unchanged). TTS mode has no quiet timeout: it stays as long as people are in the channel.
 - **Music hooks:** TTS clips are tagged `userData.tts`, and every music hook ignores them or is gated off in TTS mode:
   - `trackStart` (panel, history, now-playing status)

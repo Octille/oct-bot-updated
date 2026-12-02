@@ -185,6 +185,7 @@ Trade, duel, heist lobbies and crash rounds are short-lived, so they live in mem
   - **Before monetizing:** re-check SoundCloud's API terms (Lavalink streams SoundCloud without a registered SoundCloud app) and Spotify's developer terms (using Spotify metadata to find songs elsewhere). Premium music perks stay features only (24/7 for the normal queue, saved playlists, filters), never playback itself: playback is never charged for. Re-check YouTube's terms too before monetizing anything near music.
   - A Components V2 now-playing panel (album art, requester, time + emoji progress bar, 11 pieces) refreshed every 15s while playing (global edit cap; stops once 10+ newer messages bury it), with Back / Play-Pause / Skip / Loop / Controls; Controls opens volume, shuffle, queue, seek and stop privately.
   - Never mention YouTube in `/help`, the bot description or directory listings.
+  - **Voice channel status** (the song, or TTS mode): any status starting with our music/TTS icon (or 🎵 / 🎙️) counts as ours, even after a restart. If someone disconnects the bot by hand, its status can't be cleared (Discord needs the bot in the channel), so it stays until the bot joins that channel again (it then shows the current song or clears it) or the startup cleanup runs while the bot is in it. Statuses starting with anything else are never touched.
 - **Images (`@napi-rs/canvas`):**
   - rank card, profile card (badges, title, prestige), level-up card
   - streak calendar, crate reveal and fishdex grid
