@@ -1,9 +1,9 @@
 import { LavalinkManager, type Player, type Track } from 'lavalink-client';
-import { DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes, type Client, type GuildMember, type SendableChannels } from 'discord.js';
+import { ChannelType, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes, type Client, type GuildMember, type SendableChannels } from 'discord.js';
 import { env } from '../config/env';
 import { logError, logInfo } from '../lib/logger';
 import { musicRules } from '../content/music';
-import { escapeTitle, nowPlayingPanel, panelState, type PanelState } from './panel';
+import { escapeTitle, nowPlayingPanel, panelState, type PanelPayload, type PanelState } from './panel';
 import { clearHistory, recordStart } from './history';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
@@ -201,10 +201,42 @@ function textChannel(client: Client, player: Player): SendableChannels | null {
   return ch?.isSendable() ? ch : null;
 }
 
-/** Posts the now-playing panel and strips the buttons off the previous one. */
 /** Posts a line in the channel the music was started from (e.g. what someone did on the web dashboard). Never pings. */
 export async function postMusicNote(client: Client, player: Player, text: string): Promise<void> {
   await textChannel(client, player)?.send({ content: text, allowedMentions: { parse: [] } }).catch(() => undefined);
+}
+
+/** Discord refused the channel (no access, or no permission to post there). */
+const refused = (err: unknown) => err instanceof DiscordAPIError && ([RESTJSONErrorCodes.MissingAccess, RESTJSONErrorCodes.MissingPermissions] as number[]).includes(Number(err.code));
+
+/** What OctBot lacks in a channel, for the log (no user data). */
+function lacking(client: Client, channelId: string): string {
+  const ch = client.channels.cache.get(channelId);
+  const me = ch && 'guild' in ch ? ch.guild.members.me : null;
+  const perms = ch && me && 'permissionsFor' in ch ? ch.permissionsFor(me) : null;
+  if (!perms) return 'unknown permissions';
+  const need = [['View Channel', PermissionFlagsBits.ViewChannel], ['Send Messages', PermissionFlagsBits.SendMessages], ['Embed Links', PermissionFlagsBits.EmbedLinks]] as const;
+  const missing = need.filter(([, bit]) => !perms.has(bit)).map(([n]) => n);
+  return missing.length ? `missing ${missing.join(', ')}` : 'permissions look fine';
+}
+
+/**
+ * Sends the panel where the music was started (as always). If Discord refuses that channel, the
+ * voice channel's own chat gets it instead, so there's still a panel; both are logged with the
+ * channel and what OctBot lacks there.
+ */
+export async function sendPanel(client: Client, player: Player, channel: SendableChannels, payload: PanelPayload) {
+  try {
+    return await channel.send(payload);
+  } catch (err) {
+    if (!refused(err)) throw err;
+    const kind = 'type' in channel ? ChannelType[channel.type] : '?';
+    logError('music panel', new Error(`Discord refused the panel in channel ${channel.id} (${kind}) of ${player.guildId}: ${lacking(client, channel.id)}. Trying the voice channel's chat.`));
+    const voice = player.voiceChannelId ? client.channels.cache.get(player.voiceChannelId) : null;
+    if (!voice?.isSendable() || voice.id === channel.id) throw err;
+    player.textChannelId = voice.id;
+    return voice.send(payload);
+  }
 }
 
 async function postPanel(client: Client, player: Player, track: Track | null): Promise<void> {
@@ -216,7 +248,7 @@ async function postPanel(client: Client, player: Player, track: Track | null): P
   if (current && current.track.encoded === track.encoded && player.repeatMode === 'track' && current.newer < musicRules.panelStaleAfter) return refreshPanel(client, player);
   await retirePanel(client, player.guildId, null);
   const state = panelState(player);
-  const msg = await channel.send(nowPlayingPanel(state, track));
+  const msg = await sendPanel(client, player, channel, nowPlayingPanel(state, track));
   // Destroyed while sending: don't keep a live panel for a dead player
   if (!manager?.getPlayer(player.guildId)) {
     await msg.edit(nowPlayingPanel(state, track, 'Stopped.')).catch(() => undefined);
