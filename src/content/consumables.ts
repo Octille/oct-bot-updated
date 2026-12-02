@@ -29,6 +29,7 @@ export const consumableUses: Record<string, { kind: 'boost'; boost: BoostKind } 
   crate_epic: { kind: 'crate' },
   crate_legendary: { kind: 'crate' },
   crate_vote: { kind: 'crate' },
+  crate_gift: { kind: 'crate' },
 };
 
 /** Scratch card prizes (price ₪1,000). Expected value ≈ ₪852, so the house keeps about 15%. */

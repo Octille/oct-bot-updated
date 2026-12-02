@@ -119,6 +119,9 @@ const userSchema = new Schema(
     drops: {
       day: { type: Number, default: -1 },
       count: { type: Number, default: 0 },
+      /** Winter event snowflake drops: their own daily cap (content/winter.ts). */
+      snowDay: { type: Number, default: -1 },
+      snowCount: { type: Number, default: 0 },
     },
 
     /** Season results (season number and place), for badges and the profile. */

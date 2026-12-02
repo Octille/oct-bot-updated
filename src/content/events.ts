@@ -27,7 +27,12 @@ export const bosses = [
   { id: 'robot', name: 'Rogue Mining Robot', emoji: '🤖', line: 'Something in the mines has started drilling back.' },
   { id: 'taxman', name: 'The Tax Collector', emoji: '💼', line: "He's here for everyone's wallet." },
   { id: 'crab', name: 'Colossal Crab', emoji: '🦀', line: 'The beach is closed. Indefinitely.' },
+  // Winter event only (content/winter.ts): replaces the rotation in the event's raid weeks
+  { id: 'frost_giant', name: 'The Frost Giant', emoji: '🧊', line: 'Snow piles up to the rooftops. Something huge is walking through it.', event: true },
 ] as const;
+
+/** The weekly rotation (event bosses left out). */
+export const rotationBosses = bosses.filter((b) => !('event' in b));
 
 export const raidRules = {
   /** HP per player active in the server in the last week (min 3). */

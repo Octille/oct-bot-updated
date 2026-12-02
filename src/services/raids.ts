@@ -1,4 +1,5 @@
-import { bosses, goalRules, goalTypes, raidRules } from '../content/events';
+import { bosses, goalRules, goalTypes, raidRules, rotationBosses } from '../content/events';
+import { isWinter, winterRules } from '../content/winter';
 import { UserError } from '../lib/errors';
 import { defaultRng, type Rng } from '../lib/rng';
 import { CommunityGoal, Raid } from '../models/Events';
@@ -25,7 +26,8 @@ export async function spawnWeekly(guildId: string, channelId: string, now = new 
   const week = weekNumber(now);
   const weekStart = new Date((week * 7 - 3) * DAY);
   const players = Math.max(raidRules.minPlayers, await activePlayers(guildId, now));
-  const boss = bosses[week % bosses.length]!;
+  // The winter event's raid weeks get the Frost Giant instead of the rotation
+  const boss = isWinter(weekStart) || isWinter(now) ? bosses.find((b) => b.id === 'frost_giant')! : rotationBosses[week % rotationBosses.length]!;
   const goalType = goalTypes[week % goalTypes.length]!;
   const created: string[] = [];
   const raidEnds = new Date(weekStart.getTime() + raidRules.hours * 3_600_000);
@@ -125,9 +127,16 @@ export async function finishRaid(raidId: string): Promise<boolean> {
     // No rewards unless enough different (eligible) players fought it: stops solo raids in tiny servers
     if (ok.size < raidRules.minHitters) return true;
     await Raid.updateOne({ _id: raid._id }, { $set: { rewarded: true } }, { session });
-    for (const pay of raidPayouts(damage).filter((x) => ok.has(x.userId))) {
+    const holiday = raid.bossId === 'frost_giant';
+    for (const [rank, pay] of raidPayouts(damage).filter((x) => ok.has(x.userId)).entries()) {
       if (!(await claimWeekly(pay.userId, 'raidWeek', raid.week, session))) continue;
-      await apply(pay.userId, { wallet: pay.coins, items: { [pay.crate]: 1 } }, { source: 'raid.reward', session, meta: { raidId } });
+      // The Frost Giant (winter event) also gives snowflakes and a Gift Crate
+      const items: Record<string, number> = { [pay.crate]: 1 };
+      if (holiday) {
+        items.snowflake = rank < 3 ? winterRules.bossTop3Snowflakes : winterRules.bossSnowflakes;
+        items[winterRules.bossCrate] = (items[winterRules.bossCrate] ?? 0) + 1;
+      }
+      await apply(pay.userId, { wallet: pay.coins, items }, { source: 'raid.reward', session, meta: { raidId } });
     }
     return true;
   });

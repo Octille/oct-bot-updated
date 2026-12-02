@@ -3,7 +3,8 @@ import type { Message } from 'discord.js';
 import { dropRules } from '../content/events';
 import { getGuildSettings } from '../models/GuildSettings';
 import { Drop } from '../models/Events';
-import { createDrop, noteChatter, shouldDrop } from '../services/drops';
+import { createDrop, createSnowDrop, noteChatter, shouldDrop } from '../services/drops';
+import { isWinter, winterRules } from '../content/winter';
 import { dropView, expiredDropView } from '../ui/dropViews';
 import { logError } from '../lib/logger';
 import { checkAchievements } from '../services/achievements';
@@ -62,8 +63,11 @@ async function maybeDrop(message: Message<true>): Promise<void> {
   const cfg = await dropConfig(message.guildId);
   if (!cfg.enabled || !cfg.channelIds.includes(message.channelId)) return;
   const chatting = noteChatter(message.channelId, message.author.id);
-  if (!shouldDrop(message.channelId, chatting, cfg.perHour) || !message.channel.isSendable()) return;
-  const drop = await createDrop(message.guildId, message.channelId);
+  if (!message.channel.isSendable()) return;
+  // Winter event: snowflake drops on their own timer, alongside the coin drops
+  const snow = isWinter() && shouldDrop(`${message.channelId}:snow`, chatting, winterRules.dropsPerHour);
+  if (!snow && !shouldDrop(message.channelId, chatting, cfg.perHour)) return;
+  const drop = snow ? await createSnowDrop(message.guildId, message.channelId) : await createDrop(message.guildId, message.channelId);
   const sent = await message.channel.send(dropView(drop));
   await Drop.updateOne({ _id: drop._id }, { $set: { messageId: sent.id } });
   // Expire it if nobody grabs it (the per-minute job catches anything a restart missed)

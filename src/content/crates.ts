@@ -1,4 +1,5 @@
 import type { Rarity } from './rarity';
+import { giftCrate } from './winter';
 
 /** Crate loot. Each crate rolls its table `rolls` times. Shop crates are worth ~90% of their price on average. */
 
@@ -77,7 +78,9 @@ export const voteCrate: Crate = {
 };
 
 export function getCrate(itemId: string): Crate | undefined {
-  return itemId === voteCrate.itemId ? voteCrate : crates.find((c) => c.itemId === itemId);
+  if (itemId === voteCrate.itemId) return voteCrate;
+  if (itemId === giftCrate.itemId) return giftCrate;
+  return crates.find((c) => c.itemId === itemId);
 }
 
 /** Crates granted at account levels (every 5th level) and daily streak milestones. */

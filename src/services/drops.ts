@@ -5,6 +5,7 @@ import { defaultRng, randInt, type Rng } from '../lib/rng';
 import { Drop } from '../models/Events';
 import { User } from '../models/User';
 import { altBlocker } from './antiAlt';
+import { winterRules } from '../content/winter';
 import { apply, inTransaction, type Profile } from './economy';
 
 /* Who has chatted in each channel recently, and when its last drop was (in memory). */
@@ -29,6 +30,14 @@ export function shouldDrop(channelId: string, distinctChatters: number, perHour:
   if (rng.next() >= dropRules.chancePerMessage) return false;
   lastDrop.set(channelId, now);
   return true;
+}
+
+/** A snowflake drop (winter event): 2–4 snowflakes, its own daily cap. */
+export async function createSnowDrop(guildId: string, channelId: string, rng: Rng = defaultRng, now = new Date()) {
+  return Drop.create({
+    guildId, channelId, coins: 0, item: 'snowflake', qty: randInt(winterRules.dropSnowflakes[0], winterRules.dropSnowflakes[1], rng),
+    expiresAt: new Date(now.getTime() + dropRules.expireSeconds * 1000),
+  });
 }
 
 export async function createDrop(guildId: string, channelId: string, rng: Rng = defaultRng, now = new Date()) {
@@ -58,13 +67,15 @@ export async function grabDrop(dropId: string, userId: string, now = new Date())
       { session, new: true, lean: true },
     );
     if (!drop) throw new UserError('Too slow! Someone already grabbed it (or it expired).');
-    // Daily cap: same-day increment under the cap, or the first grab of a new day
-    const same = await User.updateOne({ _id: userId, 'drops.day': today, 'drops.count': { $lt: dropRules.dailyCap } }, { $inc: { 'drops.count': 1 } }, { session });
+    // Daily cap: same-day increment under the cap, or the first grab of a new day. Snowflake drops count separately
+    const snow = drop.item === 'snowflake';
+    const [dayKey, countKey, cap] = snow ? ['drops.snowDay', 'drops.snowCount', winterRules.dailyGrabCap] : ['drops.day', 'drops.count', dropRules.dailyCap];
+    const same = await User.updateOne({ _id: userId, [dayKey]: today, [countKey]: { $lt: cap } }, { $inc: { [countKey]: 1 } }, { session });
     if (!same.modifiedCount) {
-      const fresh = await User.updateOne({ _id: userId, 'drops.day': { $ne: today } }, { $set: { 'drops.day': today, 'drops.count': 1 } }, { session });
-      if (!fresh.modifiedCount) throw new UserError(`You've grabbed ${dropRules.dailyCap} drops today. Leave some for everyone else!`);
+      const fresh = await User.updateOne({ _id: userId, [dayKey]: { $ne: today } }, { $set: { [dayKey]: today, [countKey]: 1 } }, { session });
+      if (!fresh.modifiedCount) throw new UserError(`You've grabbed ${cap} ${snow ? 'snowflake drops' : 'drops'} today. Leave some for everyone else!`);
     }
-    await apply(userId, { wallet: drop.coins || undefined, items: drop.item ? { [drop.item]: 1 } : undefined }, { source: 'drop', session, meta: { dropId } });
+    await apply(userId, { wallet: drop.coins || undefined, items: drop.item ? { [drop.item]: drop.qty ?? 1 } : undefined }, { source: snow ? 'winter.drop' : 'drop', session, meta: { dropId } });
     return drop;
   });
 }

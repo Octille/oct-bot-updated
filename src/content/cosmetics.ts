@@ -24,8 +24,9 @@ export interface Cosmetic {
    *   prestige    — bought with prestige tokens
    *   creator     — the bot's creator only (OWNER_ID); never sold, earned or given to anyone else
    *   vote        — top.gg vote rewards (vote streak, monthly badges; content/votes.ts)
+   *   event       — limited events (winter 2026, content/winter.ts): only in that event's shop, never again
    */
-  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote';
+  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event';
   /** Prestige needed before it shows up in the prestige shop. */
   minPrestige?: number;
 }
@@ -86,6 +87,11 @@ export const cosmetics: readonly Cosmetic[] = [
   { id: 'title_loyal_voter', kind: 'title', name: 'Loyal Voter', value: 'Loyal Voter', price: 0, exclusive: 'vote' },
   { id: 'bg_loyal_voter', kind: 'background', name: 'Ballot Blue', value: '#5865f2,#141938', price: 0, exclusive: 'vote' },
   ...monthBadges().map((b): Cosmetic => ({ id: b.id, kind: 'badge', name: b.name, value: 'badge_vote', price: 0, exclusive: 'vote' })),
+
+  // Winter 2026 (content/winter.ts): the snowflake shop, Dec 18 2026 to Jan 2 2027, never returning
+  { id: 'title_snowbound', kind: 'title', name: 'Snowbound', value: 'Snowbound', price: 0, exclusive: 'event' },
+  { id: 'badge_winter_2026', kind: 'badge', name: 'Winter 2026', value: 'badge_winter', price: 0, exclusive: 'event' },
+  { id: 'bg_winter_2026', kind: 'background', name: 'Winter 2026', value: '#bfe6ff,#1b2a49', price: 0, exclusive: 'event' },
 
   // Veteran set — players from the original bot. See content/veteran.ts.
   { id: 'title_veteran', kind: 'title', name: 'Veteran', value: 'Veteran', price: 0, exclusive: 'veteran' },

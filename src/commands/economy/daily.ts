@@ -10,6 +10,7 @@ import { daily } from '../../content/earning';
 import { streakCrates } from '../../content/crates';
 import { itemName } from '../../content/items';
 import { claimDaily, streakCalendar } from '../../game/streaks';
+import { isWinter, winterRules } from '../../content/winter';
 import { grant, incomeMultiplier } from '../../services/progression';
 
 export default defineCommand({
@@ -34,6 +35,8 @@ export default defineCommand({
       const items: Record<string, number> = {};
       if (crate) items[crate] = 1;
       if (result.freezesUsed) items.streak_freeze = -result.freezesUsed;
+      // Winter event: snowflakes with every daily
+      if (isWinter(now)) items.snowflake = winterRules.dailyBonus;
       granted = await grant(interaction.user.id, {
         wallet: result.coins + result.milestoneBonus,
         items,
@@ -51,6 +54,7 @@ export default defineCommand({
     const lines = [
       `${icon('success')} **+${coins(result.coins)}**${result.multiplier > 1 ? ` (${result.multiplier}× streak bonus)` : ''}`,
       result.milestoneBonus ? `**${result.streak}-day milestone!** +${coins(result.milestoneBonus)}${streakCrates[result.streak] ? ` and a free ${itemName(streakCrates[result.streak]!)}` : ''}` : null,
+      isWinter(now) ? `❄️ **+${winterRules.dailyBonus} snowflakes** (winter event: spend them in \`/winter\`)` : null,
       result.freezesUsed ? `Used ${result.freezesUsed} streak freeze${result.freezesUsed > 1 ? 's' : ''} to save your streak!` : null,
       result.broken ? `${icon('warning')} Your streak reset. It was ${state.count} days.` : null,
       `Streak: **${result.streak}** day${result.streak === 1 ? '' : 's'}${nextTier ? ` · ${nextTier[0] - result.streak} more for ${nextTier[1]}×` : ''}`,

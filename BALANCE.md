@@ -200,6 +200,23 @@ A thank-you for voting, never a requirement (top.gg's rules: votes only add bonu
 - **Server vote party:** a vote counts for every server the voter was active in this week; at max(10, 3 × active players) votes, everyone active there (anti-alt rules) gets a Vote Crate, once per player per week across servers.
 - **Per day** for someone voting every 12 hours: 2 × (4 + 3 × 2) / 7 + 1/7 party ≈ **3 Vote Crates**: **6–7% of daily income** at every stage (test: 5–10%). The streak crates add ₪3,451/day in the first month only. Votes are left out of the "vs 2a" comparison (an optional bonus, not play income).
 
+## Winter event 2026 (Dec 18 → Jan 2)
+
+Limited and automatic (`content/winter.ts`; on and off by date). Snowflakes are their own currency: untradable, no coin value, a keepsake after the event.
+
+- **Snowflakes per day** for an engaged player:
+  - +3 with `/daily`;
+  - snowflake drops: 2–4 each, at most 15 grabs a day, in servers with drop channels (realistically ~5 grabs ≈ 15);
+  - the Frost Giant: 10, or 25 for the top 3, in the two event raid weeks (Dec 21 and Dec 28).
+
+  About **18 a day**, so ~290 over the event. A player who only claims `/daily` gets ~65: enough for the title or three Gift Crates.
+- **Shop:** Gift Crate 20, "Snowbound" title 60, "Winter 2026" badge 100, "Winter 2026" card background 150. All four cosmetic-side items cost 330 snowflakes; a very active player can get everything.
+- **Gift Crate:** untradable, 2 rolls. Coins ₪2,000–5,000 (60%), 3–8 snowflakes (22%), Coin Boost (10%), Luck Potion (8%). Opened value: **₪6,568** (Common Crate ₪4,452). Raid hitters get one per event raid week.
+- **Coins created:** the Gift Crates are the only coin source.
+  - A player who spends every snowflake on Gift Crates gets ~1 a day: ₪6.6k/day, about 13% of a level-0 day and 3% at level 35, for two weeks.
+  - Most players will buy cosmetics instead, so the real figure is lower.
+  - Nothing continues after Jan 2, and the event isn't in the income report (it isn't recurring).
+
 ## Migration ceiling (Phase 7)
 
 The v2 migration caps corrupt balances at a ceiling derived from the late-game row above. The plan is roughly 30 days of heavy late-game play: late-game ₪/hour × 4 hours × 30 days. With the current numbers that's **≈ ₪ 15.4M**. The exact figure is recomputed from this table when the migration runs.

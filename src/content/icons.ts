@@ -112,6 +112,8 @@ export const iconDefs = {
   season_top100: { tabler: 'award', fallback: '🎖️', color: '#7f83be' },
   // Monthly top.gg vote badge (content/votes.ts)
   badge_vote: { tabler: 'thumb-up', fallback: '🗳️', color: '#5865f2' },
+  // Winter 2026 badge (content/winter.ts)
+  badge_winter: { tabler: 'snowflake', fallback: '❄️', color: '#7fc8f8' },
   music: { tabler: 'music', fallback: '🎵' },
   tts: { tabler: 'microphone', fallback: '🎙️' },
   // Music panel transport buttons (grey icons on grey buttons, white on blue)

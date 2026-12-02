@@ -8,6 +8,8 @@ const dropSchema = new Schema(
     messageId: { type: String, default: null },
     coins: { type: Number, default: 0 },
     item: { type: String, default: null },
+    /** How many of `item` (snowflakes come 2–4 at a time). */
+    qty: { type: Number, default: 1 },
     status: { type: String, enum: ['open', 'claimed', 'expired'], default: 'open' },
     claimedBy: { type: String, default: null },
     expiresAt: { type: Date, required: true },
