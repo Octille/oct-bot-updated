@@ -1,6 +1,6 @@
 import type { Track } from 'lavalink-client';
 import { formatTime } from './panel';
-import { isPreviewOnly, mainArtist, normalize, rankSearch } from './sources';
+import { isPreviewOnly, mainArtist, normalize, rankSearch, type SongInfo } from './sources';
 import { lavalink, nodeReady } from './manager';
 import { env } from '../config/env';
 
@@ -102,7 +102,20 @@ export function resolveChoice(value: string, now = Date.now()): string | null | 
   return k && now - k.at <= suggestRules.keyMs ? k.uri : null;
 }
 
-/** "Title - Uploader [m:ss]", shortening the title to fit Discord's 100 characters. */
+/**
+ * Reads our own suggestion text back ("Title - Artist [m:ss]", see choiceName), for when it's
+ * submitted as text instead of picked. The last " - " splits title from artist (titles can contain one).
+ */
+export function parseSuggestion(text: string): SongInfo | null {
+  const m = /^(.+) - (.+?) \[(\d{1,3}):([0-5]\d)\]$/.exec(text.trim());
+  if (!m) return null;
+  const title = m[1]!.replace(/…$/, '').trim();
+  const author = m[2]!.trim();
+  if (!title || !author) return null;
+  return { title, author, duration: (Number(m[3]) * 60 + Number(m[4])) * 1000 };
+}
+
+/** "Title - Artist [m:ss]" (artist = uploader for SoundCloud), shortening the title to fit Discord's 100 characters. */
 export function choiceName(t: Track): string {
   const tail = ` - ${t.info.author} [${t.info.duration ? formatTime(t.info.duration) : '?'}]`.slice(0, 60);
   const room = 100 - tail.length;
@@ -181,11 +194,14 @@ async function ranksWithin(query: string, ranker: Ranker, deadlineMs: number): P
 }
 
 /**
- * Spotify's results, popular songs first among the close matches: 40% Spotify's relevance order,
- * 60% popularity (the song's rank on Deezer by title and main artist, relative to the most popular
- * one found). Songs Deezer doesn't know keep their relevance only. Without popularity data: Spotify's order.
+ * Spotify's results, most popular first among those that match the query. Spotify no longer gives
+ * apps its popularity number, so popularity is the song's rank on Deezer (same title and main
+ * artist). How well a result matches, best first: its whole title was typed ("alone alan walker" →
+ * "Alone", not "Alone, Pt. II"); at least half the typed words are in its title or artist; neither.
+ * Within each group, most popular first (Spotify's order breaks ties and orders songs Deezer doesn't
+ * know). Without popularity data: Spotify's order.
  */
-export function rerankByPopularity(tracks: Track[], ranks: Popularity[]): Track[] {
+export function rerankByPopularity(tracks: Track[], ranks: Popularity[], query = ''): Track[] {
   if (!ranks.length || !tracks.length) return tracks;
   const key = (title: string, artist: string) => `${normalize(title)}|${normalize(mainArtist(artist))}`;
   const best = new Map<string, number>();
@@ -193,11 +209,18 @@ export function rerankByPopularity(tracks: Track[], ranks: Popularity[]): Track[
     const k = key(r.title, r.artist);
     best.set(k, Math.max(best.get(k) ?? 0, r.rank));
   }
-  const top = Math.max(...best.values(), 1);
-  const n = tracks.length;
+  const words = normalize(query).split(' ').filter((w) => w.length > 1 || /\d/.test(w));
+  const typed = new Set(words);
+  const tier = (t: Track) => {
+    if (!words.length) return 1;
+    const hay = new Set(normalize(`${t.info.title} ${t.info.author}`).split(' '));
+    if (words.filter((w) => hay.has(w)).length / words.length < 0.5) return 0;
+    const titleWords = normalize(t.info.title).split(' ').filter(Boolean);
+    return titleWords.length && titleWords.every((w) => typed.has(w)) ? 2 : 1;
+  };
   return tracks
-    .map((t, i) => ({ t, score: 0.4 * (1 - i / n) + 0.6 * ((best.get(key(t.info.title, t.info.author)) ?? 0) / top) }))
-    .sort((a, b) => b.score - a.score)
+    .map((t, i) => ({ t, i, tier: tier(t), pop: best.get(key(t.info.title, t.info.author)) ?? 0 }))
+    .sort((a, b) => b.tier - a.tier || (a.tier ? b.pop - a.pop : 0) || a.i - b.i)
     .map((x) => x.t);
 }
 
@@ -205,7 +228,7 @@ export function rerankByPopularity(tracks: Track[], ranks: Popularity[]): Track[
 export async function spotifySongs(query: string, opts: { search?: Search; ranker?: Ranker; deadlineMs?: number } = {}): Promise<Track[]> {
   const { search = nodeSearch, ranker = deezerRanks, deadlineMs = suggestRules.deadlineMs } = opts;
   const [songs, ranks] = await Promise.all([within(query, 'spsearch', search, deadlineMs), ranksWithin(query, ranker, deadlineMs)]);
-  return rerankByPopularity(dedupe(songs), ranks);
+  return rerankByPopularity(dedupe(songs), ranks, query);
 }
 
 /** Autocomplete choices for what the user has typed so far. Never throws. */

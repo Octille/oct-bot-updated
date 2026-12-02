@@ -121,6 +121,8 @@ export interface SongInfo {
   duration: number;
   /** Lavaplayer's track identifier (SoundCloud: the stream URL it will play). */
   identifier?: string;
+  /** The recording's ISRC (Spotify tracks have one): the surest way to find the same recording elsewhere. */
+  isrc?: string | null;
 }
 
 /**
@@ -181,7 +183,8 @@ function evidence(song: SongInfo, c: SongInfo) {
   const own = new Set([...words(c.title)].filter((w) => !artist.has(w)));
   return {
     title: covered(words(song.title), hay),
-    focus: own.size ? covered(own, songWords) : 0,
+    // A title made only of the artist's words ("Lucky" by Lucky Twice) is all song title
+    focus: own.size ? covered(own, songWords) : 1,
     artist: artist.size ? artistHits / artist.size : 0,
     version: !!hasVersion && hasVersion !== wantVersion,
   };

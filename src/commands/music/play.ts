@@ -10,15 +10,16 @@ import { escapeTitle, formatTime, linkedTitle } from '../../music/panel';
 import { lavalink, nodeReady, voiceCheck } from '../../music/manager';
 import { env } from '../../config/env';
 import { logError } from '../../lib/logger';
-import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isAudioAttachment, isPreviewOnly, mapLimit, mirrorService, resolvesPublic, sourceRules, type MatchQuality } from '../../music/sources';
-import { spotifyEnabled, spotifySongs } from '../../music/suggest';
+import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isAudioAttachment, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from '../../music/sources';
+import { parseSuggestion, spotifyEnabled, spotifySongs } from '../../music/suggest';
+import { fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from '../../music/spotifyEmbed';
 import { findSong, findText, YTM, type Searcher } from '../../music/resolve';
 
 /** `note`: shown under the reply (e.g. the original wasn't found). */
 type Found = { tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string };
 
 const NOT_ORIGINAL = "Couldn't find the original; playing the closest version.";
-const unavailable = (song: Track) => `**${escapeTitle(song.info.title)}** by ${escapeTitle(song.info.author)} isn't available here. Try another version from the suggestions.`;
+const unavailable = (song: { info: { title: string; author: string } }) => `**${escapeTitle(song.info.title)}** by ${escapeTitle(song.info.author)} isn't available here. Try another version from the suggestions.`;
 
 const MUSIC_DOWN = 'Music is unavailable right now. Try again in a minute.';
 
@@ -64,6 +65,9 @@ const spotifyLink = (song: Track) => (song.info.sourceName === 'spotify' || /ope
  * YouTube Music or SoundCloud. Without (or if Spotify search fails): YouTube Music's top result, else SoundCloud's.
  */
 async function topResult(player: Player, query: string, user: User): Promise<Found> {
+  // Our own suggestion text ("Title - Artist [m:ss]") typed or pasted without picking it: match on its parts
+  const parsed = parseSuggestion(query);
+  if (parsed) return fromParsed(player, parsed, user);
   if (spotifyEnabled()) {
     // The same order as the suggestions: Spotify re-ranked by popularity
     const song = (await spotifySongs(query, { deadlineMs: 6_000 }))[0];
@@ -83,6 +87,19 @@ async function topResult(player: Player, query: string, user: User): Promise<Fou
 }
 
 /**
+ * A suggestion's text, parsed: the same song on Spotify (for its ISRC and link) when there's a close
+ * match, then found on YouTube Music / SoundCloud. Never searches the literal "[3:25]".
+ */
+async function fromParsed(player: Player, song: SongInfo, user: User): Promise<Found> {
+  const onSpotify = spotifyEnabled() ? pickMatch(song, await spotifySongs(`${song.title} ${song.author}`, { deadlineMs: 6_000 })) : null;
+  const target = onSpotify && onSpotify.quality !== 'loose' ? onSpotify.track : null;
+  const m = await findSong(searcher(player, user), target?.info ?? song, target ? spotifyLink(target) : undefined);
+  if (m === 'client') throw new UserError(MUSIC_DOWN);
+  if (m === null) throw new UserError(unavailable({ info: song }));
+  return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
+}
+
+/**
  * Connects if needed, queues the tracks and starts playing. Returns the reply, or null when a single
  * song starts right away with nothing to add (the now-playing panel says it all).
  */
@@ -99,7 +116,7 @@ async function enqueue(player: Player, found: Found) {
   const first = toAdd[0]!;
   const notes = [
     found.note ?? null,
-    found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} had no good SoundCloud match and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
+    found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} had no good match and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
     found.total && found.total > sourceRules.maxMatchedTracks ? `Only the first ${sourceRules.maxMatchedTracks} songs are matched.` : null,
     toAdd.length < found.tracks.length ? `The queue holds ${musicRules.maxQueue}.` : null,
   ].filter(Boolean);
@@ -111,26 +128,49 @@ async function enqueue(player: Player, found: Found) {
   return embed('music').setTitle(`${titleIcon('music')} Play`).setDescription([text, ...notes.map((n) => `-# ${n}`)].join('\n'));
 }
 
+const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots read private playlists, so try a public one (Spotify-made playlists like Today's Top Hits work too).";
+
 /**
- * Spotify / Apple Music: read the songs, then find each one on YouTube Music or SoundCloud. A single song (a link or a
- * picked suggestion) plays the closest version when the original isn't there, with a note; in a
- * playlist, songs without a title-and-artist match are skipped.
+ * Spotify / Apple Music: read the songs, then find each one on YouTube Music or SoundCloud. A single
+ * song (a link or a picked suggestion) plays the closest version when the original isn't there, with
+ * a note; in a playlist or album, songs without a title-and-artist match are skipped. Spotify
+ * playlists and albums are read from Spotify's embed page (spotifyEmbed.ts); everything else through Lavalink.
  */
 async function fromMirror(player: Player, url: string, user: User): Promise<Found> {
   const service = mirrorService(url);
-  const res = await search(player, url, user);
-  if (res.failure === 'client') throw new UserError(MUSIC_DOWN);
-  if (!res.tracks.length) throw new UserError(`Couldn't read that ${service} link. Check that it's a song, album or public playlist.`);
-  const songs = res.tracks.slice(0, sourceRules.maxMatchedTracks);
-  const single = songs.length === 1 && !res.playlist;
-  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => findSong(searcher(player, user), song.info, spotifyLink(song)));
+  let songs: { info: SongInfo; link?: string }[];
+  let name: string | undefined;
+  const collection = parseSpotifyCollection(url);
+  if (collection) {
+    let c;
+    try {
+      c = await fetchSpotifyCollection(collection.kind, collection.id);
+    } catch (err) {
+      if (err instanceof SpotifyUnreadable) throw new UserError(UNREADABLE);
+      logError('spotify embed', err);
+      throw new UserError("Couldn't reach Spotify just now. Try again in a minute.");
+    }
+    if (!c.tracks.length) throw new UserError(`That ${collection.kind} has no songs that can be played.`);
+    songs = c.tracks.map((t) => ({ info: t, link: t.uri }));
+    name = c.name;
+  } else {
+    const res = await search(player, url, user);
+    if (res.failure === 'client') throw new UserError(MUSIC_DOWN);
+    if (!res.tracks.length) throw new UserError(`Couldn't read that ${service} link. Check that it's a song, album or public playlist.`);
+    songs = res.tracks.map((t) => ({ info: t.info, link: spotifyLink(t) }));
+    name = res.playlist;
+  }
+  const total = songs.length;
+  songs = songs.slice(0, sourceRules.maxMatchedTracks);
+  const single = songs.length === 1 && !name;
+  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => findSong(searcher(player, user), song.info, song.link));
   if (results.every((r) => r === 'client')) throw new UserError(MUSIC_DOWN);
   const matches = results.filter((r): r is { track: Track; quality: MatchQuality } => !!r && typeof r === 'object' && (single || r.quality !== 'loose'));
   if (!matches.length) {
-    throw new UserError(single ? unavailable(songs[0]!) : `Couldn't find good SoundCloud matches for the songs in that ${service} link.`);
+    throw new UserError(single ? unavailable(songs[0]!) : `Couldn't find good matches for the songs in that ${service} link.`);
   }
   const note = single && matches[0]!.quality !== 'exact' ? NOT_ORIGINAL : undefined;
-  return { tracks: matches.map((m) => m.track), name: res.playlist, skipped: songs.length - matches.length, total: res.tracks.length, note };
+  return { tracks: matches.map((m) => m.track), name, skipped: songs.length - matches.length, total, note };
 }
 
 export default defineCommand({

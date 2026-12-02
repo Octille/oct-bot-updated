@@ -41,12 +41,20 @@ async function youtubeSearch(search: Searcher, query: string): Promise<Track[] |
 }
 
 /**
- * A song on YouTube Music, else SoundCloud. Takes YouTube's exact or close match; otherwise
+ * A song on YouTube Music, else SoundCloud. By ISRC first (exact matches only), then artist and
+ * title: takes YouTube's exact or close match; otherwise
  * SoundCloud's best (any quality); otherwise YouTube's loose one. Null when nothing names the
  * artist; 'client' when Lavalink is unreachable. `link`: shown to players instead of a YouTube URL.
  */
 export async function findSong(search: Searcher, song: SongInfo, link?: string, opts: { youtube?: boolean } = {}): Promise<{ track: Track; quality: MatchQuality } | null | 'client'> {
   const query = `${mainArtist(song.author)} ${song.title}`;
+  // 1. The ISRC (Spotify tracks have one) finds that exact recording; still checked on title, artist and length
+  if (song.isrc && opts.youtube !== false) {
+    const byIsrc = await youtubeSearch(search, `"${song.isrc}"`);
+    const hit = byIsrc ? pickMatch(song, byIsrc) : null;
+    if (hit?.quality === 'exact') return { track: tag(hit.track, song, link), quality: 'exact' };
+  }
+  // 2. Artist + title (+ length within ±3 s), YouTube Music first
   const yt = opts.youtube === false ? null : await youtubeSearch(search, query);
   const ytPick = yt ? pickMatch(song, yt) : null;
   if (ytPick && ytPick.quality !== 'loose') return { track: tag(ytPick.track, song, link), quality: ytPick.quality };
