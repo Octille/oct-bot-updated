@@ -84,7 +84,7 @@ export default defineCommand({
       role: (id) => interaction.guild!.roles.cache.get(id)?.name ?? null,
       channel: (id) => interaction.guild!.channels.cache.get(id)?.name ?? null,
     });
-    if (result === 'limited') throw new UserError('Slow down a little: one message every few seconds.');
+    if (result === 'limited') throw new UserError('Slow down a little: at most 3 messages every 10 seconds are read.');
     if (result === 'empty') throw new UserError("There's nothing to say in that (links, code and emoji aren't read).");
     return reply(`${icon('success')} Saying it now.`);
   },

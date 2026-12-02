@@ -2,8 +2,9 @@
 export const ttsRules = {
   /** Longer messages are cut (at a word) to about this many characters. */
   maxChars: 200,
-  /** One message per member this often; anything faster is dropped. */
-  userCooldownMs: 3_000,
+  /** Messages read per member within userWindowMs; more are dropped (a quick second message is still read). */
+  userBurst: 3,
+  userWindowMs: 10_000,
   /** Clips waiting per server; when full, the oldest waiting clip is dropped. */
   maxQueue: 5,
   /** A clip that waited longer than this is dropped, so reading never falls far behind. */

@@ -1,16 +1,20 @@
 import { ttsRules } from '../content/tts';
 
-/** One message per member per cooldown; returns false (drop it) when they're too fast. */
+/** At most `burst` messages per member within `windowMs`; returns false (drop it) beyond that. */
 export class UserLimiter {
-  private readonly last = new Map<string, number>();
-  constructor(private readonly cooldownMs: number = ttsRules.userCooldownMs) {}
+  private readonly recent = new Map<string, number[]>();
+  constructor(private readonly burst: number = ttsRules.userBurst, private readonly windowMs: number = ttsRules.userWindowMs) {}
 
   allow(key: string, now = Date.now()): boolean {
-    const prev = this.last.get(key);
-    if (prev !== undefined && now - prev < this.cooldownMs) return false;
-    this.last.set(key, now);
-    // Forget old entries now and then so the map doesn't grow forever
-    if (this.last.size > 5_000) for (const [k, at] of this.last) if (now - at >= this.cooldownMs) this.last.delete(k);
+    const times = (this.recent.get(key) ?? []).filter((at) => now - at < this.windowMs);
+    if (times.length >= this.burst) {
+      this.recent.set(key, times);
+      return false;
+    }
+    times.push(now);
+    this.recent.set(key, times);
+    // Forget quiet members now and then so the map doesn't grow forever
+    if (this.recent.size > 5_000) for (const [k, ts] of this.recent) if (!ts.some((at) => now - at < this.windowMs)) this.recent.delete(k);
     return true;
   }
 }

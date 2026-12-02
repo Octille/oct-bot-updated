@@ -124,12 +124,14 @@ describe('what is read', () => {
 });
 
 describe('limits', () => {
-  it('one message per member every 3 seconds', () => {
-    const l = new UserLimiter(3_000);
+  it('a member can send a few messages back to back, then is limited', () => {
+    const l = new UserLimiter(3, 10_000);
     expect(l.allow('g:a', 0)).toBe(true);
-    expect(l.allow('g:a', 1_000)).toBe(false);
-    expect(l.allow('g:b', 1_000)).toBe(true);
-    expect(l.allow('g:a', 3_000)).toBe(true);
+    expect(l.allow('g:a', 500)).toBe(true); // a quick second message is read too
+    expect(l.allow('g:a', 1_000)).toBe(true);
+    expect(l.allow('g:a', 1_500)).toBe(false);
+    expect(l.allow('g:b', 1_500)).toBe(true);
+    expect(l.allow('g:a', 10_000)).toBe(true); // the first one left the window
   });
 
   it('a short queue: the oldest waiting clip goes when full, stale clips are dropped', () => {
@@ -263,8 +265,8 @@ describe('automatic TTS only reads what it should', () => {
   it('skips commands and asides, and rate-limits each member', async () => {
     expect(await read(msg('// aside'))).toEqual([]);
     expect(await read(msg('!play x'))).toEqual([]);
-    expect(await read(msg('one', { author: 'fast' }))).toHaveLength(1);
-    expect(await read(msg('two', { author: 'fast' }))).toEqual([]);
+    for (const text of ['one', 'two', 'three']) expect(await read(msg(text, { author: 'fast' }))).toHaveLength(1);
+    expect(await read(msg('four', { author: 'fast' }))).toEqual([]);
   });
 
   // Leaves the server's reader busy: later tests only check what's sent to the engine

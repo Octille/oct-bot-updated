@@ -50,7 +50,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 **Speaker name:** "oct said, …" is added when the speaker changes, or when the same speaker talks again after 30 s or more.
 
 **Limits:**
-- Per user: 1 message every 3 s; extra messages are dropped.
+- Per user: up to 3 messages in 10 s (a quick second message is still read); more are dropped. Changed from 1 every 3 s, which silently dropped back-to-back messages.
 - Per server queue: at most 5 clips. When the queue is full, the oldest waiting clip is dropped. Clips that waited more than 20 s are dropped.
 - Synthesis: at most 2 clips at once across all servers.
 - If the speech engine is down, TTS is skipped quietly; one note in the panel at most every 10 minutes.
