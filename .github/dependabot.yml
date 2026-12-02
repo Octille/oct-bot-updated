@@ -1,0 +1,34 @@
+# Weekly dependency updates, grouped into one pull request per ecosystem (PLAN.md §13).
+# CI runs on each pull request; merge when it's green.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+      npm-major:
+        update-types: [major]
+
+  - package-ecosystem: docker
+    directories: [/, /tts-engine]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      docker:
+        patterns: ['*']
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      docker-compose:
+        patterns: ['*']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      github-actions:
+        patterns: ['*']

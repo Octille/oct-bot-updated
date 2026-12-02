@@ -1,0 +1,36 @@
+# Typecheck and the full test suite on every push and pull request to main (PLAN.md §13).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Dummy values: the tests never reach Discord, top.gg or a real database (MongoDB runs in memory)
+      DISCORD_TOKEN: ci
+      CLIENT_ID: ci
+      MONGODB_URI: mongodb://localhost:27017/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      # The in-memory MongoDB binary the database tests download
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
