@@ -7,7 +7,7 @@ import { escapeTitle, nowPlayingPanel, panelState, type PanelState } from './pan
 import { clearHistory, recordStart } from './history';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
-import { book as voiceStatusBook, clearLeftover, clearNowPlaying, showNowPlaying } from './voiceStatus';
+import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying } from './voiceStatus';
 
 /**
  * Music (Lavalink). One manager per process. If Lavalink isn't reachable the rest of the bot works;
@@ -51,6 +51,9 @@ export function createLavalink(client: Client): void {
   client.on('raw', (d) => {
     manager?.sendRawData(d);
     voiceStatusBook.onRaw(d);
+    // The bot joined (or was moved to) a channel: fix a stale status of ours there
+    const vs = d.t === 'VOICE_STATE_UPDATE' ? (d.d as { guild_id?: string; channel_id?: string | null; user_id?: string }) : null;
+    if (vs?.guild_id && vs.channel_id && vs.user_id === client.user?.id) void onBotJoined(client, vs.guild_id, vs.channel_id);
   });
 
   manager.nodeManager.on('connect', (node) => logInfo('music', `Lavalink node "${node.id}" connected`));
@@ -114,6 +117,20 @@ export function createLavalink(client: Client): void {
   });
 
   setInterval(() => refreshTick(client), musicRules.panelRefreshMs).unref();
+}
+
+/**
+ * The bot joined a voice channel. A status of ours left there (the bot was disconnected by hand, so it
+ * couldn't clear it, or a restart) shows the current song instead, or is cleared when nothing plays.
+ */
+export async function onBotJoined(client: Client, guildId: string, channelId: string): Promise<void> {
+  if (!looksLikeOurs(voiceStatusBook.current.get(channelId))) return;
+  const current = manager?.getPlayer(guildId)?.queue.current;
+  if (current) return showNowPlaying(client, guildId, channelId, current as Track);
+  await clearLeftover(client, channelId);
+  // /play joins first and starts the song a moment later: if it started while clearing, show it
+  const started = manager?.getPlayer(guildId)?.queue.current;
+  if (started) await showNowPlaying(client, guildId, channelId, started as Track);
 }
 
 /** Tells the channel a track was skipped (at most once a minute per server). */
