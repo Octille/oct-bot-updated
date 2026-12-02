@@ -4,7 +4,7 @@
 
 - Done: phases 1–6 (6b: role panels, misc commands, `/settings` dashboard; music panel redesign; welcome, autorole, tickets, invite filter and the prefix notice were removed before launch: no privileged intents).
 - Phase 7: **7a done** (migration + on-demand import; dry run on a local copy matches 445/64/23), **7b done** (`/eco`, legacy reaction roles, prefix notice), **7c done** (Docker, staging on the Google Cloud VM). **7d done**: launched 2026-11-26 (v3.0.0 on `main`; the VM runs `main`). Later: Phase 8 (Premium), Phase 9 (Growth).
-- TTS mode (`docs/TTS.md`): built on branch `tts`, tested on the test bot; not merged yet.
+- TTS mode (`docs/TTS.md`): live since 2026-12-02 (Kokoro in the `tts-engine` container). Message Content isn't approved for the real bot yet, so only `/tts say` works there; the `tts` icon still needs syncing to the real bot.
 - Key docs: `PLAN.md` (architecture, phase checklist §5, migration §6, Veteran set §9, Premium §10, Growth §12), `BALANCE.md` (economy numbers), `scripts/income-report.ts` and `scripts/balance-report.ts` (economy checks).
 
 ## Working style
