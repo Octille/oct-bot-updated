@@ -89,3 +89,32 @@ describe('setting and clearing the status', () => {
     expect(put).toHaveBeenCalledWith(`/channels/${CH}/voice-status`, { body: { status: '' } });
   });
 });
+
+describe('a forced disconnect (right-click → Disconnect)', () => {
+  it('leaves our status behind; on rejoin it is ours again and shows the new song', async () => {
+    const { client, put } = fakeClient();
+    book.onRaw({ t: 'GUILD_CREATE', d: { channels: [{ id: CH, status: null }] } });
+    await showNowPlaying(client, 'g1', CH, track('Closer', 'The Chainsmokers'));
+    const first = (put.mock.calls[0] as unknown as [string, { body: { status: string } }])[1].body.status;
+    // Disconnected by hand: the bot isn't in the channel any more, so clearing fails and the status stays
+    put.mockRejectedValueOnce(Object.assign(new Error('Missing Access'), { status: 403 }));
+    await clearNowPlaying(client, 'g1');
+    expect(book.current.get(CH)).toBe(first);
+    expect(book.ours.has(CH)).toBe(false); // forgotten: before the fix, this made it "someone else's"
+
+    // /play rejoins: the stale status is recognised as ours and replaced
+    await showNowPlaying(client, 'g1', CH, track('Lucky', 'Jason Mraz'));
+    const last = (put.mock.calls.at(-1) as unknown as [string, { body: { status: string } }])[1].body.status;
+    expect(last).toMatch(/Lucky - Jason Mraz$/);
+  });
+
+  it('a status that only looks similar, without our icon, is still never touched', async () => {
+    const { client, put } = fakeClient();
+    book.onRaw({ t: 'GUILD_CREATE', d: { channels: [{ id: CH, status: 'Closer - The Chainsmokers 🎵' }] } });
+    await showNowPlaying(client, 'g1', CH, track('Lucky', 'Jason Mraz'));
+    expect(put).not.toHaveBeenCalled();
+    expect(looksLikeOurs('<:oi_music_b_123:999> Old song - Artist')).toBe(true); // an older upload of our icon
+    expect(looksLikeOurs('🎙️ TTS mode')).toBe(true);
+    expect(looksLikeOurs('<:music:1> their status')).toBe(false);
+  });
+});
