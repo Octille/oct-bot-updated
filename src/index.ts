@@ -13,6 +13,7 @@ import { onGuildCreate, onGuildDelete } from './events/guilds';
 import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
 import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
 import { startAudioServer, stopAudioServer } from './tts/engine';
+import { onAuditLogEntry } from './services/auditLog';
 
 /**
  * OctBot never asks for Server Members or Presence. Message Content (for automatic TTS) only when the
@@ -46,6 +47,7 @@ function attachEvents(c: Client): void {
   // Fired only for servers added after startup (the ones at login arrive before ready and aren't logged)
   c.on(Events.GuildCreate, (guild) => { if (c.isReady()) onGuildCreate(guild); });
   c.on(Events.GuildDelete, (guild) => onGuildDelete(guild));
+  c.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void onAuditLogEntry(c, entry, guild));
   c.on(Events.Error, (err) => logError('client', err));
 }
 process.on('unhandledRejection', (err) => logError('unhandledRejection', err));

@@ -55,6 +55,7 @@ describe('Message Content intent', () => {
     const all = buildIntents(0xffffffff);
     expect(all).not.toContain(GatewayIntentBits.GuildMembers);
     expect(all).not.toContain(GatewayIntentBits.GuildPresences);
+    expect(buildIntents(null)).toContain(GatewayIntentBits.GuildModeration); // the mod log's audit log entries
   });
 
   it('fails closed: flags that can\'t be read mean no Message Content', async () => {

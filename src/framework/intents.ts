@@ -21,6 +21,8 @@ export function buildIntents(flags: number | null): GatewayIntentBits[] {
     GatewayIntentBits.GuildVoiceStates,
     // Reactions on old messages arrive as partials (the original bot's reaction roles)
     GatewayIntentBits.GuildMessageReactions,
+    // Audit log entries, for the mod log (not privileged)
+    GatewayIntentBits.GuildModeration,
     ...(hasMessageContent(flags) ? [GatewayIntentBits.MessageContent] : []),
   ];
 }
