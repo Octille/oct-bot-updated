@@ -1,0 +1,92 @@
+import { MessageFlags, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { defineCommand } from '../../framework/types';
+import { musicRules } from '../../content/music';
+import { TTS_VOICES, voiceFor } from '../../content/tts';
+import { embed } from '../../lib/embeds';
+import { UserError } from '../../lib/errors';
+import { icon } from '../../lib/icons';
+import { User } from '../../models/User';
+import { lavalink, leaveCheck, scheduleIdleLeave } from '../../music/manager';
+import { TTS_STATUS } from '../../music/voiceStatus';
+import { joinForTts } from '../../tts/connect';
+import { enterTts, exitTts, invalidateTtsPrefs, messageContentAvailable, sayFor, ttsSettings } from '../../tts/mode';
+import { modeOf } from '../../tts/state';
+
+const WAITING = "-# Reading chat automatically is waiting for Discord's approval. Until then, use `/tts say`.";
+
+export default defineCommand({
+  data: new SlashCommandBuilder().setName('tts').setDescription('Text-to-speech: read chat aloud in the voice channel')
+    .addSubcommand((s) => s.setName('on').setDescription('Switch to TTS mode (stops the music)'))
+    .addSubcommand((s) => s.setName('off').setDescription('Stop reading chat aloud'))
+    .addSubcommand((s) => s.setName('say').setDescription('Say something in the voice channel')
+      .addStringOption((o) => o.setName('text').setDescription('What to say').setRequired(true).setMaxLength(300)))
+    .addSubcommand((s) => s.setName('me').setDescription('Whether your messages are read aloud (everywhere)')
+      .addStringOption((o) => o.setName('read').setDescription('Read my messages?').setRequired(true).addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })))
+    .addSubcommand((s) => s.setName('voice').setDescription('Pick the voice your messages are read in')
+      .addStringOption((o) => o.setName('voice').setDescription('Voice').setRequired(true).addChoices(...TTS_VOICES.map((v) => ({ name: v.label, value: v.key }))))),
+  category: 'music',
+  guildOnly: true,
+  async execute({ interaction, client }) {
+    const sub = interaction.options.getSubcommand();
+    // Every /tts reply is private (deferred ones were deferred privately)
+    const reply = (text: string) => {
+      const payload = { embeds: [embed('music').setTitle(TTS_STATUS).setDescription(text)], allowedMentions: { parse: [] as [] } };
+      return interaction.deferred ? interaction.editReply(payload) : interaction.reply({ ...payload, flags: MessageFlags.Ephemeral });
+    };
+    const waiting = messageContentAvailable() ? '' : `\n${WAITING}`;
+
+    if (sub === 'me') {
+      const read = interaction.options.getString('read', true) === 'on';
+      await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsOptOut': !read } }, { upsert: true });
+      invalidateTtsPrefs(interaction.user.id);
+      return reply(read ? `${icon('success')} Your messages can be read aloud in TTS mode again.` : `${icon('success')} Your messages won't be read aloud, in any server.`);
+    }
+    if (sub === 'voice') {
+      const v = voiceFor(interaction.options.getString('voice', true));
+      await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsVoice': v.key } }, { upsert: true });
+      invalidateTtsPrefs(interaction.user.id);
+      return reply(`${icon('success')} Your messages are read in the **${v.label}** voice.`);
+    }
+
+    const settings = await ttsSettings(interaction.guildId!);
+    if (!settings.enabled) throw new UserError('TTS is turned off in this server. Admins can turn it on in `/settings`.');
+    const member = interaction.member as GuildMember;
+    const player = lavalink()?.getPlayer(interaction.guildId!);
+
+    if (sub === 'on') {
+      if (player?.connected && modeOf(player) === 'tts') throw new UserError("I'm already in TTS mode.");
+      // Stopping someone's music follows the /leave rule
+      if (player?.connected && (player.queue.current || player.queue.tracks.length)) {
+        const blocked = leaveCheck(client, member, player, 'switch me to TTS');
+        if (blocked) throw new UserError(blocked);
+      }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (player?.connected) await enterTts(client, player, interaction.user.id);
+      else await joinForTts(client, interaction);
+      return reply(`${icon('success')} TTS mode is on.${waiting}`);
+    }
+
+    if (sub === 'off') {
+      if (!player?.connected || modeOf(player) !== 'tts') throw new UserError("I'm not in TTS mode.");
+      const blocked = leaveCheck(client, member, player, 'turn TTS off');
+      if (blocked) throw new UserError(blocked);
+      await exitTts(client, player, 'TTS mode ended.');
+      scheduleIdleLeave(client, player.guildId);
+      return reply(`${icon('success')} TTS mode is off. Use \`/play\` for music.\n-# I'll leave if nothing plays within ${musicRules.idleLeaveMs / 60_000} minutes.`);
+    }
+
+    // say
+    if (player?.connected && modeOf(player) !== 'tts') throw new UserError("I'm playing music. Use `/tts on` to switch to TTS mode first.");
+    if (player?.connected && member.voice.channelId !== player.voiceChannelId) throw new UserError(`Join <#${player.voiceChannelId}> to use TTS.`);
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const p = player?.connected ? player : await joinForTts(client, interaction);
+    const result = await sayFor(client, p, interaction.user.id, member.displayName, interaction.options.getString('text', true), {
+      user: (id) => interaction.guild!.members.cache.get(id)?.displayName ?? client.users.cache.get(id)?.displayName ?? null,
+      role: (id) => interaction.guild!.roles.cache.get(id)?.name ?? null,
+      channel: (id) => interaction.guild!.channels.cache.get(id)?.name ?? null,
+    });
+    if (result === 'limited') throw new UserError('Slow down a little: one message every few seconds.');
+    if (result === 'empty') throw new UserError("There's nothing to say in that (links, code and emoji aren't read).");
+    return reply(`${icon('success')} Saying it now.`);
+  },
+});

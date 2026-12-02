@@ -41,6 +41,15 @@ const guildSettingsSchema = new Schema(
       voiceStatus: { type: Boolean, default: true },
     },
 
+    /** TTS mode (docs/TTS.md). */
+    tts: {
+      enabled: { type: Boolean, default: true },
+      /** Where messages are read from; empty = the bot's voice channel's own text chat. */
+      channelIds: { type: [String], default: [] },
+      /** Read the worst words as "beep". */
+      badWordFilter: { type: Boolean, default: false },
+    },
+
     /** One-time notice to admins about moving old reaction roles to /rolepanel. */
     legacyReactionRoleNoticeSent: { type: Boolean, default: false },
   },

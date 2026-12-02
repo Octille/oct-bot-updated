@@ -12,8 +12,8 @@ import { awardChatXp, levelSettings, xpMultiplier } from '../services/levels';
 import { User } from '../models/User';
 
 /**
- * Chat XP: one message per minute per member per server counts. OctBot doesn't read message text
- * (no Message Content intent), so any message counts; the 60-second cooldown is the only limit.
+ * Chat XP: one message per minute per member per server counts. Chat XP never reads message text
+ * (only TTS mode does, tts/mode.ts), so any message counts; the 60-second cooldown is the only limit.
  */
 export async function onMessageCreate(message: Message): Promise<void> {
   if (!message.inGuild() || message.author.bot || message.system || message.webhookId) return;

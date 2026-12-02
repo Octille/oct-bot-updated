@@ -1,4 +1,6 @@
-# TTS mode — spec (draft, waiting for OK)
+# TTS mode
+
+Spec approved 2026-12-02; built on the `tts` branch.
 
 ## 1. Modes
 
@@ -7,13 +9,13 @@ The server's single voice connection (one Lavalink player) is in one of two mode
 | Action | Result |
 |---|---|
 | `/join` | Joins in **TTS mode** |
-| `/play` | Switches to **music mode**; the pending TTS queue is cleared |
+| `/play` | Switches to **music mode**; the pending TTS queue is cleared. In TTS mode this follows the `/leave` rule (whoever started TTS mode, someone alone with the bot, or Manage Channels); anyone else gets a private refusal |
 | `/tts on` | Switches to TTS mode. When music is playing, the `/leave` rule applies (whoever started the music, someone alone with the bot, or Manage Channels) |
-| `/tts off` | Leaves TTS mode. The bot stays connected and the music idle timer starts |
+| `/tts off` | Leaves TTS mode (the `/leave` rule). The bot stays connected and the music idle timer starts |
 
 - **Panel:** TTS mode posts a small panel: "🗣️ TTS mode · reading #channel", with a Leave button and a "use `/play` for music" hint. The music panel gets a "🎵 Music mode" line.
 - **Voice channel status:** "🗣️ TTS mode", set through the existing `voiceStatus.ts` rules (never overwrites someone else's status; cleared on leave).
-- **Auto-leave:** both modes leave immediately when everyone leaves (`checkAlone`, unchanged).
+- **Auto-leave:** both modes leave immediately when everyone leaves (`checkAlone`, unchanged). TTS mode has no quiet timeout: it stays as long as people are in the channel.
 - **Music hooks:** TTS clips are tagged `userData.tts`, and every music hook ignores them or is gated off in TTS mode:
   - `trackStart` (panel, history, now-playing status)
   - `queueEnd` (panel retire)
@@ -59,7 +61,17 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 
 - `/tts on` / `/tts off` switch the mode (§1).
 - `/tts me off|on` sets the personal opt-out (global, stored on the user).
-- `/tts voice <choice>` picks a voice from a short list (stored on the user). Only voices whose model card allows commercial use are offered (Premium is coming).
+- `/tts voice <choice>` picks a voice (stored on the user). Only voices whose model and dataset licences allow commercial use:
+
+  | Choice | Piper voice | Dataset licence |
+  |---|---|---|
+  | Female (US) | `en_US-ljspeech-medium` | Public domain (LJ Speech) |
+  | Male (US) | `en_US-joe-medium` | CC0 (OHF-Voice voice-datasets) |
+  | British | `en_GB-cori-medium` | CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA): attribution below |
+
+  The models themselves are MIT ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), pinned revision in `piper/Dockerfile`). Rejected for non-commercial or unclear licences: lessac, ryan, hfc_female/male, semaine (NC), alan (all rights reserved), amy and jenny_dioco (unclear).
+
+  *Attribution:* the British voice is trained on the Hi-Fi Multi-Speaker English TTS Dataset by Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), CC BY 4.0, https://www.openslr.org/109/.
 - `/tts say <text>` reads the text through the same cleaning and limits. If the bot isn't connected, it joins in TTS mode. In music mode it's refused with "use `/tts on`", so it never interrupts music.
 - **`/settings` → TTS** (new `GuildSettings.tts`):
   - `enabled` (on by default)
@@ -91,10 +103,10 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 | Privacy | Text goes to a third party | **Text never leaves the VM** | Text goes to Google |
 | VM load | None | ~100–200 MB RAM per loaded voice; a short sentence takes about 0.5–2 s of CPU on the e2-medium (2 vCPU, 2.5 GB free) | None |
 
-**Recommendation: Piper.** Use [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), the maintained one (GPL-3.0; it runs as a separate container, so the bot's code isn't affected; the old rhasspy/piper is archived). Start with 3 English voices.
+**Chosen: Piper.** Use [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), the maintained one (GPL-3.0; it runs as a separate container, so the bot's code isn't affected; the old rhasspy/piper is archived). Start with 3 English voices.
 
 **Audio path:**
-1. The bot POSTs `{text, voice}` to `piper:5000/synthesize`.
+1. The bot POSTs `{text, voice}` to `piper:5000/synthesize`. This goes to our own minimal server (`piper/server.py`) on Piper's Python API, not to Piper's stock `http_server`, which keeps the last text it read (shown at `/info`) and can download voices on request. Our server logs nothing per request, and onnxruntime telemetry is off. Piper runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM. It measured about 290 MB and about 0.3 s per sentence on a laptop.
 2. The returned WAV is held in memory under a random one-time ID.
 3. A small HTTP server inside the bot (internal network only) serves it at `TTS_AUDIO_URL/<id>.wav`.
 4. Lavalink plays that URL. The clip is deleted after it's fetched, or after 60 s.
@@ -114,11 +126,13 @@ The URL never contains the text, so Lavalink's logs and error messages can't lea
   - `buildIntents`
   - the mode switch
 
-## 7. Open questions
+**Deploy (after merging to `main`):** `sh deploy/update.sh` builds the `piper` image too; the first build downloads about 200 MB of voices. Then run the global command deploy so `/tts` appears. Message Content must be switched on, or approved, in the Developer Portal before automatic reading works. Until then the bot starts normally and `/tts say` works.
 
-1. **Idle leave in TTS mode.** Everyone leaving is covered. Should TTS mode also leave after a quiet period, for example 30 minutes without a message read, or stay as long as people are in the channel?
-2. **Voices.** Is 3 voices enough to launch (e.g. one female, one male, one British)?
-3. **Who can `/tts off`.** Anyone in the channel, or the `/leave` rule?
+## 7. Decisions (2026-12-02)
+
+1. TTS mode stays as long as people are in the channel; it still leaves immediately when everyone leaves.
+2. Three voices at launch, licences listed in §3.
+3. `/tts off`, and `/play` in TTS mode, follow the `/leave` rule. Anyone else gets a private refusal.
 
 ## Appendix: Message Content intent request (draft)
 

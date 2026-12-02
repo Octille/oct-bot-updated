@@ -38,6 +38,12 @@ const schema = z.object({
   LAVALINK_HOST: z.string().default('localhost'),
   LAVALINK_PORT: z.coerce.number().int().default(2333),
   LAVALINK_PASSWORD: z.string().default('youshallnotpass'),
+
+  /** TTS (docs/TTS.md): the Piper container, and where Lavalink fetches clips from the bot's audio server. */
+  PIPER_URL: z.string().default('http://localhost:5000'),
+  TTS_AUDIO_URL: z.string().default('http://localhost:8091'),
+  TTS_AUDIO_HOST: z.string().default('127.0.0.1'),
+  TTS_AUDIO_PORT: z.coerce.number().int().default(8091),
 });
 
 export type Env = z.infer<typeof schema>;

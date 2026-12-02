@@ -135,7 +135,7 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
   const container = new ContainerBuilder().setAccentColor(BRAND);
 
   const heading = [
-    text(`-# ${titleIcon('music')} ${ended ? 'Played' : 'Now playing'}`),
+    text(`-# ${titleIcon('music')} ${ended ? 'Played' : 'Music mode · Now playing'}`),
     text(`### ${linkedTitle(track)}\n${escapeTitle(info.author)}`),
   ];
   if (info.artworkUrl) {

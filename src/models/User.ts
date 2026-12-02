@@ -247,6 +247,10 @@ const userSchema = new Schema(
       dmReminders: { type: Boolean, default: false },
       /** UTC hour (0–23) to send reminders; null = the hour they usually claim their daily. */
       remindHour: { type: Number, default: null, min: 0, max: 23 },
+      /** TTS: never read this player's messages aloud. */
+      ttsOptOut: { type: Boolean, default: false },
+      /** TTS voice (content/tts.ts TTS_VOICES key); null = the default. */
+      ttsVoice: { type: String, default: null },
     },
 
     migratedFromV2: { type: Boolean, default: false },

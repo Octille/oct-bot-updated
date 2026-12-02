@@ -24,6 +24,7 @@ import { controlsView, formatTime, nowPlayingPanel, panelState, queuePage } from
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
 import { btn, NAV, row } from '../ui/kit';
+import { isTtsTrack } from '../tts/state';
 
 /** Takes the buttons off a V2 panel nobody can use any more (e.g. after a restart), keeping the rest. */
 async function stripPanelButtons(interaction: ButtonInteraction): Promise<void> {
@@ -83,7 +84,7 @@ export const musicPanelHandler = defineComponent({
     if (!interaction.isButton()) return;
 
     const controls = action === 'c';
-    if (!player?.queue.current) {
+    if (!player?.queue.current || isTtsTrack(player.queue.current)) {
       if (controls) throw new UserError('Nothing is playing any more.');
       await stripPanelButtons(interaction);
       return;

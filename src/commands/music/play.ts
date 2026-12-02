@@ -7,7 +7,9 @@ import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
 import { icon, titleIcon } from '../../lib/icons';
 import { escapeTitle, formatTime, linkedTitle } from '../../music/panel';
-import { lavalink, nodeReady, startPlayer, voiceCheck } from '../../music/manager';
+import { lavalink, leaveCheck, nodeReady, startPlayer, voiceCheck } from '../../music/manager';
+import { exitTts } from '../../tts/mode';
+import { modeOf } from '../../tts/state';
 import { env } from '../../config/env';
 import { logError } from '../../lib/logger';
 import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isAudioAttachment, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from '../../music/sources';
@@ -183,7 +185,7 @@ export default defineCommand({
     await interaction.respond(await suggest(interaction.options.getFocused())).catch(() => undefined);
   },
   // Not deferred up front, and all replies are private: the now-playing panel is the public message
-  async execute({ interaction }) {
+  async execute({ interaction, client }) {
     let query = interaction.options.getString('query')?.trim() ?? '';
     // A suggestion whose URL was too long for Discord arrives as a short key
     const picked = resolveChoice(query);
@@ -202,6 +204,13 @@ export default defineCommand({
     const member = interaction.member as GuildMember;
     const problem = voiceCheck(member, manager.getPlayer(interaction.guildId!));
     if (problem) throw new UserError(problem);
+    // In TTS mode, switching to music follows the /leave rule
+    const current = manager.getPlayer(interaction.guildId!);
+    const fromTts = !!current?.connected && modeOf(current) === 'tts';
+    if (fromTts) {
+      const blocked = leaveCheck(client, member, current!, 'switch me to music');
+      if (blocked) throw new UserError(blocked);
+    }
     const channel = member.voice.channel!;
     const me = interaction.guild!.members.me;
     const perms = me ? channel.permissionsFor(me) : null;
@@ -241,6 +250,11 @@ export default defineCommand({
       throw err;
     }
 
+    // Found something to play: TTS mode ends (only now, so a failed search leaves TTS running)
+    if (fromTts && modeOf(player) === 'tts') {
+      await exitTts(client, player, 'Switched to music.');
+      player.setData('startedBy', interaction.user.id);
+    }
     const result = await enqueue(player, found).catch(async (err: unknown) => {
       await dropIfIdle();
       throw err;

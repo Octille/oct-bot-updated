@@ -1,0 +1,92 @@
+import { ttsRules } from '../content/tts';
+
+/**
+ * Turning a chat message into something worth saying: what to skip, and how to clean the rest.
+ * Pure functions; the names behind mentions come from `Names` (the message carries them).
+ */
+
+/** Messages that are never read: "//" asides, bot commands, code. */
+export function shouldSkip(content: string): boolean {
+  const t = content.trimStart();
+  if (t.startsWith('//')) return true;
+  // Another bot's command: a prefix right before a word ("!play", "$bal", ".help", ";;skip")
+  if (/^([!$;%?./])\1?[a-z]/i.test(t)) return true;
+  if (t.includes('```')) return true;
+  return false;
+}
+
+export interface Names {
+  user(id: string): string | null;
+  role(id: string): string | null;
+  channel(id: string): string | null;
+}
+
+const NO_NAMES: Names = { user: () => null, role: () => null, channel: () => null };
+
+/** A short list of the worst words; read as "beep" when a server turns the filter on. */
+const BAD_STEMS = ['fuck', 'shit', 'bitch', 'cunt', 'nigg', 'fag', 'retard', 'whore', 'slut', 'wank'];
+const BAD_WORDS = ['ass', 'asses', 'asshole', 'assholes', 'dick', 'dicks', 'pussy', 'pussies', 'bastard', 'bastards', 'twat', 'twats', 'cock', 'cocks', 'prick', 'pricks'];
+const BAD = new RegExp(`\\b(?:(?:${BAD_STEMS.join('|')})[a-z]*|(?:${BAD_WORDS.join('|')}))\\b`, 'gi');
+
+export function filterBadWords(text: string): string {
+  return text.replace(BAD, 'beep');
+}
+
+/** "noooo" → "no", "hmmmm" → "hm", "!!!!" → "!". */
+export function squeezeRepeats(text: string): string {
+  return text.replace(/(\p{L})\1{2,}/gu, '$1').replace(/([!?.,])\1{2,}/g, '$1');
+}
+
+/** Cuts at the last word that fits. */
+export function cut(text: string, max: number = ttsRules.maxChars): string {
+  if (text.length <= max) return text;
+  const head = text.slice(0, max);
+  const space = head.lastIndexOf(' ');
+  return (space > max / 2 ? head.slice(0, space) : head).trimEnd();
+}
+
+/**
+ * Discord markup to plain words: links say "a link", mentions say the name, custom emoji their name,
+ * spoilers stay hidden. Returns '' when nothing is left worth saying.
+ */
+export function cleanText(content: string, names: Names = NO_NAMES, opts: { filter?: boolean } = {}): string {
+  let t = content;
+  t = t.replace(/\|\|[\s\S]*?\|\|/g, ' spoiler ');
+  // Masked links say their text; bare links say "a link"
+  t = t.replace(/\[([^\]]+)\]\(<?https?:\/\/[^)\s]+>?\)/g, '$1');
+  t = t.replace(/<?https?:\/\/\S+/gi, ' a link ');
+  t = t.replace(/<a?:(\w+):\d+>/g, (_, name: string) => ` ${name.replace(/_/g, ' ')} `);
+  t = t.replace(/<@!?(\d+)>/g, (_, id: string) => ` ${names.user(id) ?? 'someone'} `);
+  t = t.replace(/<@&(\d+)>/g, (_, id: string) => ` ${names.role(id) ?? 'a role'} `);
+  t = t.replace(/<#(\d+)>/g, (_, id: string) => ` ${names.channel(id) ?? 'a channel'} `);
+  t = t.replace(/<\/([\w -]+):\d+>/g, ' slash $1 ');
+  t = t.replace(/<t:-?\d+(?::[tTdDfFR])?>/g, ' a time ');
+  t = t.replace(/@(everyone|here)\b/g, '$1');
+  // Markdown: headings, quotes and subtext markers, then emphasis characters
+  t = t.replace(/^\s*(?:#{1,3}|>>>|>|-#)\s+/gm, '');
+  t = t.replace(/[*_~`]+/g, '');
+  // Emoji, with their skin tones, joiners, keycaps and flags
+  t = t.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{1F1E6}-\u{1F1FF}‍️⃣]+/gu, ' ');
+  t = squeezeRepeats(t);
+  if (opts.filter) t = filterBadWords(t);
+  t = t.replace(/\s+/g, ' ').trim();
+  if (!/[\p{L}\p{N}]/u.test(t)) return '';
+  return cut(t);
+}
+
+/** A display name as it's said: no emoji or decorations; "someone" when nothing readable is left. */
+export function speakableName(name: string): string {
+  const t = squeezeRepeats(name.replace(/\p{Extended_Pictographic}|[^\p{L}\p{N}\s'.-]/gu, ' ')).replace(/\s+/g, ' ').trim();
+  return /[\p{L}\p{N}]/u.test(t) ? t.slice(0, 32) : 'someone';
+}
+
+/**
+ * Who said it, when the speaker changed or after a quiet spell. Keeps the last speaker per server
+ * (`last` is updated in place).
+ */
+export function withSpeaker(last: Map<string, { userId: string; at: number }>, guildId: string, userId: string, name: string, text: string, now = Date.now()): string {
+  const prev = last.get(guildId);
+  last.set(guildId, { userId, at: now });
+  if (prev && prev.userId === userId && now - prev.at < ttsRules.speakerResetMs) return text;
+  return `${speakableName(name)} said, ${text}`;
+}

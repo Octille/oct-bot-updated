@@ -15,6 +15,9 @@ import { dropRules } from '../content/events';
 import { GuildSettings, getGuildSettings } from '../models/GuildSettings';
 import { invalidateDropSettings } from '../events/messageCreate';
 import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceStatus';
+import { exitTts, invalidateTtsSettings } from '../tts/mode';
+import { modeOf } from '../tts/state';
+import { lavalink, scheduleIdleLeave } from '../music/manager';
 import { invalidateGambling } from '../services/gambling';
 import { invalidateLevelSettings } from '../services/levels';
 import { spawnWeekly } from '../services/raids';
@@ -170,6 +173,30 @@ export const settingsHandler = defineComponent({
         invalidateVoiceStatusSetting(guild.id);
         if (!on) await clearNowPlaying(client, guild.id);
         return done(on ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more.");
+      }
+
+      case 'tts:enable': {
+        const on = s.tts?.enabled === false;
+        await save({ $set: { 'tts.enabled': on } });
+        invalidateTtsSettings(guild.id);
+        // Turned off while reading: TTS mode ends now (the bot leaves if nothing plays)
+        const player = lavalink()?.getPlayer(guild.id);
+        if (!on && player && modeOf(player) === 'tts') {
+          await exitTts(client, player, 'An admin turned TTS off.');
+          scheduleIdleLeave(client, guild.id);
+        }
+        return done(on ? 'TTS is on. `/join` starts it.' : 'TTS is off. `/join` joins for music, and nothing is read aloud.');
+      }
+      case 'tts:filter': {
+        const on = !s.tts?.badWordFilter;
+        await save({ $set: { 'tts.badWordFilter': on } });
+        invalidateTtsSettings(guild.id);
+        return done(on ? 'Bad words are read as "beep".' : 'Bad-word filter off.');
+      }
+      case 'tts:ttsch': {
+        await save({ $set: { 'tts.channelIds': values } });
+        invalidateTtsSettings(guild.id);
+        return done(values.length ? `TTS reads messages typed in ${values.map((c) => `<#${c}>`).join(' ')}.` : "TTS reads the voice channel's own chat.");
       }
 
       case 'moderation:modlog': {

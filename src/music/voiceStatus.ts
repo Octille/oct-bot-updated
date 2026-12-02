@@ -83,6 +83,15 @@ function hasPermission(guild: Guild, channelId: string): boolean {
 
 /** A new track started: show it (only if the server allows it, we have the permission and the status is free). */
 export async function showNowPlaying(client: Client, guildId: string, channelId: string, track: Track): Promise<void> {
+  const song = matchData(track)?.song ?? track.info;
+  await showStatus(client, guildId, channelId, statusText(song));
+}
+
+/** The status while in TTS mode. */
+export const TTS_STATUS = '🗣️ TTS mode';
+
+/** Sets the bot's voice channel status to `text`, with the same rules as the now-playing song. */
+export async function showStatus(client: Client, guildId: string, channelId: string, text: string): Promise<void> {
   try {
     const guild = client.guilds.cache.get(guildId);
     if (!guild || !(await enabled(guildId))) return;
@@ -92,8 +101,6 @@ export async function showNowPlaying(client: Client, guildId: string, channelId:
       return;
     }
     if (!book.free(channelId)) return;
-    const song = matchData(track)?.song ?? track.info;
-    const text = statusText(song);
     if (book.ours.get(channelId) === text && book.current.get(channelId) === text) return; // a repeat of the same track
     await put(client, channelId, text);
     book.ours.set(channelId, text);
@@ -110,7 +117,7 @@ export async function showNowPlaying(client: Client, guildId: string, channelId:
   }
 }
 
-/** The music stopped or the bot left: clear the status, but only if it's still our text. */
+/** The music or TTS mode stopped, or the bot left: clear the status, but only if it's still our text. */
 export async function clearNowPlaying(client: Client, guildId: string): Promise<void> {
   const channelId = book.channelOf.get(guildId);
   if (!channelId) return;
@@ -129,7 +136,7 @@ export async function clearNowPlaying(client: Client, guildId: string): Promise<
 
 /** Our icon at the start of a status: how a status we set before a restart is recognised. */
 export function looksLikeOurs(status: string | null | undefined): boolean {
-  return !!status && (status.startsWith(`${titleIcon('music')} `) || status.startsWith('🎵 '));
+  return !!status && (status.startsWith(`${titleIcon('music')} `) || status.startsWith('🎵 ') || status === TTS_STATUS);
 }
 
 /**

@@ -10,6 +10,7 @@ import { button, rows } from '../../lib/ui';
 import { cycleLoop, parsePosition, setVolume, shuffle, skip, stop, togglePause } from '../../music/actions';
 import { lavalink, leaveCheck, nodeReady, refreshPanel, voiceCheck } from '../../music/manager';
 import { escapeTitle, formatTime, linkedTitle, queuePage } from '../../music/panel';
+import { modeOf } from '../../tts/state';
 
 export default defineCommand({
   data: new SlashCommandBuilder().setName('music').setDescription('Control the music')
@@ -35,6 +36,7 @@ export default defineCommand({
     const sub = interaction.options.getSubcommand();
     if (!nodeReady()) throw new UserError('Music is unavailable right now. Try again in a minute.');
     const player = lavalink()?.getPlayer(interaction.guildId!);
+    if (player && modeOf(player) === 'tts') throw new UserError("I'm in TTS mode. `/play` switches to music, `/leave` makes me leave.");
     if (!player?.queue.current && sub !== 'queue') throw new UserError('Nothing is playing. Start with `/play`.');
     const reply = (text: string, ephemeral = false) => interaction.reply({ embeds: [embed('music').setTitle(`${titleIcon('music')} Music`).setDescription(text)], ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) });
 

@@ -1,4 +1,4 @@
-import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
+import { Client, Events, GatewayCloseCodes, Partials } from 'discord.js';
 import mongoose from 'mongoose';
 import { env } from './config/env';
 import { connectDatabase } from './db';
@@ -10,20 +10,17 @@ import { onMessageCreate } from './events/messageCreate';
 import { checkAlone, createLavalink, notePanelChannelMessage } from './music/manager';
 import { onLegacyReaction } from './services/legacyReactionRoles';
 import { onGuildCreate, onGuildDelete } from './events/guilds';
+import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
+import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
+import { startAudioServer, stopAudioServer } from './tts/engine';
 
 /**
- * Only non-privileged intents: OctBot never asks for Server Members, Message Content or Presence.
- * Messages arrive without their text (chat XP and AFK mentions don't need it).
+ * OctBot never asks for Server Members or Presence. Message Content (for automatic TTS) only when the
+ * app's flags say Discord allows it (framework/intents.ts); otherwise messages arrive without their text.
  */
-function createClient(): Client {
+function createClient(flags: number | null): Client {
   return new Client({
-    intents: [
-      GatewayIntentBits.Guilds,
-      GatewayIntentBits.GuildMessages,
-      GatewayIntentBits.GuildVoiceStates,
-      // Reactions on old messages arrive as partials (the original bot's reaction roles)
-      GatewayIntentBits.GuildMessageReactions,
-    ],
+    intents: buildIntents(flags),
     partials: [Partials.Channel, Partials.Message, Partials.Reaction, Partials.User],
   });
 }
@@ -38,6 +35,8 @@ function attachEvents(c: Client): void {
   c.on(Events.MessageCreate, (message) => {
     notePanelChannelMessage(message.channelId, message.id);
     void onMessageCreate(message);
+    // Never pass the message to the error log: its text must not be logged
+    onTtsMessage(c, message).catch((err) => logError('tts', err instanceof Error ? new Error(err.message) : new Error('failed')));
   });
   c.on(Events.VoiceStateUpdate, (oldState, newState) => {
     for (const s of [oldState, newState]) if (s.guild) checkAlone(c, s.guild.id);
@@ -54,6 +53,7 @@ process.on('unhandledRejection', (err) => logError('unhandledRejection', err));
 async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}, shutting down...`);
   stopScheduler();
+  stopAudioServer();
   await client?.destroy();
   await mongoose.disconnect();
   process.exit(0);
@@ -61,14 +61,38 @@ async function shutdown(signal: string): Promise<void> {
 process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
 
+/** Logs in with the intents the app's flags allow. */
+async function start(flags: number | null): Promise<void> {
+  const messageContent = hasMessageContent(flags);
+  setMessageContentAvailable(messageContent);
+  if (!messageContent) console.log('[intents] Message Content not enabled: automatic TTS is off (/tts say still works)');
+  client = createClient(flags);
+  attachEvents(client);
+  // Music and TTS: Lavalink gets gateway events from the start, connects on ready
+  createLavalink(client);
+  attachTts(client);
+  // Discord refused Message Content anyway (4014: the flag changed, or approval was withdrawn). Without
+  // this, the bot would stay offline: log in again without it instead.
+  if (messageContent) {
+    client.on(Events.ShardDisconnect, (event) => {
+      if (event.code === GatewayCloseCodes.DisallowedIntents) void relaunchWithoutMessageContent();
+    });
+  }
+  await client.login(env.DISCORD_TOKEN);
+}
+
+async function relaunchWithoutMessageContent(): Promise<void> {
+  logError('intents', new Error('Discord refused the Message Content intent (4014). Logging in again without it: automatic TTS is off.'));
+  stopScheduler();
+  await client.destroy().catch(() => undefined);
+  await start(null);
+}
+
 // Every feature depends on the database, so don't come online without it.
 connectDatabase()
   .then(async () => {
-    client = createClient();
-    attachEvents(client);
-    // Music: Lavalink gets gateway events from the start, connects on ready
-    createLavalink(client);
-    await client.login(env.DISCORD_TOKEN);
+    startAudioServer();
+    await start(await fetchAppFlags(env.DISCORD_TOKEN));
   })
   .catch((err) => {
     console.error('❌ Startup failed:', err instanceof Error ? err.message : err);

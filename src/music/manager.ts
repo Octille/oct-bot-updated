@@ -8,6 +8,7 @@ import { clearHistory, recordStart } from './history';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, showNowPlaying } from './voiceStatus';
+import { isTtsTrack, modeOf } from '../tts/state';
 
 /**
  * Music (Lavalink). One manager per process. If Lavalink isn't reachable the rest of the bot works;
@@ -77,7 +78,9 @@ export function createLavalink(client: Client): void {
     }, 60_000);
   });
 
+  // TTS clips (tts/mode.ts) are not music: no panel, history, status or error notes for them
   manager.on('trackStart', (player, track) => {
+    if (isTtsTrack(track)) return;
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
     if (track && player.voiceChannelId) void showNowPlaying(client, player.guildId, player.voiceChannelId, track as Track);
     const prev = panelQueue.get(player.guildId) ?? Promise.resolve();
@@ -85,6 +88,7 @@ export function createLavalink(client: Client): void {
     panelQueue.set(player.guildId, next);
   });
   manager.on('trackError', (player, track, payload) => {
+    if (isTtsTrack(track)) return;
     const message = payload.exception?.message ?? 'unknown error';
     // YouTube failed (blocked, sign-in wall, cipher change…): play the same song from SoundCloud instead, quietly
     if (track && isYouTube(track as Track)) {
@@ -95,12 +99,15 @@ export function createLavalink(client: Client): void {
   });
   // Not seen so far, but log it so a stalled stream shows up in the error channel
   manager.on('trackStuck', (player, track, payload) => {
+    if (isTtsTrack(track)) return;
     logError('music stuck', new Error(`"${track?.info.title ?? '?'}" (${track?.info.identifier ?? '?'}) stuck for ${payload.thresholdMs} ms in ${player.guildId}`));
   });
   manager.on('playerQueueEmptyEnd', (player) => {
+    if (modeOf(player) === 'tts') return;
     void textChannel(client, player)?.send(`Left ${musicRules.idleLeaveMs / 60_000} minutes after the queue ended.`).catch(() => undefined);
   });
-  manager.on('queueEnd', (player) => {
+  manager.on('queueEnd', (player, track) => {
+    if (isTtsTrack(track) || modeOf(player) === 'tts') return;
     void clearNowPlaying(client, player.guildId);
     void retirePanel(client, player.guildId, 'The queue has finished.').catch(() => undefined);
   });
@@ -280,6 +287,17 @@ function clearLeave(guildId: string): void {
   leaveTimers.delete(guildId);
 }
 
+/**
+ * Switching to TTS mode: the music stops (queue cleared, panel ended with `note`) but the bot stays.
+ * The caller sets TTS mode first, so the stop's queue-end isn't treated as the music finishing.
+ */
+export async function endMusic(client: Client, player: Player, note: string): Promise<void> {
+  clearLeave(player.guildId);
+  clearHistory(player.guildId);
+  await retirePanel(client, player.guildId, note).catch(() => undefined);
+  if (player.queue.current || player.queue.tracks.length) await player.stopPlaying(true, false).catch(() => undefined);
+}
+
 /** Creates the server's player, remembering who started the music (they may always use /leave). */
 export function startPlayer(m: LavalinkManager, guildId: string, voiceChannelId: string, textChannelId: string, userId: string): Player {
   const player = m.createPlayer({ guildId, voiceChannelId, textChannelId, selfDeaf: true, volume: musicRules.defaultVolume });
@@ -288,15 +306,20 @@ export function startPlayer(m: LavalinkManager, guildId: string, voiceChannelId:
 }
 
 /** Who may make the bot leave: whoever started the music, someone alone with the bot, or members with Manage Channels. */
-export function leaveBlocker(o: { userId: string; startedBy: string | undefined; manageChannels: boolean; inBotChannel: boolean; listeners: number }): string | null {
+export function leaveBlocker(o: { userId: string; startedBy: string | undefined; manageChannels: boolean; inBotChannel: boolean; listeners: number; tts?: boolean; action?: string }): string | null {
   if (o.manageChannels || o.userId === o.startedBy) return null;
   if (o.inBotChannel && o.listeners <= 1) return null;
-  return 'Only the person who started the music, someone alone with me, or a member with Manage Channels can make me leave.';
+  return `Only the person who started ${o.tts ? 'TTS mode' : 'the music'}, someone alone with me, or a member with Manage Channels can ${o.action ?? 'make me leave'}.`;
 }
 
-/** The /leave rule for a member and the server's player: null when they may stop the music and make the bot leave. */
-export function leaveCheck(client: Client, member: GuildMember, player: Player): string | null {
+/**
+ * The /leave rule for a member and the server's player: null when they may stop the music and make the
+ * bot leave. The same rule covers switching modes (`action`, e.g. "switch me to music").
+ */
+export function leaveCheck(client: Client, member: GuildMember, player: Player, action?: string): string | null {
   return leaveBlocker({
+    tts: modeOf(player) === 'tts',
+    action,
     userId: member.id,
     startedBy: player.getData<string>('startedBy'),
     manageChannels: member.permissions.has(PermissionFlagsBits.ManageChannels),
@@ -353,7 +376,7 @@ export function scheduleIdleLeave(client: Client, guildId: string): void {
   leaveTimers.set(guildId, setTimeout(() => {
     leaveTimers.delete(guildId);
     const p = manager?.getPlayer(guildId);
-    if (p && !p.queue.current) void leaveWithNote(client, p, `Left after ${musicRules.idleLeaveMs / 60_000} minutes with nothing playing.`, 'idle');
+    if (p && !p.queue.current && modeOf(p) !== 'tts') void leaveWithNote(client, p, `Left after ${musicRules.idleLeaveMs / 60_000} minutes with nothing playing.`, 'idle');
   }, musicRules.idleLeaveMs));
 }
 

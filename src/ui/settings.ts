@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
+import { ttsRules } from '../content/tts';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
@@ -20,6 +21,7 @@ import { btn, MAIN, NAV, type Payload, type Row } from './kit';
 export const SECTIONS = {
   general: { title: 'General', blurb: 'Gambling on or off' },
   music: { title: 'Music', blurb: 'Now playing in the voice channel status' },
+  tts: { title: 'TTS', blurb: 'Read chat aloud in voice channels' },
   levels: { title: 'Levels', blurb: 'Level-up messages, voice XP, double XP' },
   rewards: { title: 'Level rewards & XP rules', blurb: 'Reward roles and no-XP channels' },
   drops: { title: 'Drops', blurb: 'Random coin drops in chat' },
@@ -45,6 +47,7 @@ export interface Settings {
   modLogChannelId?: string | null;
   gamblingEnabled?: boolean | null;
   music?: { voiceStatus?: boolean | null } | null;
+  tts?: { enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null } | null;
 }
 
 const rowOf = (...c: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(c);
@@ -65,6 +68,7 @@ function summary(section: Section, s: Settings): string {
   switch (section) {
     case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
     case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)}`;
+    case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : "the voice channel's chat"}`;
     case 'levels': return `Level-ups: ${s.levels?.announce === 'channel' ? ch(s.levels.channelId) : s.levels?.announce ?? 'same'} · voice XP ${onOff(s.levels?.voiceXp)}`;
     case 'rewards': return `${s.levels?.rewards?.length ?? 0} reward roles · ${s.levels?.noXpChannelIds?.length ?? 0} no-XP channels`;
     case 'drops': return s.drops?.enabled && s.drops.channelIds?.length ? `${s.drops.channelIds.length} channels · up to ${s.drops.perHour}/hour` : 'Off';
@@ -102,6 +106,23 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       const on = s.music?.voiceStatus !== false;
       lines.push(`**Now playing in the voice channel status:** ${onOff(on)}`, "-# Shows the current song as the voice channel's status while I play. I never replace a status someone else set. Needs my Set Voice Channel Status permission.");
       components.push(rowOf(back, toggle(id(section, 'vstatus'), 'Voice status', on)));
+      break;
+    }
+
+    case 'tts': {
+      const t = s.tts;
+      const on = t?.enabled !== false;
+      lines.push(
+        `**TTS:** ${onOff(on)}`,
+        `**Reads messages typed in:** ${t?.channelIds?.length ? t.channelIds.map((c) => `<#${c}>`).join(' ') : "the voice channel's own chat"}`,
+        `**Bad-word filter:** ${onOff(t?.badWordFilter)}`,
+        "-# `/join` starts TTS mode: I read messages from people in my voice channel. Members can opt out with `/tts me off`. Messages are never saved.",
+      );
+      components.push(
+        rowOf(channelSelect(id(section, 'ttsch'), "Read from (clear = the voice channel's chat)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
+          [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice])),
+        rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
+      );
       break;
     }
 
