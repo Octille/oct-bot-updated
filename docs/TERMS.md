@@ -1,9 +1,6 @@
 # OctBot Terms of Service
 
-> **Before publishing:** replace every `CONTACT_EMAIL` below with a real address. Don't put this page's
-> link into the Discord developer portal until that's done.
-
-_Last updated: LAUNCH_DATE_
+_Last updated: 2 December 2026_
 
 By using OctBot, or adding it to a server, you agree to these terms. They're short on purpose.
 
@@ -20,4 +17,4 @@ By using OctBot, or adding it to a server, you agree to these terms. They're sho
 6. **Privacy.** What OctBot stores and how to delete it is in the [Privacy Policy](PRIVACY.md).
 7. **Changes.** These terms may change. If you keep using OctBot after a change, you accept the new terms.
 
-Questions: CONTACT_EMAIL.
+Questions: [octbotdiscord@gmail.com](mailto:octbotdiscord@gmail.com).
