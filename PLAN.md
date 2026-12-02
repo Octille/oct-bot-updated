@@ -400,7 +400,7 @@ Level 35 (first prestige) takes **65 h free vs ~57 h VIP**. The +10% stacks with
 
 ## 13. December 2026 round (spec 2026-12-02)
 
-Built one branch per item, tested on the test bot, merged and deployed.
+**All seven done and deployed (2026-12-02).** Still to set in the VM's `.env`: `FEEDBACK_CHANNEL_ID` and `ALERT_WEBHOOK_URL` (then `docker compose up -d`).
 
 1. **Winter event (2026-12-18 00:00 UTC → 2027-01-02 00:00 UTC; `content/winter.ts`, dates overridable on the test bot):**
    - **Snowflakes:** a separate event currency (an untradable item). It comes from three places:
