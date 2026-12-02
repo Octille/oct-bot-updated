@@ -34,6 +34,13 @@ services:
     # top.gg vote webhook (docs/TOPGG.md): the only port open to the internet; the bot checks the
     # Authorization secret (TOPGG_WEBHOOK_AUTH in .env) and rate-limits. Without the secret it doesn't listen.
     ports: ["8093:8093"]
+    # Connected to Discord? (services/monitor.ts; /health on the internal audio server)
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 90s
+      retries: 4
     logging: *logging
 
   # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet

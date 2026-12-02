@@ -16,6 +16,7 @@ import { startAudioServer, stopAudioServer } from './tts/engine';
 import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
 import { describeVote, thanksMessage } from './ui/vote';
 import { embed } from './lib/embeds';
+import { alert, checkCrashLoop, setHealthSource, startDisconnectWatch } from './services/monitor';
 import { onAuditLogEntry } from './services/auditLog';
 
 /**
@@ -124,12 +125,16 @@ async function relaunchWithoutMessageContent(old: Client): Promise<void> {
 // Every feature depends on the database, so don't come online without it.
 connectDatabase()
   .then(async () => {
+    setHealthSource(() => client);
+    checkCrashLoop();
     startAudioServer();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
+    startDisconnectWatch();
     // top.gg votes (only when TOPGG_WEBHOOK_AUTH is set); the thank-you goes by DM
     startVoteWebhook(() => client, thankVoter);
   })
-  .catch((err) => {
+  .catch(async (err) => {
     console.error('❌ Startup failed:', err instanceof Error ? err.message : err);
+    await alert(`❌ OctBot failed to start: ${err instanceof Error ? err.message : String(err)}`);
     process.exit(1);
   });

@@ -16,6 +16,7 @@ import { apply } from './economy';
 import { EconomyError } from '../lib/errors';
 import { weekNumber } from './quests';
 import { activePlayers } from './raids';
+import { healthResponse } from './monitor';
 
 /**
  * top.gg votes (docs/TOPGG.md). A vote arrives by webhook (signed with our secret), or a player asks
@@ -225,6 +226,12 @@ export function startVoteWebhook(getClient: () => Client, onVote: (userId: strin
   const limiter = new RateLimiter(voteRules.webhookPerMinute);
   server = createServer((req, res) => {
     const ip = req.socket.remoteAddress ?? '?';
+    // For an external uptime monitor (the only open port); says nothing beyond up or down
+    if (req.method === 'GET' && req.url === '/health') {
+      if (!limiter.allow(ip)) return void res.writeHead(429).end();
+      const h = healthResponse();
+      return void res.writeHead(h.status, { 'content-type': 'text/plain' }).end(h.status === 200 ? 'ok' : 'down');
+    }
     if (req.method !== 'POST' || req.url !== '/topgg') return void res.writeHead(404).end();
     if (!limiter.allow(ip)) return void res.writeHead(429).end();
     const signature = req.headers['x-topgg-signature'];

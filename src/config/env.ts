@@ -18,6 +18,8 @@ const schema = z.object({
   /** The test bot's application id. deploy:global refuses to run for it without --force. */
   TEST_CLIENT_ID: z.string().default('816413181793665056'),
   ERROR_LOG_CHANNEL_ID: z.string().optional(),
+  /** A Discord webhook for monitoring alerts (services/monitor.ts). */
+  ALERT_WEBHOOK_URL: z.string().url().optional(),
   /** /feedback reports are posted here. */
   FEEDBACK_CHANNEL_ID: z.string().optional(),
 

@@ -315,6 +315,18 @@ Songs play from YouTube Music behind the scenes; SoundCloud is the backup. YouTu
 4. **Signature or "cipher" errors in the log:** YouTube changed its player code. The `yt-cipher` container handles that; get its newest image with `docker compose pull yt-cipher && docker compose up -d yt-cipher`. Its log is `docker compose logs yt-cipher`.
 5. **Turn YouTube off:** set `YOUTUBE_ENABLED=false` in `.env` and run `docker compose up -d lavalink`. The bot then uses SoundCloud only, with nothing else to change.
 
+## Monitoring
+
+- **Docker health check:** `docker compose ps` shows the bot as `healthy` while it's connected to Discord, and `unhealthy` after about 2 minutes without a connection (`/health` on the internal port 8091).
+- **Alerts in Discord:** set `ALERT_WEBHOOK_URL` in `.env` to a Discord webhook (in a private channel: Channel settings → Integrations → Webhooks → New Webhook → Copy URL), then run `docker compose up -d`. The bot posts there when:
+  - it has been disconnected from Discord for 2+ minutes, and again when it's back;
+  - it fails to start;
+  - it starts 3 times within 15 minutes (a crash loop: Docker keeps restarting it).
+- **External uptime check (free):** these catch a dead VM, which the bot can't report itself.
+  - [UptimeRobot](https://uptimerobot.com) (free plan, 5-minute checks): **New monitor → HTTP(s)**, URL `http://34.0.43.199:8093/health`. It answers `ok` while the bot is connected to Discord, and `down` (503) when it isn't.
+  - Add an alert contact: email, or the Discord webhook through UptimeRobot's Discord integration.
+  - [Better Stack](https://betterstack.com/uptime) works the same way.
+
 ## Going live (Phase 7d, the cutover, done together)
 
 The old bot has been offline for years, so this is a relaunch, not a live switch. **[You]** = in a browser or on the VM; **[Me]** = Claude, from the laptop.

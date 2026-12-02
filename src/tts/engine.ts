@@ -4,6 +4,7 @@ import { env } from '../config/env';
 import { ttsRules } from '../content/tts';
 import { logError, logInfo } from '../lib/logger';
 import { Limiter } from './queue';
+import { healthResponse } from '../services/monitor';
 
 /**
  * Speech from our own Kokoro container (tts-engine/), so message text never leaves the server.
@@ -69,6 +70,12 @@ let server: Server | null = null;
 export function startAudioServer(): void {
   if (server) return;
   server = createServer((req, res) => {
+    // The Docker health check (services/monitor.ts)
+    if (req.method === 'GET' && req.url === '/health') {
+      const h = healthResponse();
+      res.writeHead(h.status, { 'content-type': 'text/plain' }).end(h.body);
+      return;
+    }
     const id = req.url?.match(/^\/tts\/([0-9a-f-]{36})\.wav$/)?.[1];
     const clip = id ? clips.get(id) : undefined;
     if (!clip || (req.method !== 'GET' && req.method !== 'HEAD')) {
