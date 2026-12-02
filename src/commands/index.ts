@@ -36,6 +36,7 @@ import joinCmd from './music/join';
 import leaveCmd from './music/leave';
 import ttsCmd from './music/tts';
 import voteCmd from './economy/vote';
+import feedback from './utility/feedback';
 import banCmd from './moderation/ban';
 import unbanCmd from './moderation/unban';
 import kickCmd from './moderation/kick';
@@ -74,7 +75,7 @@ import gift from './social/gift';
 
 /** Every slash command. Add new commands here. */
 export const commands: SlashCommand[] = [
-  menu, help, ping, afk, avatar, userinfo, serverinfo,
+  menu, help, ping, afk, avatar, userinfo, serverinfo, feedback,
   balance, bank, daily, weekly, streak,
   work, job, mine, fish, fishdex, tools, beg, search,
   hunt, dig, crime, bail,

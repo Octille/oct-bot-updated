@@ -25,6 +25,8 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **TTS (text-to-speech) mode.** When a server uses TTS mode, OctBot reads out messages typed by members who are in its voice channel, in that voice channel's text chat and in the channel where `/join` was used (or, if the server's admins picked channels in `/settings`, only in those). Each message is converted to speech and then immediately discarded. Message text is never stored, logged or used for anything else. OctBot only remembers your TTS choices, such as opting out or the voice you picked. You can opt out at any time with `/tts me off`, and a server's admins can turn TTS off for their server.
 
+**Feedback.** If you use `/feedback`, what you type is posted to a private channel only the developer can read, with your Discord name and ID, the server you sent it from and the time, so the developer can follow up. OctBot doesn't keep it anywhere else.
+
 **Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server. Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
 
 ## Data from the original OctBot (2021–2022)

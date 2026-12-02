@@ -18,6 +18,8 @@ const schema = z.object({
   /** The test bot's application id. deploy:global refuses to run for it without --force. */
   TEST_CLIENT_ID: z.string().default('816413181793665056'),
   ERROR_LOG_CHANNEL_ID: z.string().optional(),
+  /** /feedback reports are posted here. */
+  FEEDBACK_CHANNEL_ID: z.string().optional(),
 
   MONGODB_URI: z.string().min(1, 'MONGODB_URI (or MONGODB_SRV) is required'),
   MONGODB_DEV_URI: z.string().optional(),
