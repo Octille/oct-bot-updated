@@ -333,7 +333,7 @@ The old bot has been offline for years, so this is a relaunch, not a live switch
 
 **Before**
 1. **[You] Developer portal (real bot):**
-   - Reset the token. That also cuts off any forgotten old copy.
+   - Reset the token. That also cuts off any forgotten old copy. **Skipped (owner's decision, 2026-12-02).** The steps stay here in case it's done later.
    - Check the bot is still verified. OctBot needs **no privileged intents**: you can switch Presence, Server Members and Message Content off under **Bot → Privileged Gateway Intents**.
    - **Blocking:** replace `CONTACT_EMAIL` and `LAUNCH_DATE` in `docs/PRIVACY.md` and `docs/TERMS.md`, push, then paste their GitHub links into **General Information → Terms of Service URL / Privacy Policy URL**. Don't paste them before the placeholders are gone.
 2. **[You] Atlas → Network Access:** add the laptop's IP as a **temporary** entry (6 hours). The backup, the migration and the icon sync run from the laptop.
@@ -368,7 +368,7 @@ The old bot has been offline for years, so this is a relaunch, not a live switch
     - `/eco stats` and `/play` work.
 11. **[You] Lock it down:**
     - Remove the laptop's IP and any `0.0.0.0/0` entry from Atlas.
-    - **Change the Atlas database user's password**, then update `MONGODB_URI` on the VM and `MONGODB_SRV` on the laptop, and run `docker compose up -d`.
+    - **Change the Atlas database user's password**, then update `MONGODB_URI` on the VM and `MONGODB_SRV` on the laptop, and run `docker compose up -d`. **Skipped (owner's decision, 2026-12-02).** The steps stay here in case it's done later.
     - Remove the staging database with `docker compose rm -sf mongo`.
 
 **Rollback** (stop v3, put the backup back)
