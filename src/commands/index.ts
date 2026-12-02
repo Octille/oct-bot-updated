@@ -32,6 +32,8 @@ import business from './economy/business';
 import raid from './events/raid';
 import play from './music/play';
 import musicCmd from './music/music';
+import joinCmd from './music/join';
+import leaveCmd from './music/leave';
 import banCmd from './moderation/ban';
 import unbanCmd from './moderation/unban';
 import kickCmd from './moderation/kick';
@@ -77,7 +79,7 @@ export const commands: SlashCommand[] = [
   hunt, dig, crime, bail,
   inventory, iteminfo, sell, use, shop, buy, cosmetics, quests, pet, business,
   raid, season,
-  play, musicCmd,
+  play, musicCmd, joinCmd, leaveCmd,
   banCmd, unbanCmd, kickCmd, timeoutCmd, untimeoutCmd, purgeCmd, warnCmd, warningsCmd,
   rank, profileCmd, achievementsCmd, prestigeCmd, levels, leaderboard,
   casino, coinflip, slots, blackjack, highlow, roulette, crash,

@@ -92,6 +92,9 @@ export function createLavalink(client: Client): void {
   manager.on('trackStuck', (player, track, payload) => {
     logError('music stuck', new Error(`"${track?.info.title ?? '?'}" (${track?.info.identifier ?? '?'}) stuck for ${payload.thresholdMs} ms in ${player.guildId}`));
   });
+  manager.on('playerQueueEmptyEnd', (player) => {
+    void textChannel(client, player)?.send(`Left ${musicRules.idleLeaveMs / 60_000} minutes after the queue ended.`).catch(() => undefined);
+  });
   manager.on('queueEnd', (player) => {
     void retirePanel(client, player.guildId, 'The queue has finished.').catch(() => undefined);
   });
@@ -149,6 +152,8 @@ export async function initLavalink(client: Client<true>): Promise<void> {
   } catch (err) {
     logError('lavalink init', err);
   }
+  sweepVoice(client);
+  setInterval(() => sweepVoice(client), 60_000).unref();
 }
 
 export function nodeReady(): boolean {
@@ -268,21 +273,88 @@ function clearLeave(guildId: string): void {
   leaveTimers.delete(guildId);
 }
 
-/** Leaves when nobody (who isn't a bot) is left in the voice channel for a while. */
+/** Creates the server's player, remembering who started the music (they may always use /leave). */
+export function startPlayer(m: LavalinkManager, guildId: string, voiceChannelId: string, textChannelId: string, userId: string): Player {
+  const player = m.createPlayer({ guildId, voiceChannelId, textChannelId, selfDeaf: true, volume: musicRules.defaultVolume });
+  player.setData('startedBy', userId);
+  return player;
+}
+
+/** Who may make the bot leave: whoever started the music, someone alone with the bot, or members with Manage Channels. */
+export function leaveBlocker(o: { userId: string; startedBy: string | undefined; manageChannels: boolean; inBotChannel: boolean; listeners: number }): string | null {
+  if (o.manageChannels || o.userId === o.startedBy) return null;
+  if (o.inBotChannel && o.listeners <= 1) return null;
+  return 'Only the person who started the music, someone alone with me, or a member with Manage Channels can make me leave.';
+}
+
+/** A voice state as far as listeners go: who, where, and whether it's a bot (null when unknown). */
+export interface VoiceSeat { id: string; channelId: string | null; bot: boolean | null }
+
+/**
+ * People listening in a voice channel: everyone in it except OctBot and other bots. Counted from voice
+ * states, which Discord always sends (GuildVoiceStates), not the member cache, which stays sparse
+ * without the Server Members intent. Someone whose bot flag is unknown counts as a listener.
+ */
+export function countListeners(seats: Iterable<VoiceSeat>, channelId: string, botId: string): number {
+  let n = 0;
+  for (const s of seats) if (s.channelId === channelId && s.id !== botId && s.bot !== true) n++;
+  return n;
+}
+
+function seatsOf(client: Client, guildId: string): VoiceSeat[] {
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return [];
+  return [...guild.voiceStates.cache.values()].map((vs) => ({
+    id: vs.id, channelId: vs.channelId, bot: vs.member?.user.bot ?? client.users.cache.get(vs.id)?.bot ?? null,
+  }));
+}
+
+/** Listeners in the bot's channel for this player (null when the player isn't in a channel). */
+export function listenersFor(client: Client, player: Player): number | null {
+  if (!player.voiceChannelId || !client.user) return null;
+  return countListeners(seatsOf(client, player.guildId), player.voiceChannelId, client.user.id);
+}
+
+/** Stops, clears the queue and disconnects, with a short note in the music channel. */
+async function leaveWithNote(client: Client, player: Player, note: string, reason: string): Promise<void> {
+  clearLeave(player.guildId);
+  void textChannel(client, player)?.send(note).catch(() => undefined);
+  await player.destroy(reason).catch(() => undefined);
+}
+
+/** On any voice change in the server: leave straight away once nobody is listening any more. */
 export function checkAlone(client: Client, guildId: string): void {
   const player = manager?.getPlayer(guildId);
-  if (!player?.voiceChannelId) return;
-  const channel = client.channels.cache.get(player.voiceChannelId);
-  const humans = channel?.isVoiceBased() ? channel.members.filter((m) => !m.user.bot).size : 0;
-  if (humans > 0) return clearLeave(guildId);
-  if (leaveTimers.has(guildId)) return;
+  if (!player?.connected) return;
+  if (listenersFor(client, player) === 0) void leaveWithNote(client, player, 'Left because everyone left the voice channel.', 'alone');
+}
+
+/** After /join (nothing queued yet): leave if nothing has started playing within the idle time. */
+export function scheduleIdleLeave(client: Client, guildId: string): void {
+  clearLeave(guildId);
   leaveTimers.set(guildId, setTimeout(() => {
     leaveTimers.delete(guildId);
     const p = manager?.getPlayer(guildId);
-    if (!p) return;
-    void textChannel(client, p)?.send('Everyone left the voice channel, so I left too.').catch(() => undefined);
-    void p.destroy('alone').catch(() => undefined);
-  }, musicRules.aloneLeaveMs));
+    if (p && !p.queue.current) void leaveWithNote(client, p, `Left after ${musicRules.idleLeaveMs / 60_000} minutes with nothing playing.`, 'idle');
+  }, musicRules.idleLeaveMs));
+}
+
+/**
+ * Once a minute (and at startup): leave voice channels the bot sits in without a player (left over
+ * from a restart: Discord keeps the bot in the channel, but its player and timers are gone), and
+ * channels where nobody is listening any more (a missed voice event).
+ */
+export function sweepVoice(client: Client<true>): void {
+  for (const guild of client.guilds.cache.values()) {
+    const player = manager?.getPlayer(guild.id);
+    const mine = guild.voiceStates.cache.get(client.user.id);
+    if (mine?.channelId && !player) {
+      logInfo('music', `leaving a voice channel with no player in ${guild.id} (left over from a restart)`);
+      guild.shard.send({ op: 4, d: { guild_id: guild.id, channel_id: null, self_mute: false, self_deaf: false } });
+    } else if (player?.connected && listenersFor(client, player) === 0) {
+      void leaveWithNote(client, player, 'Left because everyone left the voice channel.', 'alone');
+    }
+  }
 }
 
 /**

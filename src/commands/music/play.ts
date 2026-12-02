@@ -7,7 +7,7 @@ import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
 import { icon, titleIcon } from '../../lib/icons';
 import { escapeTitle, formatTime, linkedTitle } from '../../music/panel';
-import { lavalink, nodeReady, voiceCheck } from '../../music/manager';
+import { lavalink, nodeReady, startPlayer, voiceCheck } from '../../music/manager';
 import { env } from '../../config/env';
 import { logError } from '../../lib/logger';
 import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isAudioAttachment, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from '../../music/sources';
@@ -208,10 +208,10 @@ export default defineCommand({
     if (!perms?.has(PermissionFlagsBits.Connect) || !perms.has(PermissionFlagsBits.Speak)) throw new UserError(`I need permission to connect and speak in <#${channel.id}>.`);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const player = manager.getPlayer(interaction.guildId!) ?? manager.createPlayer({
-      guildId: interaction.guildId!, voiceChannelId: channel.id, textChannelId: interaction.channelId, selfDeaf: true, volume: musicRules.defaultVolume,
-    });
-    const dropIfIdle = () => (!player.queue.current && !player.queue.tracks.length ? player.destroy('nothing to play').catch(() => undefined) : undefined);
+    const existing = manager.getPlayer(interaction.guildId!);
+    const player = existing ?? startPlayer(manager, interaction.guildId!, channel.id, interaction.channelId, interaction.user.id);
+    // Only a player this command created (and that never played) is dropped when nothing can be played: a /join stays
+    const dropIfIdle = () => (!existing && !player.queue.current && !player.queue.tracks.length ? player.destroy('nothing to play').catch(() => undefined) : undefined);
 
     let found: Found;
     try {
