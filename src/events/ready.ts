@@ -26,7 +26,7 @@ export async function onReady(client: Client<true>): Promise<void> {
     if (weaker && !isTestBot()) logError('anti-alt', new Error(`${text}. This is the REAL bot: remove ANTI_ALT_* from .env.`));
     else logInfo('anti-alt', text);
   }
-  client.user.setPresence({ activities: [{ name: 'custom', type: ActivityType.Custom, state: '/menu' }], status: 'online' });
+  client.user.setPresence({ activities: [{ name: 'custom', type: ActivityType.Custom, state: '/menu • octbot.xyz' }], status: 'online' });
   startScheduler(client, jobs);
   // top.gg server count now, then every 30 minutes (the real bot only)
   void postServerCount(client);
