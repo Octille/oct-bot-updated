@@ -10,7 +10,9 @@ const world = vi.hoisted(() => ({
   player: null as unknown,
   settings: { tts: { enabled: true, channelIds: [] as string[], badWordFilter: false } },
   optOut: new Set<string>(),
-  spoken: [] as { text: string; voice: string }[],
+  spoken: [] as { text: string; voice: string; cancelled?: () => boolean }[],
+  /** Synthesis never finishes (the first clip stays "playing", so later ones wait in the queue). */
+  hang: false,
 }));
 vi.mock('../src/music/manager', () => ({ lavalink: () => ({ getPlayer: () => world.player }), endMusic: vi.fn() }));
 vi.mock('../src/music/voiceStatus', () => ({ showStatus: vi.fn(), clearNowPlaying: vi.fn(), TTS_STATUS: '🗣️ TTS mode' }));
@@ -19,9 +21,9 @@ vi.mock('../src/models/User', () => ({
   User: { findById: (id: string) => ({ lean: async () => ({ settings: { ttsOptOut: world.optOut.has(id), ttsVoice: null } }) }) },
 }));
 vi.mock('../src/tts/engine', () => ({
-  synthesize: vi.fn(async (text: string, voice: string) => {
-    world.spoken.push({ text, voice });
-    return null; // never reaches Lavalink in these tests
+  synthesize: vi.fn((text: string, voice: string, cancelled?: () => boolean) => {
+    world.spoken.push({ text, voice, cancelled });
+    return world.hang ? new Promise(() => undefined) : Promise.resolve(null); // never reaches Lavalink in these tests
   }),
   storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(),
 }));
@@ -263,6 +265,17 @@ describe('automatic TTS only reads what it should', () => {
     expect(await read(msg('!play x'))).toEqual([]);
     expect(await read(msg('one', { author: 'fast' }))).toHaveLength(1);
     expect(await read(msg('two', { author: 'fast' }))).toEqual([]);
+  });
+
+  // Leaves the server's reader busy: later tests only check what's sent to Piper
+  it('a clip pushed out of the full queue never reaches Piper', async () => {
+    world.hang = true;
+    world.spoken.length = 0;
+    // The first is taken straight away; the next 6 wait in a queue of 5, so the oldest waiting one is dropped
+    for (let i = 0; i < 7; i++) await onTtsMessage(client, msg(`message ${i}`, { author: `queue${i}` }));
+    const cancelled = world.spoken.map((s) => s.cancelled?.());
+    expect(cancelled).toEqual([false, true, false, false, false, false, false]);
+    world.hang = false;
   });
 
   it('the server\'s bad-word filter applies', async () => {

@@ -29,7 +29,8 @@ export const ttsRules = {
 export const TTS_VOICES = [
   { key: 'female', label: 'Female (US)', id: 'en_US-ljspeech-medium' },
   { key: 'male', label: 'Male (US)', id: 'en_US-joe-medium' },
-  { key: 'british', label: 'British', id: 'en_GB-cori-medium' },
+  // CC BY 4.0: credited where players pick it (/tts voice)
+  { key: 'british', label: 'British', id: 'en_GB-cori-medium', credit: 'Voice trained on the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0).' },
 ] as const;
 export type TtsVoiceKey = (typeof TTS_VOICES)[number]['key'];
 export const DEFAULT_VOICE: TtsVoiceKey = 'female';

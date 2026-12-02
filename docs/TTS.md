@@ -71,7 +71,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 
   The models themselves are MIT ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), pinned revision in `piper/Dockerfile`). Rejected for non-commercial or unclear licences: lessac, ryan, hfc_female/male, semaine (NC), alan (all rights reserved), amy and jenny_dioco (unclear).
 
-  *Attribution:* the British voice is trained on the Hi-Fi Multi-Speaker English TTS Dataset by Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), CC BY 4.0, https://www.openslr.org/109/.
+  *Attribution* (also shown in the `/tts voice` reply when British is picked): the British voice is trained on the Hi-Fi Multi-Speaker English TTS Dataset by Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), CC BY 4.0, https://www.openslr.org/109/.
 - `/tts say <text>` reads the text through the same cleaning and limits. If the bot isn't connected, it joins in TTS mode. In music mode it's refused with "use `/tts on`", so it never interrupts music.
 - **`/settings` → TTS** (new `GuildSettings.tts`):
   - `enabled` (on by default)
@@ -82,7 +82,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 
 - Restore the startup check removed in `e033333`: `GET /applications/@me`; request Message Content only if flag bit 18 or 19 is set.
 - **Fail closed:** if the REST call fails, Message Content isn't requested.
-- Safety net: if login still fails with 4014, log it and log in again without Message Content.
+- Safety net: if Discord still refuses with 4014 (at login, or later if approval is withdrawn), log it and log in again without Message Content, once. It's handled both as a disconnect event and as a rejected login. **Not tested end to end**: the test app has every privileged intent switched on, so a 4014 can't be triggered with it.
 - Without the intent:
   - automatic TTS is off
   - `/tts` explains that automatic TTS is waiting for Discord's approval
@@ -109,7 +109,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 1. The bot POSTs `{text, voice}` to `piper:5000/synthesize`. This goes to our own minimal server (`piper/server.py`) on Piper's Python API, not to Piper's stock `http_server`, which keeps the last text it read (shown at `/info`) and can download voices on request. Our server logs nothing per request, and onnxruntime telemetry is off. Piper runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM. It measured about 290 MB and about 0.3 s per sentence on a laptop.
 2. The returned WAV is held in memory under a random one-time ID.
 3. A small HTTP server inside the bot (internal network only) serves it at `TTS_AUDIO_URL/<id>.wav`.
-4. Lavalink plays that URL. The clip is deleted after it's fetched, or after 60 s.
+4. Lavalink plays that URL. The clip is deleted once it has played, or after 60 s at most.
 
 The URL never contains the text, so Lavalink's logs and error messages can't leak it. `TTS_AUDIO_URL` is configurable, because Lavalink runs on the host when testing locally. Clips don't go through `/play`'s public-https check.
 

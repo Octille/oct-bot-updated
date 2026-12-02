@@ -30,9 +30,15 @@ export function messageContentAvailable(): boolean {
   return messageContent;
 }
 
+/** A clip on its way: its audio (null = Piper failed or it was dropped), and whether it was dropped. */
+interface Clip { audio: Promise<Buffer | null>; cancelled: boolean }
+const cancel = (clip: Clip | null) => {
+  if (clip) clip.cancelled = true;
+};
+
 interface GuildTts {
-  /** Clips being synthesized or ready, in order (null = Piper failed). */
-  queue: ClipQueue<Promise<Buffer | null>>;
+  /** Clips being synthesized or ready, in order. */
+  queue: ClipQueue<Clip>;
   playing: boolean;
   panel: { channelId: string; messageId: string } | null;
   downNoteAt: number;
@@ -128,6 +134,9 @@ export async function enterTts(client: Client, player: Player, by: string): Prom
   setMode(player, 'tts');
   player.setData('startedBy', by);
   if (wasMusic) await endMusic(client, player, 'Switched to TTS mode.');
+  // Music's loop and pause would repeat or silence the clips
+  if (player.repeatMode !== 'off') await player.setRepeatMode('off').catch(() => undefined);
+  if (player.paused) await player.resume().catch(() => undefined);
   clearEmptyQueueTimer(player);
   if (player.voiceChannelId) await showStatus(client, player.guildId, player.voiceChannelId, TTS_STATUS);
   await postPanel(client, player).catch((err) => logError('tts panel', err));
@@ -141,7 +150,7 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
   if (modeOf(player) !== 'tts') return;
   setMode(player, 'music');
   const s = stateOf(player.guildId);
-  s.queue.clear();
+  s.queue.clear().forEach(cancel);
   s.playing = false;
   lastSpeaker.delete(player.guildId);
   if (isTtsTrack(player.queue.current)) await player.stopPlaying(false, false).catch(() => undefined);
@@ -155,8 +164,10 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
 /** Queues text to be read in the server (synthesis starts right away; playback stays in order). */
 export function speak(client: Client, player: Player, text: string, voiceKey: string | null): void {
   const s = stateOf(player.guildId);
-  // A dropped clip's audio is simply never used
-  s.queue.push(synthesize(text, voiceFor(voiceKey).id));
+  // Synthesis starts now (in order behind other servers' clips); a clip dropped before its turn skips Piper
+  const clip: Clip = { audio: Promise.resolve(null), cancelled: false };
+  clip.audio = synthesize(text, voiceFor(voiceKey).id, () => clip.cancelled);
+  cancel(s.queue.push(clip));
   void pump(client, player.guildId).catch((err) => logError('tts', err));
 }
 
@@ -164,18 +175,18 @@ export function speak(client: Client, player: Player, text: string, voiceKey: st
 async function pump(client: Client, guildId: string): Promise<void> {
   const s = guilds.get(guildId);
   if (!s || s.playing) return;
-  const next = s.queue.next();
+  const next = s.queue.next(Date.now(), cancel);
   if (!next) return;
   s.playing = true;
   try {
-    const wav = await next;
+    const wav = await next.audio;
     const player = lavalink()?.getPlayer(guildId);
     if (!player || modeOf(player) !== 'tts') {
       s.playing = false;
       return;
     }
     if (!wav) {
-      noteDown(client, player, s);
+      if (!next.cancelled) noteDown(client, player, s);
       s.playing = false;
       return pump(client, guildId);
     }
@@ -222,6 +233,7 @@ export function attachTts(client: Client): void {
   });
   manager.on('playerDestroy', (player) => {
     const s = guilds.get(player.guildId);
+    s?.queue.clear().forEach(cancel);
     if (s) void retirePanel(client, player.guildId, player, 'Left the voice channel.');
     guilds.delete(player.guildId);
     lastSpeaker.delete(player.guildId);

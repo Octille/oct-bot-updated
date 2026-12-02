@@ -66,26 +66,43 @@ async function start(flags: number | null): Promise<void> {
   const messageContent = hasMessageContent(flags);
   setMessageContentAvailable(messageContent);
   if (!messageContent) console.log('[intents] Message Content not enabled: automatic TTS is off (/tts say still works)');
-  client = createClient(flags);
-  attachEvents(client);
+  const c = (client = createClient(flags));
+  attachEvents(c);
   // Music and TTS: Lavalink gets gateway events from the start, connects on ready
-  createLavalink(client);
-  attachTts(client);
+  createLavalink(c);
+  attachTts(c);
   // Discord refused Message Content anyway (4014: the flag changed, or approval was withdrawn). Without
-  // this, the bot would stay offline: log in again without it instead.
+  // this the bot would stay offline: log in again without it. discord.js reports it as a disconnect,
+  // and may also reject the login, so both lead here (once).
   if (messageContent) {
-    client.on(Events.ShardDisconnect, (event) => {
-      if (event.code === GatewayCloseCodes.DisallowedIntents) void relaunchWithoutMessageContent();
+    c.on(Events.ShardDisconnect, (event) => {
+      if (event.code === GatewayCloseCodes.DisallowedIntents) void relaunchWithoutMessageContent(c);
     });
   }
-  await client.login(env.DISCORD_TOKEN);
+  try {
+    await c.login(env.DISCORD_TOKEN);
+  } catch (err) {
+    if (messageContent && disallowedIntents(err)) return relaunchWithoutMessageContent(c);
+    if (c !== client) return; // an old client, already replaced by the relaunch
+    throw err;
+  }
 }
 
-async function relaunchWithoutMessageContent(): Promise<void> {
+function disallowedIntents(err: unknown): boolean {
+  return (err as { code?: unknown }).code === 'DisallowedIntents' || /disallowed intents/i.test((err as Error)?.message ?? '');
+}
+
+let relaunched = false;
+async function relaunchWithoutMessageContent(old: Client): Promise<void> {
+  if (relaunched || old !== client) return;
+  relaunched = true;
   logError('intents', new Error('Discord refused the Message Content intent (4014). Logging in again without it: automatic TTS is off.'));
   stopScheduler();
-  await client.destroy().catch(() => undefined);
-  await start(null);
+  await old.destroy().catch(() => undefined);
+  await start(null).catch((err) => {
+    console.error('❌ Login without Message Content failed:', err instanceof Error ? err.message : err);
+    process.exit(1);
+  });
 }
 
 // Every feature depends on the database, so don't come online without it.

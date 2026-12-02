@@ -16,9 +16,13 @@ import { Limiter } from './queue';
 const clips = new Map<string, { wav: Buffer; timer: NodeJS.Timeout }>();
 const synthLimit = new Limiter(ttsRules.maxSynthesizing);
 
-/** Speech for the text as WAV, or null when Piper is down or too slow (the reason is logged without the text). */
-export async function synthesize(text: string, voiceId: string): Promise<Buffer | null> {
+/**
+ * Speech for the text as WAV, or null when Piper is down or too slow (the reason is logged without the
+ * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use Piper.
+ */
+export async function synthesize(text: string, voiceId: string, cancelled: () => boolean = () => false): Promise<Buffer | null> {
   return synthLimit.run(async () => {
+    if (cancelled()) return null;
     try {
       const res = await fetch(`${env.PIPER_URL}/synthesize`, {
         method: 'POST',
