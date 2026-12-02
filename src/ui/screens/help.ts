@@ -2,6 +2,7 @@ import { icon, titleIcon } from '../../lib/icons';
 import { embed, type Category } from '../../lib/embeds';
 import { testNotice } from '../../lib/testMode';
 import { getCommandList } from '../../framework/commandList';
+import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import { back, ids, row, select } from '../kit';
 import type { ScreenModule } from './types';
 
@@ -33,6 +34,17 @@ const EXAMPLES: Record<string, string> = {
   rolepanel: '/rolepanel create channel:#roles title:Pick your colours role:@Red',
 };
 
+/** The public legal pages (github.com/Octille/oct-bot-legal) and the contact line, on every help page. */
+const LEGAL_LINKS = [
+  { label: 'Terms', url: 'https://octille.github.io/oct-bot-legal/TERMS_OF_SERVICE.html' },
+  { label: 'Privacy', url: 'https://octille.github.io/oct-bot-legal/PRIVACY_POLICY.html' },
+];
+const CONTACT = 'Questions or data requests: octbotdiscord@gmail.com';
+
+function legalButtons(): ButtonBuilder[] {
+  return LEGAL_LINKS.map((l) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(l.label).setURL(l.url));
+}
+
 /** Commands with default_member_permissions (admin commands) only show to members who have them. */
 export function canSee(json: { default_member_permissions?: string | null }, permissions: string | null | undefined): boolean {
   if (!json.default_member_permissions) return true;
@@ -60,15 +72,15 @@ export const help: ScreenModule = {
           'New here? Run **/menu** — it shows what you can do right now.',
           '',
           ...sections.map((s) => `**${s.title}** — ${s.blurb} (${commandsIn(s.category, ctx.permissions).length} commands)`),
-        ].filter((l) => l !== null).join('\n')).setFooter({ text: 'Tip: pick a category to see its commands.' })],
-        components: [picker, row(back(ctx, null))],
+        ].filter((l) => l !== null).join('\n')).setFooter({ text: `Tip: pick a category to see its commands.\n${CONTACT}` })],
+        components: [picker, row(back(ctx, null), ...legalButtons())],
       };
     }
 
     const lines = commandsIn(section.category, ctx.permissions).map((c) => `\`/${c.name}\` — ${c.description}${EXAMPLES[c.name] ? `\n-# e.g. \`${EXAMPLES[c.name]}\`` : ''}`);
     return {
-      embeds: [embed('utility').setTitle(`${titleIcon('help')} Help › ${section.title}`).setDescription(lines.join('\n').slice(0, 4000))],
-      components: [picker, row(back(ctx, 'help'))],
+      embeds: [embed('utility').setTitle(`${titleIcon('help')} Help › ${section.title}`).setDescription(lines.join('\n').slice(0, 4000)).setFooter({ text: CONTACT })],
+      components: [picker, row(back(ctx, 'help'), ...legalButtons())],
     };
   },
 };
