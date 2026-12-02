@@ -21,3 +21,7 @@
 - **Always ask first** before anything destructive: deleting volumes or backups, editing `.env`, restoring the database, `deploy/rollback.sh`, `docker compose down -v`, pruning volumes.
 - Never print or paste secrets from the VM (`.env`, the YouTube refresh token in Lavalink logs).
 
+## Legal pages
+
+- `docs/TERMS.md` and `docs/PRIVACY.md` are the source. Whenever either changes, update the public copy in `../oct-bot-legal` (github.com/Octille/oct-bot-legal, GitHub Pages from `main`): copy them to `TERMS_OF_SERVICE.md` / `PRIVACY_POLICY.md`, keep the Terms' link pointing at `PRIVACY_POLICY.md`, commit and push. Live at https://octille.github.io/oct-bot-legal/.
+
