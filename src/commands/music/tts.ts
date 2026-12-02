@@ -7,9 +7,8 @@ import { UserError } from '../../lib/errors';
 import { icon } from '../../lib/icons';
 import { User } from '../../models/User';
 import { lavalink, leaveCheck, scheduleIdleLeave } from '../../music/manager';
-import { TTS_STATUS } from '../../music/voiceStatus';
 import { joinForTts } from '../../tts/connect';
-import { enterTts, exitTts, invalidateTtsPrefs, messageContentAvailable, sayFor, ttsSettings } from '../../tts/mode';
+import { enterTts, exitTts, invalidateTtsPrefs, messageContentAvailable, sayFor, ttsSettings, ttsTitle } from '../../tts/mode';
 import { modeOf } from '../../tts/state';
 
 const WAITING = "-# Reading chat automatically is waiting for Discord's approval. Until then, use `/tts say`.";
@@ -30,7 +29,7 @@ export default defineCommand({
     const sub = interaction.options.getSubcommand();
     // Every /tts reply is private (deferred ones were deferred privately)
     const reply = (text: string) => {
-      const payload = { embeds: [embed('music').setTitle(TTS_STATUS).setDescription(text)], allowedMentions: { parse: [] as [] } };
+      const payload = { embeds: [embed('music').setTitle(ttsTitle()).setDescription(text)], allowedMentions: { parse: [] as [] } };
       return interaction.deferred ? interaction.editReply(payload) : interaction.reply({ ...payload, flags: MessageFlags.Ephemeral });
     };
     const waiting = messageContentAvailable() ? '' : `\n${WAITING}`;

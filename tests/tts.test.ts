@@ -15,7 +15,7 @@ const world = vi.hoisted(() => ({
   hang: false,
 }));
 vi.mock('../src/music/manager', () => ({ lavalink: () => ({ getPlayer: () => world.player }), endMusic: vi.fn() }));
-vi.mock('../src/music/voiceStatus', () => ({ showStatus: vi.fn(), clearNowPlaying: vi.fn(), TTS_STATUS: '🗣️ TTS mode' }));
+vi.mock('../src/music/voiceStatus', () => ({ showStatus: vi.fn(), clearNowPlaying: vi.fn(), ttsStatusText: () => '🎙️ TTS mode' }));
 vi.mock('../src/models/GuildSettings', () => ({ getGuildSettings: async () => world.settings }));
 vi.mock('../src/models/User', () => ({
   User: { findById: (id: string) => ({ lean: async () => ({ settings: { ttsOptOut: world.optOut.has(id), ttsVoice: null } }) }) },

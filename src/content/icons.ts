@@ -111,6 +111,7 @@ export const iconDefs = {
   season_top10: { tabler: 'medal', fallback: '🥈', color: '#7f83be' },
   season_top100: { tabler: 'award', fallback: '🎖️', color: '#7f83be' },
   music: { tabler: 'music', fallback: '🎵' },
+  tts: { tabler: 'microphone', fallback: '🎙️' },
   // Music panel transport buttons (grey icons on grey buttons, white on blue)
   mp_back: { tabler: 'player-skip-back', fallback: '⏮️' },
   mp_play: { tabler: 'player-play', fallback: '▶️' },

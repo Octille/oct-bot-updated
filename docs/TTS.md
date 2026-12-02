@@ -13,8 +13,8 @@ The server's single voice connection (one Lavalink player) is in one of two mode
 | `/tts on` | Switches to TTS mode. When music is playing, the `/leave` rule applies (whoever started the music, someone alone with the bot, or Manage Channels) |
 | `/tts off` | Leaves TTS mode (the `/leave` rule). The bot stays connected and the music idle timer starts |
 
-- **Panel:** TTS mode posts a small panel: "🗣️ TTS mode · reading #channel", with a Leave button and a "use `/play` for music" hint. The music panel gets a "🎵 Music mode" line.
-- **Voice channel status:** "🗣️ TTS mode", set through the existing `voiceStatus.ts` rules (never overwrites someone else's status; cleared on leave).
+- **Panel:** TTS mode posts a small panel: "🎙️ TTS mode · reading #channel", with a Leave button and a "use `/play` for music" hint. The music panel gets a "🎵 Music mode" line.
+- **Voice channel status:** "🎙️ TTS mode", set through the existing `voiceStatus.ts` rules (never overwrites someone else's status; cleared on leave).
 - **Auto-leave:** both modes leave immediately when everyone leaves (`checkAlone`, unchanged). TTS mode has no quiet timeout: it stays as long as people are in the channel.
 - **Music hooks:** TTS clips are tagged `userData.tts`, and every music hook ignores them or is gated off in TTS mode:
   - `trackStart` (panel, history, now-playing status)
@@ -124,7 +124,7 @@ The URL never contains the text, so Lavalink's logs and error messages can't lea
   - `buildIntents`
   - the mode switch
 
-**Deploy (after merging to `main`):** `sh deploy/update.sh` builds the `tts-engine` image too; the first build downloads about 120 MB (model and voices). Then run the global command deploy so `/tts` appears. Message Content must be switched on, or approved, in the Developer Portal before automatic reading works. Until then the bot starts normally and `/tts say` works.
+**Deploy (after merging to `main`):** `sh deploy/update.sh` builds the `tts-engine` image too; the first build downloads about 120 MB (model and voices). Then run the global command deploy so `/tts` appears. **Icons:** upload the microphone icon (`tts`) to the real bot from the laptop with its token, for this one command only: `token=… CLIENT_ID=… npx tsx scripts/icons/sync.ts --force --dry-run`, then again without `--dry-run`, then restart the bot (`docker compose restart bot`). Until then the real bot shows 🎙️. Message Content must be switched on, or approved, in the Developer Portal before automatic reading works. Until then the bot starts normally and `/tts say` works.
 
 ## 7. Decisions (2026-12-02)
 
@@ -139,7 +139,7 @@ The URL never contains the text, so Lavalink's logs and error messages can't lea
 >
 > **How to test:**
 > 1. Add OctBot to a test server and join a voice channel.
-> 2. Run `/join`. The bot joins and shows "🗣️ TTS mode".
+> 2. Run `/join`. The bot joins and shows "🎙️ TTS mode".
 > 3. Type "hello there" in the voice channel's chat. OctBot says "<your name> said, hello there."
 > 4. Type a message while not in the voice channel. It isn't read.
 > 5. Run `/tts me off` and type again. It isn't read.

@@ -87,8 +87,10 @@ export async function showNowPlaying(client: Client, guildId: string, channelId:
   await showStatus(client, guildId, channelId, statusText(song));
 }
 
-/** The status while in TTS mode. */
-export const TTS_STATUS = '🗣️ TTS mode';
+/** The status while in TTS mode: our microphone icon, like the song's music icon (🎙️ with "unicode"). */
+export function ttsStatusText(emoji = voiceStatusRules.emoji === 'custom' ? titleIcon('tts') : '🎙️'): string {
+  return `${emoji} TTS mode`;
+}
 
 /** Sets the bot's voice channel status to `text`, with the same rules as the now-playing song. */
 export async function showStatus(client: Client, guildId: string, channelId: string, text: string): Promise<void> {
@@ -136,7 +138,7 @@ export async function clearNowPlaying(client: Client, guildId: string): Promise<
 
 /** Our icon at the start of a status: how a status we set before a restart is recognised. */
 export function looksLikeOurs(status: string | null | undefined): boolean {
-  return !!status && (status.startsWith(`${titleIcon('music')} `) || status.startsWith('🎵 ') || status === TTS_STATUS);
+  return !!status && (status.startsWith(`${titleIcon('music')} `) || status.startsWith('🎵 ') || status === ttsStatusText() || status === ttsStatusText('🎙️'));
 }
 
 /**

@@ -29,7 +29,7 @@ export default defineCommand({
 
     if ((await ttsSettings(interaction.guildId!)).enabled) {
       await joinForTts(client, interaction);
-      return interaction.editReply({ embeds: [embed('music').setTitle(`${titleIcon('music')} Join`).setDescription([
+      return interaction.editReply({ embeds: [embed('music').setTitle(`${titleIcon('tts')} Join`).setDescription([
         `${icon('success')} Joined <#${channel.id}> in **TTS mode**.`,
         messageContentAvailable() ? 'Messages typed by people in this voice channel are read aloud. `/play` switches to music.' : "-# Reading chat automatically is waiting for Discord's approval. Until then, use `/tts say`. `/play` switches to music.",
       ].join('\n'))] });

@@ -2,13 +2,13 @@ import { ButtonBuilder, ButtonStyle, type Client, type BaseMessageOptions, type 
 import type { Player, Track } from 'lavalink-client';
 import { ttsRules, voiceFor } from '../content/tts';
 import { embed } from '../lib/embeds';
-import { icon } from '../lib/icons';
+import { icon, titleIcon } from '../lib/icons';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
 import { getGuildSettings } from '../models/GuildSettings';
 import { User } from '../models/User';
 import { endMusic, lavalink } from '../music/manager';
-import { clearNowPlaying, showStatus, TTS_STATUS } from '../music/voiceStatus';
+import { clearNowPlaying, showStatus, ttsStatusText } from '../music/voiceStatus';
 import { row } from '../ui/kit';
 import { clipIdOf, forgetClip, storeClip, synthesize } from './engine';
 import { ClipQueue, UserLimiter } from './queue';
@@ -89,6 +89,11 @@ export function readsFrom(settings: Pick<TtsSettings, 'channelIds'>, voiceChanne
   return settings.channelIds.length ? settings.channelIds : [voiceChannelId];
 }
 
+/** Title of the TTS panel and the /tts replies. */
+export function ttsTitle(): string {
+  return `${titleIcon('tts')} TTS mode`;
+}
+
 /* ── Panel and status ───────────────────────────────────────────────────────────────────── */
 
 function panelView(player: Player, settings: TtsSettings, ended?: string): BaseMessageOptions {
@@ -100,7 +105,7 @@ function panelView(player: Player, settings: TtsSettings, ended?: string): BaseM
     '-# `/play` switches to music · `/tts me off` if you don\'t want to be read · `/tts off` to stop',
   ];
   return {
-    embeds: [embed('music').setTitle(TTS_STATUS).setDescription(lines.join('\n'))],
+    embeds: [embed('music').setTitle(ttsTitle()).setDescription(lines.join('\n'))],
     components: ended ? [] : [row(new ButtonBuilder().setCustomId(makeId('tts', ANYONE, 'leave')).setLabel('Leave').setStyle(ButtonStyle.Secondary))],
     allowedMentions: { parse: [] },
   };
@@ -138,7 +143,7 @@ export async function enterTts(client: Client, player: Player, by: string): Prom
   if (player.repeatMode !== 'off') await player.setRepeatMode('off').catch(() => undefined);
   if (player.paused) await player.resume().catch(() => undefined);
   clearEmptyQueueTimer(player);
-  if (player.voiceChannelId) await showStatus(client, player.guildId, player.voiceChannelId, TTS_STATUS);
+  if (player.voiceChannelId) await showStatus(client, player.guildId, player.voiceChannelId, ttsStatusText());
   await postPanel(client, player).catch((err) => logError('tts panel', err));
 }
 
