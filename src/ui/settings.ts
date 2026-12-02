@@ -19,6 +19,7 @@ import { btn, MAIN, NAV, type Payload, type Row } from './kit';
  */
 export const SECTIONS = {
   general: { title: 'General', blurb: 'Gambling on or off' },
+  music: { title: 'Music', blurb: 'Now playing in the voice channel status' },
   levels: { title: 'Levels', blurb: 'Level-up messages, voice XP, double XP' },
   rewards: { title: 'Level rewards & XP rules', blurb: 'Reward roles and no-XP channels' },
   drops: { title: 'Drops', blurb: 'Random coin drops in chat' },
@@ -43,6 +44,7 @@ export interface Settings {
   events?: { channelId?: string | null } | null;
   modLogChannelId?: string | null;
   gamblingEnabled?: boolean | null;
+  music?: { voiceStatus?: boolean | null } | null;
 }
 
 const rowOf = (...c: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(c);
@@ -62,6 +64,7 @@ const toggle = (id: string, label: string, on: boolean | null | undefined) => bt
 function summary(section: Section, s: Settings): string {
   switch (section) {
     case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
+    case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)}`;
     case 'levels': return `Level-ups: ${s.levels?.announce === 'channel' ? ch(s.levels.channelId) : s.levels?.announce ?? 'same'} · voice XP ${onOff(s.levels?.voiceXp)}`;
     case 'rewards': return `${s.levels?.rewards?.length ?? 0} reward roles · ${s.levels?.noXpChannelIds?.length ?? 0} no-XP channels`;
     case 'drops': return s.drops?.enabled && s.drops.channelIds?.length ? `${s.drops.channelIds.length} channels · up to ${s.drops.perHour}/hour` : 'Off';
@@ -94,6 +97,13 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       lines.push(`**Gambling:** ${onOff(s.gamblingEnabled)}`, '-# Casino games (coinflip, slots, blackjack…) for everyone in this server.');
       components.push(rowOf(back, toggle(id(section, 'gamble'), 'Gambling', s.gamblingEnabled)));
       break;
+
+    case 'music': {
+      const on = s.music?.voiceStatus !== false;
+      lines.push(`**Now playing in the voice channel status:** ${onOff(on)}`, "-# Shows the current song as the voice channel's status while I play. I never replace a status someone else set. Needs my Set Voice Channel Status permission.");
+      components.push(rowOf(back, toggle(id(section, 'vstatus'), 'Voice status', on)));
+      break;
+    }
 
     case 'levels': {
       const l = s.levels;

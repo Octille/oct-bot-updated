@@ -36,6 +36,11 @@ const guildSettingsSchema = new Schema(
     modCaseCounter: { type: Number, default: 0 },
     gamblingEnabled: { type: Boolean, default: true },
 
+    music: {
+      /** The now-playing song as the bot's voice channel status. */
+      voiceStatus: { type: Boolean, default: true },
+    },
+
     /** One-time notice to admins about moving old reaction roles to /rolepanel. */
     legacyReactionRoleNoticeSent: { type: Boolean, default: false },
   },

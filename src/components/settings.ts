@@ -14,6 +14,7 @@ import { icon } from '../lib/icons';
 import { dropRules } from '../content/events';
 import { GuildSettings, getGuildSettings } from '../models/GuildSettings';
 import { invalidateDropSettings } from '../events/messageCreate';
+import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceStatus';
 import { invalidateGambling } from '../services/gambling';
 import { invalidateLevelSettings } from '../services/levels';
 import { spawnWeekly } from '../services/raids';
@@ -161,6 +162,14 @@ export const settingsHandler = defineComponent({
           await announceOpened(client);
         }
         return done(channelId ? `Raids and community goals are announced in <#${channelId}>. Players use \`/raid\`.` : 'Raids and community goals are off.');
+      }
+
+      case 'music:vstatus': {
+        const on = s.music?.voiceStatus === false;
+        await save({ $set: { 'music.voiceStatus': on } });
+        invalidateVoiceStatusSetting(guild.id);
+        if (!on) await clearNowPlaying(client, guild.id);
+        return done(on ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more.");
       }
 
       case 'moderation:modlog': {

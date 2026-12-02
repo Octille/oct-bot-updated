@@ -50,9 +50,10 @@ describe('/leave', () => {
 });
 
 describe('after a restart', () => {
-  it('leaves a voice channel the bot is still sitting in without a player (its timers were lost)', () => {
+  it('leaves a voice channel the bot is still sitting in without a player (its timers were lost)', async () => {
     const { client, send } = fakeClient([{ id: BOT, channelId: 'vc', bot: true }, { id: 'a', channelId: 'vc', bot: false }]);
     sweepVoice(client as never);
+    await new Promise((r) => setImmediate(r));
     expect(send).toHaveBeenCalledWith({ op: 4, d: { guild_id: 'g1', channel_id: null, self_mute: false, self_deaf: false } });
   });
 

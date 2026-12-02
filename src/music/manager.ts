@@ -7,6 +7,7 @@ import { escapeTitle, nowPlayingPanel, panelState, type PanelState } from './pan
 import { clearHistory, recordStart } from './history';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
+import { book as voiceStatusBook, clearLeftover, clearNowPlaying, showNowPlaying } from './voiceStatus';
 
 /**
  * Music (Lavalink). One manager per process. If Lavalink isn't reachable the rest of the bot works;
@@ -47,7 +48,10 @@ export function createLavalink(client: Client): void {
       maxErrorsPerTime: { threshold: 60_000, maxAmount: musicRules.maxErrorsPerMinute } },
   });
 
-  client.on('raw', (d) => manager?.sendRawData(d));
+  client.on('raw', (d) => {
+    manager?.sendRawData(d);
+    voiceStatusBook.onRaw(d);
+  });
 
   manager.nodeManager.on('connect', (node) => logInfo('music', `Lavalink node "${node.id}" connected`));
   manager.nodeManager.on('error', (node, err) => logError(`lavalink ${node.id}`, err));
@@ -75,6 +79,7 @@ export function createLavalink(client: Client): void {
 
   manager.on('trackStart', (player, track) => {
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
+    if (track && player.voiceChannelId) void showNowPlaying(client, player.guildId, player.voiceChannelId, track as Track);
     const prev = panelQueue.get(player.guildId) ?? Promise.resolve();
     const next = prev.then(() => postPanel(client, player, track)).catch((err) => logError('music panel', err));
     panelQueue.set(player.guildId, next);
@@ -96,9 +101,11 @@ export function createLavalink(client: Client): void {
     void textChannel(client, player)?.send(`Left ${musicRules.idleLeaveMs / 60_000} minutes after the queue ended.`).catch(() => undefined);
   });
   manager.on('queueEnd', (player) => {
+    void clearNowPlaying(client, player.guildId);
     void retirePanel(client, player.guildId, 'The queue has finished.').catch(() => undefined);
   });
   manager.on('playerDestroy', (player) => {
+    void clearNowPlaying(client, player.guildId);
     clearLeave(player.guildId);
     clearHistory(player.guildId);
     errorNotes.delete(player.guildId);
@@ -361,7 +368,8 @@ export function sweepVoice(client: Client<true>): void {
     const mine = guild.voiceStates.cache.get(client.user.id);
     if (mine?.channelId && !player) {
       logInfo('music', `leaving a voice channel with no player in ${guild.id} (left over from a restart)`);
-      guild.shard.send({ op: 4, d: { guild_id: guild.id, channel_id: null, self_mute: false, self_deaf: false } });
+      const leave = () => guild.shard.send({ op: 4, d: { guild_id: guild.id, channel_id: null, self_mute: false, self_deaf: false } });
+      void clearLeftover(client, mine.channelId).finally(leave);
     } else if (player?.connected && listenersFor(client, player) === 0) {
       void leaveWithNote(client, player, 'Left because everyone left the voice channel.', 'alone');
     }
