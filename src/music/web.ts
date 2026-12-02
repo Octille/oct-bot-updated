@@ -196,6 +196,14 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   return line.replace(`<@${member.id}>`, member.displayName).replace(/\*\*/g, '');
 }
 
+/** For the server picker: the song and voice channel, or null when nothing (or only TTS) is playing. */
+export function nowPlayingSummary(guild: Guild): { title: string; channel: string } | null {
+  const p = musicPlayer(guild.id);
+  const t = p?.queue.current;
+  if (!t || isTtsTrack(t)) return null;
+  return { title: t.info.title, channel: guild.channels.cache.get(p!.voiceChannelId ?? '')?.name ?? 'voice' };
+}
+
 /** "Add a song" suggestions as you type: the same as /play's autocomplete, at most 4. */
 export async function musicSearch(query: string): Promise<{ label: string; value: string }[]> {
   return (await suggest(query)).slice(0, 4).map((c) => ({ label: c.name, value: c.value }));

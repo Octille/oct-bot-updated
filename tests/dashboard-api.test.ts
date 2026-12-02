@@ -89,7 +89,7 @@ describe('dashboard API', () => {
 
   it('creates a session and looks it up; stores only the hash', async () => {
     const id = await signIn();
-    expect(await route(null, '/internal/sessions/lookup', { id })).toEqual([200, { userId: USER, username: 'oct', avatar: null, csrf: CSRF }]);
+    expect(await route(null, '/internal/sessions/lookup', { id })).toEqual([200, { userId: USER, username: 'oct', handle: null, avatar: null, csrf: CSRF }]);
     const doc = await DashboardSession.findById(id).lean();
     expect(doc?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6.9 * 86_400_000);
     expect(JSON.stringify(doc)).not.toContain('t'.repeat(43));
@@ -121,10 +121,13 @@ describe('dashboard API', () => {
     const [code, body] = await route(fakeClient(), '/internal/guilds', { session: id });
     expect(code).toBe(200);
     expect(body).toEqual({
-      servers: [{ id: GUILD, name: 'Octopolis', icon: null }],
+      // The status line: nothing playing, so the setup checklist's counts (nothing set up yet)
+      servers: [{ id: GUILD, name: 'Octopolis', icon: null, status: { problems: 0, toSetUp: 4 } }],
       // OctBot is in OTHER but the user can't manage it there: the music page only
       musicOnly: [{ id: OTHER, name: 'Elsewhere', icon: null }],
       addable: [],
+      // This session never had names (made before the website sent them) and a managed server lacks OctBot
+      staleLogin: true,
     });
   });
 

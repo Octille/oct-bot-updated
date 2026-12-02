@@ -7,6 +7,21 @@ import { chatXp, totalServerXpForLevel } from '../../content/levels';
 import { GuildSettings } from '../../models/GuildSettings';
 import { invalidateLevelSettings, isDoubleXp, levelSettings, setServerLevel } from '../../services/levels';
 import { applyChange, type Change } from '../../services/guildSettings';
+import { blockedRewards } from '../../services/setupChecks';
+
+/** Lines for an embed field (1,024 characters at most): whole lines only, with a note when some don't fit. */
+function fitField(lines: string[]): string {
+  if (!lines.length) return 'None';
+  const out: string[] = [];
+  let len = 0;
+  for (const [i, line] of lines.entries()) {
+    const more = `\n…and ${lines.length - i} more: see /settings`;
+    if (len + line.length + 1 + (i < lines.length - 1 ? more.length : 0) > 1024) return [...out, more.trim()].join('\n');
+    out.push(line);
+    len += line.length + 1;
+  }
+  return out.join('\n');
+}
 
 /** A multiplier target is either a role or a channel/category. */
 function mentionOf(guild: Guild, id: string): string {
@@ -138,13 +153,14 @@ export default defineCommand({
       default: {
         const l = await levelSettings(guildId);
         const where = { same: 'Same channel', channel: l.channelId ? `<#${l.channelId}>` : 'A set channel (none picked)', dm: 'Direct message', off: 'Off' }[l.announce];
-        const rewards = [...(l.rewards ?? [])].sort((a, b) => a.level - b.level).map((r) => `Lv ${r.level} → <@&${r.roleId}>`);
+        const blocked = blockedRewards(interaction.guild!, l.rewards ?? []);
+        const rewards = [...(l.rewards ?? [])].sort((a, b) => a.level - b.level).map((r) => `Lv ${r.level} → <@&${r.roleId}>${blocked.has(r.roleId) ? `\n-# ${icon('warning')} ${blocked.get(r.roleId)}` : ''}`);
         const mults = (l.multipliers ?? []).map((m) => `${mentionOf(interaction.guild!, m.targetId)} ${m.mult}×`);
         const e = embed('levels').setTitle(`${titleIcon('rank')} Levels › Settings`).addFields(
           { name: 'Level-up messages', value: where, inline: true },
           { name: 'Voice XP', value: l.voiceXp ? 'On' : 'Off', inline: true },
           { name: 'Double XP', value: [isDoubleXp(l) ? '**Active now**' : 'Not active', l.weekendDoubleXp ? 'every weekend' : null].filter(Boolean).join(' · '), inline: true },
-          { name: `Reward roles (${l.stackRewards ? 'kept' : 'highest only'})`, value: rewards.join('\n') || 'None' },
+          { name: `Reward roles (${l.stackRewards ? 'kept' : 'highest only'})`, value: fitField(rewards) },
           { name: 'No-XP channels', value: (l.noXpChannelIds ?? []).map((id) => `<#${id}>`).join(' ') || 'None', inline: true },
           { name: 'Multipliers', value: mults.join('\n') || 'None', inline: true },
         ).setFooter({ text: `Chat: ${chatXp.message[0]}–${chatXp.message[1]} XP per message, once a minute · Voice: ${chatXp.voicePerMinute} XP a minute` });

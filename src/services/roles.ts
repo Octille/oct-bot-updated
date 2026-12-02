@@ -53,6 +53,22 @@ export function roleBlocker(role: RoleLike, guild: { id: string; ownerId: string
   return null;
 }
 
+/**
+ * Why OctBot won't give this role as a level reward, or null: the same rules as roleBlocker(), worded
+ * for rewards ("can't be a reward role: it has Administrator"). Without `invoker`, only what stops
+ * OctBot itself (used to flag saved rewards it won't hand out).
+ */
+export function rewardBlocker(role: RoleLike, guild: { id: string; ownerId: string }, me: MemberLike, invoker?: MemberLike): string | null {
+  if (role.id === guild.id) return "@everyone can't be a reward role.";
+  if (role.managed) return `${role.name} can't be a reward role: it's managed by an integration or bot.`;
+  const danger = DANGEROUS_PERMISSIONS.filter((p) => role.permissions.has(p, false));
+  if (danger.length) {
+    const names = new PermissionsBitField(danger).toArray().slice(0, 2).map((n) => n.replace(/([a-z])([A-Z])/g, '$1 $2'));
+    return `${role.name} can't be a reward role: it has ${names.join(' and ')}${danger.length > 2 ? ' and more' : ''}.`;
+  }
+  return roleBlocker(role, guild, me, invoker);
+}
+
 /** A unicode emoji or a custom `<:name:id>` one; anything else is rejected (Discord would refuse the panel). */
 export function parsePanelEmoji(input: string | null | undefined): string | null | false {
   const s = input?.trim();

@@ -16,6 +16,7 @@ import { applyChange, type Change } from '../services/guildSettings';
 import { roleBlocker } from '../services/roles';
 import { MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
 import { canViewAuditLog, isModLogCategory } from '../services/auditLog';
+import { blockedRewards } from '../services/setupChecks';
 
 /** Values picked in a select menu (any kind), or [] for buttons. */
 function picked(interaction: ComponentInteraction): string[] {
@@ -37,7 +38,7 @@ export const settingsHandler = defineComponent({
     const [first, action, arg] = id.args;
     const show = async (section: Section | 'home', note?: string) => {
       const s = await getGuildSettings(guild.id);
-      const view = { ...settingsScreen(section, s!, owner, note, { canViewAuditLog: canViewAuditLog(guild) }), allowedMentions: { parse: [] as [] } };
+      const view = { ...settingsScreen(section, s!, owner, note, { canViewAuditLog: canViewAuditLog(guild), blockedRewards: blockedRewards(guild, s?.levels?.rewards ?? []) }), allowedMentions: { parse: [] as [] } };
       if (interaction.isMessageComponent() || (interaction.isModalSubmit() && interaction.isFromMessage())) await interaction.update(view);
       else await interaction.reply(view);
     };

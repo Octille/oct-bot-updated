@@ -81,7 +81,11 @@ function summary(section: Section, s: Settings): string {
 }
 
 /** What the screens need to know about the server beyond its settings. */
-export interface ServerFacts { canViewAuditLog?: boolean }
+export interface ServerFacts {
+  canViewAuditLog?: boolean;
+  /** Saved reward roles OctBot won't hand out, with why (services/setupChecks.ts, blockedRewards). */
+  blockedRewards?: ReadonlyMap<string, string>;
+}
 
 export function settingsScreen(section: Section | 'home', s: Settings, owner: string, note?: string, facts: ServerFacts = {}): Payload {
   const id = (...args: (string | number)[]) => makeId('st', owner, ...args);
@@ -156,7 +160,10 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       const noXp = s.levels?.noXpChannelIds ?? [];
       lines.push(
         `**Reward roles (${rewards.length}/${MAX_REWARD_ROLES}):**`,
-        rewards.length ? rewards.map((r) => `Lv ${r.level} → ${role(r.roleId)}`).join('\n') : 'None',
+        rewards.length ? rewards.map((r) => {
+          const why = facts.blockedRewards?.get(r.roleId);
+          return `Lv ${r.level} → ${role(r.roleId)}${why ? `\n-# ${icon('warning')} ${why}` : ''}`;
+        }).join('\n') : 'None',
         `**No-XP channels:** ${noXp.map((c) => `<#${c}>`).join(' ') || 'None'}`,
         '-# Pick a role to add it as a reward (you choose the level next).',
       );

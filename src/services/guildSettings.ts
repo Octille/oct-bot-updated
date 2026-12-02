@@ -20,7 +20,7 @@ import { MODLOG_CATEGORIES, MODLOG_KEYS, modLogCategories, type ModLogCategory }
 import { invalidateGambling } from './gambling';
 import { invalidateLevelSettings } from './levels';
 import { spawnWeekly } from './raids';
-import { roleBlocker } from './roles';
+import { rewardBlocker } from './roles';
 
 /**
  * Every change to a server's settings goes through here: `/settings`, `/levels` and (phase 3) the web
@@ -228,7 +228,7 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       if (level < 1 || level > MAX_SERVER_LEVEL) throw new UserError(`The level must be a whole number from 1 to ${MAX_SERVER_LEVEL}.`);
       const role = guild.roles.cache.get(roleId);
       if (!role) throw new UserError('That role was deleted.');
-      const problem = roleBlocker(role, guild, guild.members.me!, actor);
+      const problem = rewardBlocker(role, guild, guild.members.me!, actor);
       if (problem) throw new UserError(problem);
       const rewards = current?.levels?.rewards ?? [];
       if (rewards.length >= MAX_REWARD_ROLES && !rewards.some((r) => r.level === level)) throw new UserError(`At most ${MAX_REWARD_ROLES} reward roles.`);

@@ -12,9 +12,10 @@ import { DashboardSession } from '../models/DashboardSession';
 import { GuildSettings } from '../models/GuildSettings';
 import { SettingsAudit } from '../models/SettingsAudit';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL, type Settings } from '../ui/settings';
-import { MusicForbidden, musicAction, musicActionSchema, musicSearch, musicState } from '../music/web';
+import { MusicForbidden, musicAction, musicActionSchema, musicSearch, musicState, nowPlayingSummary } from '../music/web';
+import { blockedRewards, setupChecks, setupCounts } from './setupChecks';
 import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
-import { roleBlocker } from './roles';
+import { rewardBlocker } from './roles';
 import { MODLOG_CATEGORIES, MODLOG_KEYS, canViewAuditLog, modLogCategories } from './auditLog';
 import { RateLimiter } from './votes';
 
@@ -60,7 +61,7 @@ const sessionId = z.string().regex(/^[0-9a-f]{64}$/);
 const token = z.string().min(32).max(100);
 const schemas = {
   create: z.object({
-    id: sessionId, userId: snowflake, username: z.string().min(1).max(100), avatar: z.string().max(100).nullable(), guildIds: z.array(snowflake).max(200), csrf: token,
+    id: sessionId, userId: snowflake, username: z.string().min(1).max(100), handle: z.string().max(40).optional(), avatar: z.string().max(100).nullable(), guildIds: z.array(snowflake).max(200), csrf: token,
     /** Since the music page: the managed servers' names, and every server the user is in (only those shared with OctBot are kept). */
     managed: z.array(z.object({ id: snowflake, name: z.string().max(100), icon: z.string().max(100).nullable() })).max(200).optional(),
     memberGuildIds: z.array(snowflake).max(200).optional(),
@@ -215,10 +216,15 @@ async function fullView(guild: Guild, member: GuildMember) {
   const roles = [...guild.roles.cache.values()]
     .filter((r) => r.id !== guild.id && !r.managed)
     .sort((a, b) => b.position - a.position)
-    .map((r) => ({ id: r.id, name: r.name, color: r.colors.primaryColor, blocked: me ? roleBlocker(r, guild, me, member) : 'OctBot isn\'t ready yet.' }));
+    .map((r) => ({ id: r.id, name: r.name, color: r.colors.primaryColor, blocked: me ? rewardBlocker(r, guild, me, member) : 'OctBot isn\'t ready yet.' }));
   const recent = await SettingsAudit.find({ guildId: guild.id }).sort({ at: -1 }).limit(50).lean();
+  const view = settingsView(guild, saved, canViewAuditLog(guild));
+  // Saved rewards OctBot won't hand out (e.g. a role with Administrator): flagged on their row
+  const blocked = blockedRewards(guild, view.settings.levels.rewards);
   return {
-    ...settingsView(guild, saved, canViewAuditLog(guild)),
+    ...view,
+    settings: { ...view.settings, levels: { ...view.settings.levels, rewards: view.settings.levels.rewards.map((r) => ({ ...r, blocked: blocked.get(r.roleId) ?? null })) } },
+    checklist: setupChecks(guild, saved),
     settingsRev: saved.settingsRev ?? 0,
     options: {
       channels,
@@ -242,12 +248,12 @@ export async function route(client: Client | null, path: string, body: unknown):
       const now = new Date();
       // Only the servers OctBot is also in are kept (for music); the rest of the user's list isn't
       const sharedIds = client?.isReady() ? (s.memberGuildIds ?? []).filter((id) => client.guilds.cache.has(id) && !s.guildIds.includes(id)) : [];
-      await DashboardSession.create({ _id: s.id, userId: s.userId, username: s.username, avatar: s.avatar, guildIds: s.guildIds, managed: s.managed ?? [], sharedIds, csrf: s.csrf, lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000) });
+      await DashboardSession.create({ _id: s.id, userId: s.userId, username: s.username, handle: s.handle ?? null, avatar: s.avatar, guildIds: s.guildIds, managed: s.managed ?? [], sharedIds, csrf: s.csrf, lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000) });
       return [204];
     }
     case '/internal/sessions/lookup': {
       const s = await liveSession(schemas.lookup.parse(body).id);
-      return [200, { userId: s.userId, username: s.username, avatar: s.avatar, csrf: s.csrf }];
+      return [200, { userId: s.userId, username: s.username, handle: s.handle ?? null, avatar: s.avatar, csrf: s.csrf }];
     }
     case '/internal/sessions/delete': {
       const { id, everywhere } = schemas.remove.parse(body);
@@ -261,17 +267,29 @@ export async function route(client: Client | null, path: string, body: unknown):
       const present = s.guildIds.filter((id) => client.guilds.cache.has(id));
       const checked = await Promise.all(present.map((id) => access(client, id, s.userId).catch(() => ({ result: 'forbidden' as Access, guild: undefined }))));
       const servers = checked.filter((c) => c.result === 'ok' && c.guild).map((c) => ({ id: c.guild!.id, name: c.guild!.name, icon: c.guild!.icon }));
+      // Each card's status line: what's playing, else the setup checklist's counts
+      const docs = new Map((await GuildSettings.find({ _id: { $in: servers.map((x) => x.id) } }).lean()).map((d) => [d._id, d]));
+      for (const srv of servers as { id: string; status?: unknown }[]) {
+        const g = client.guilds.cache.get(srv.id)!;
+        const playing = nowPlayingSummary(g);
+        srv.status = playing ? { playing } : setupCounts(setupChecks(g, docs.get(srv.id) ?? new GuildSettings({ _id: srv.id }).toObject()));
+      }
       servers.sort((a, b) => a.name.localeCompare(b.name));
       const manageIds = new Set(servers.map((x) => x.id));
       // Servers you're in with OctBot but can't manage: the music page only (membership is checked when it opens)
       const musicOnly = [...s.sharedIds, ...present.filter((id) => !manageIds.has(id))]
         .filter((id, i, all) => all.indexOf(id) === i && client.guilds.cache.has(id))
         .map((id) => client.guilds.cache.get(id)!)
-        .map((g) => ({ id: g.id, name: g.name, icon: g.icon }))
+        .map((g) => {
+          const playing = nowPlayingSummary(g);
+          return { id: g.id, name: g.name, icon: g.icon, ...(playing ? { status: { playing } } : {}) };
+        })
         .sort((a, b) => a.name.localeCompare(b.name));
       // Servers you manage that don't have OctBot: invite cards (names from your login)
       const addable = (s.managed ?? []).filter((g) => !client.guilds.cache.has(g.id)).map((g) => ({ id: g.id, name: g.name, icon: g.icon ?? null }));
-      return [200, { servers, musicOnly, addable }];
+      // A session from before the website sent server names (or the music list): the picker asks to sign in again
+      const staleLogin = !(s.managed ?? []).length && s.guildIds.some((id) => !client.guilds.cache.has(id));
+      return [200, { servers, musicOnly, addable, staleLogin }];
     }
     case '/internal/guilds/settings': {
       const { session, guildId } = schemas.settings.parse(body);

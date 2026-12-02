@@ -115,7 +115,7 @@ describe('server settings changes (one place for /settings, /levels and the dash
 
   it('reward roles: the role rules apply to the member making the change; one per level; at most 25', async () => {
     await expect(apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_HIGH } })).rejects.toThrow(/Move my role above Staff/);
-    await expect(apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_ADMIN } })).rejects.toThrow(/moderator or admin/);
+    await expect(apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_ADMIN } })).rejects.toThrow(/can't be a reward role: it has Ban Members/);
     await expect(apply({ key: 'levels.rewards.add', value: { level: 0, roleId: ROLE_OK } })).rejects.toThrow(/1 to 500/);
     await apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_OK } });
     await apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_OK } }); // same level again: replaced, not duplicated

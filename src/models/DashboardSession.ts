@@ -11,6 +11,8 @@ const dashboardSessionSchema = new Schema(
     _id: { type: String, required: true }, // sha256(cookie token), hex
     userId: { type: String, required: true, index: true },
     username: { type: String, required: true },
+    /** The Discord @handle (the account menu shows it under the name). */
+    handle: { type: String, default: null },
     avatar: { type: String, default: null },
     /** Servers where the user could manage at login (Discord's list). Only candidates: every request re-checks live. */
     guildIds: { type: [String], default: [] },
