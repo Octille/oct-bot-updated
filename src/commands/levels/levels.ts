@@ -1,4 +1,4 @@
-import { ChannelType, InteractionContextType, PermissionFlagsBits, SlashCommandBuilder, type Guild } from 'discord.js';
+import { ChannelType, InteractionContextType, PermissionFlagsBits, SlashCommandBuilder, type Guild, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { embed } from '../../lib/embeds';
 import { icon, titleIcon } from '../../lib/icons';
@@ -6,8 +6,7 @@ import { UserError } from '../../lib/errors';
 import { chatXp, totalServerXpForLevel } from '../../content/levels';
 import { GuildSettings } from '../../models/GuildSettings';
 import { invalidateLevelSettings, isDoubleXp, levelSettings, setServerLevel } from '../../services/levels';
-
-const MAX_REWARDS = 25;
+import { applyChange, type Change } from '../../services/guildSettings';
 
 /** A multiplier target is either a role or a channel/category. */
 function mentionOf(guild: Guild, id: string): string {
@@ -65,30 +64,25 @@ export default defineCommand({
       invalidateLevelSettings(guildId);
     };
     const done = (text: string) => interaction.editReply({ embeds: [embed('success').setDescription(`${icon('success')} ${text}`)] });
+    // Settings that /settings and the web dashboard also change go through services/guildSettings.ts
+    const apply = async (...changes: Change[]) => {
+      let last = { message: '' } as Awaited<ReturnType<typeof applyChange>>;
+      const warnings: string[] = [];
+      for (const c of changes) {
+        last = await applyChange(interaction.guild!, interaction.member as GuildMember, c);
+        if (last.warning) warnings.push(last.warning);
+      }
+      return done(`${last.message}${warnings.map((w) => `\n${icon('warning')} ${w}`).join('')}`);
+    };
 
     if (group === 'reward') {
       if (sub === 'add') {
         const level = interaction.options.getInteger('level', true);
         const role = interaction.options.getRole('role', true);
-        if (role.managed || role.id === guildId) throw new UserError("That role can't be given out.");
-        const me = interaction.guild!.members.me;
-        const levels = await levelSettings(guildId);
-        if ((levels.rewards?.length ?? 0) >= MAX_REWARDS && !levels.rewards.some((r) => r.level === level)) throw new UserError(`At most ${MAX_REWARDS} reward roles.`);
-        await GuildSettings.updateOne({ _id: guildId }, { $pull: { 'levels.rewards': { level } } }, { upsert: true });
-        await update({ $push: { 'levels.rewards': { level, roleId: role.id } } });
-        const warn = !me?.permissions.has(PermissionFlagsBits.ManageRoles)
-          ? `\n${icon('warning')} I need the **Manage Roles** permission to give it.`
-          : role.position >= me.roles.highest.position ? `\n${icon('warning')} Move my role above ${role} so I can give it.` : '';
-        return done(`Members get ${role} at **Server Lv ${level}**.${warn}`);
+        return apply({ key: 'levels.rewards.add', value: { level, roleId: role.id } });
       }
-      if (sub === 'remove') {
-        const level = interaction.options.getInteger('level', true);
-        await update({ $pull: { 'levels.rewards': { level } } });
-        return done(`No reward role at level ${level} any more. Members keep roles they already have.`);
-      }
-      const keep = interaction.options.getBoolean('keep', true);
-      await update({ $set: { 'levels.stackRewards': keep } });
-      return done(keep ? 'Members keep every reward role they earn.' : 'Members keep only their highest reward role.');
+      if (sub === 'remove') return apply({ key: 'levels.rewards.remove', value: { level: interaction.options.getInteger('level', true) } });
+      return apply({ key: 'levels.stackRewards', value: interaction.options.getBoolean('keep', true) });
     }
 
     switch (sub) {
@@ -96,15 +90,16 @@ export default defineCommand({
         const where = interaction.options.getString('where', true);
         const channel = interaction.options.getChannel('channel');
         if (where === 'channel' && !channel) throw new UserError('Pick the channel too.');
-        await update({ $set: { 'levels.announce': where, ...(channel ? { 'levels.channelId': channel.id } : {}) } });
-        const text = { same: 'in the channel the member was chatting in', channel: `in <#${channel?.id}>`, dm: 'by direct message', off: 'nowhere (off)' }[where];
-        return done(`Level-up messages go ${text}.`);
+        if (where !== 'same' && where !== 'channel' && where !== 'dm' && where !== 'off') return;
+        // The channel first (picking one means "post there"), then where they go
+        return apply(...(channel ? [{ key: 'levels.channelId', value: channel.id } as Change] : []), { key: 'levels.announce', value: where });
       }
       case 'noxp': {
         const channel = interaction.options.getChannel('channel', true);
         const levels = await levelSettings(guildId);
-        const off = levels.noXpChannelIds?.includes(channel.id);
-        await update(off ? { $pull: { 'levels.noXpChannelIds': channel.id } } : { $addToSet: { 'levels.noXpChannelIds': channel.id } });
+        const current = levels.noXpChannelIds ?? [];
+        const off = current.includes(channel.id);
+        await applyChange(interaction.guild!, interaction.member as GuildMember, { key: 'levels.noXpChannelIds', value: off ? current.filter((id) => id !== channel.id) : [...current, channel.id] });
         return done(off ? `XP is back on in <#${channel.id}>.` : `No XP in <#${channel.id}> any more.`);
       }
       case 'multiplier': {
@@ -118,18 +113,15 @@ export default defineCommand({
         return done(value === 1 ? `Removed the multiplier for ${mention}.` : `${mention} earns **${value}×** XP. When several apply, the highest counts.`);
       }
       case 'voice': {
-        const enabled = interaction.options.getBoolean('enabled', true);
-        await update({ $set: { 'levels.voiceXp': enabled } });
-        return done(enabled ? `Voice XP on: ${chatXp.voicePerMinute} XP a minute when not alone, muted or deafened.` : 'Voice XP off.');
+        return apply({ key: 'levels.voiceXp', value: interaction.options.getBoolean('enabled', true) });
       }
       case 'doublexp': {
         const hours = interaction.options.getInteger('hours');
         const weekends = interaction.options.getBoolean('weekends');
         if (hours === null && weekends === null) throw new UserError('Give hours, weekends, or both.');
-        const set: Record<string, unknown> = {};
-        if (hours !== null) set['levels.doubleXpUntil'] = hours > 0 ? new Date(Date.now() + hours * 3_600_000) : null;
-        if (weekends !== null) set['levels.weekendDoubleXp'] = weekends;
-        await update({ $set: set });
+        // Timed double XP stays here (not a /settings or dashboard setting); the weekend switch is shared
+        if (hours !== null) await update({ $set: { 'levels.doubleXpUntil': hours > 0 ? new Date(Date.now() + hours * 3_600_000) : null } });
+        if (weekends !== null) await applyChange(interaction.guild!, interaction.member as GuildMember, { key: 'levels.weekendDoubleXp', value: weekends });
         const parts = [
           hours !== null ? (hours > 0 ? `Double XP for the next **${hours}h**.` : 'Double XP ended.') : null,
           weekends !== null ? (weekends ? 'Double XP every weekend.' : 'No weekend double XP.') : null,

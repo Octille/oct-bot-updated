@@ -11,22 +11,11 @@ import { defineComponent, type ComponentInteraction } from '../framework/types';
 import { makeId } from '../lib/customId';
 import { UserError } from '../lib/errors';
 import { icon } from '../lib/icons';
-import { dropRules } from '../content/events';
-import { GuildSettings, getGuildSettings } from '../models/GuildSettings';
-import { invalidateDropSettings } from '../events/messageCreate';
-import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceStatus';
-import { exitTts, invalidateTtsSettings } from '../tts/mode';
-import { modeOf } from '../tts/state';
-import { lavalink, scheduleIdleLeave } from '../music/manager';
-import { invalidateGambling } from '../services/gambling';
-import { invalidateLevelSettings } from '../services/levels';
-import { spawnWeekly } from '../services/raids';
-import { announceOpened } from '../scheduler/events';
+import { getGuildSettings } from '../models/GuildSettings';
+import { applyChange, type Change } from '../services/guildSettings';
 import { roleBlocker } from '../services/roles';
-import { MAX_REWARD_ROLES, MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
-import { MODLOG_KEYS, canViewAuditLog, isModLogCategory } from '../services/auditLog';
-
-type Update = Record<string, unknown>;
+import { MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
+import { canViewAuditLog, isModLogCategory } from '../services/auditLog';
 
 /** Values picked in a select menu (any kind), or [] for buttons. */
 function picked(interaction: ComponentInteraction): string[] {
@@ -35,11 +24,12 @@ function picked(interaction: ComponentInteraction): string[] {
 
 /**
  * The /settings dashboard (`st:<owner>:…`). Only the admin who opened it can press it, and the
- * Manage Server permission is checked again on every change.
+ * Manage Server permission is checked again on every change. The changes themselves are made by
+ * services/guildSettings.ts (shared with /levels and the web dashboard).
  */
 export const settingsHandler = defineComponent({
   prefix: 'st',
-  async execute({ interaction, id, client }) {
+  async execute({ interaction, id }) {
     if (!interaction.inCachedGuild()) return;
     if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) throw new UserError('You need the Manage Server permission.');
     const guild = interaction.guild;
@@ -59,10 +49,6 @@ export const settingsHandler = defineComponent({
     }
     if (!isSection(first)) return;
     const section = first;
-    const save = async (u: Update) => {
-      await GuildSettings.updateOne({ _id: guild.id }, u, { upsert: true });
-    };
-    const done = (text: string) => show(section, `${icon('success')} ${text}`);
     const values = picked(interaction);
     const me = guild.members.me!;
     const safeRole = (roleId: string | undefined) => {
@@ -83,136 +69,41 @@ export const settingsHandler = defineComponent({
       return;
     }
     const s = (await getGuildSettings(guild.id))!;
-
-    switch (`${section}:${action}`) {
-      case 'general:gamble': {
-        const on = !s.gamblingEnabled;
-        await save({ $set: { gamblingEnabled: on } });
-        invalidateGambling(guild.id);
-        return done(`Gambling is ${on ? 'on' : 'off'}.`);
-      }
-
-      case 'levels:announce': {
-        const where = values[0] as 'same' | 'channel' | 'dm' | 'off';
-        if (!['same', 'channel', 'dm', 'off'].includes(where)) return;
-        await save({ $set: { 'levels.announce': where } });
-        invalidateLevelSettings(guild.id);
-        return done(where === 'channel' && !s.levels?.channelId ? 'Now pick the level-up channel below.' : 'Saved where level-up messages go.');
-      }
-      case 'levels:lvchan': {
-        const channelId = values[0] ?? null;
-        await save({ $set: { 'levels.channelId': channelId, ...(channelId ? { 'levels.announce': 'channel' } : s.levels?.announce === 'channel' ? { 'levels.announce': 'same' } : {}) } });
-        invalidateLevelSettings(guild.id);
-        return done(channelId ? `Level-up messages go to <#${channelId}>.` : 'Level-up messages go to the channel the member was chatting in.');
-      }
-      case 'levels:voice':
-      case 'levels:weekend':
-      case 'levels:stack': {
-        const field = { voice: 'voiceXp', weekend: 'weekendDoubleXp', stack: 'stackRewards' }[action as 'voice' | 'weekend' | 'stack'];
-        const on = !(s.levels as Record<string, unknown> | undefined)?.[field];
-        await save({ $set: { [`levels.${field}`]: on } });
-        invalidateLevelSettings(guild.id);
-        return done(`${{ voiceXp: 'Voice XP', weekendDoubleXp: 'Weekend double XP', stackRewards: 'Keeping every reward role' }[field]} ${on ? 'on' : 'off'}.`);
-      }
-
-      case 'rewards:rwlvl': {
-        if (!interaction.isModalSubmit()) return;
-        const level = Number(interaction.fields.getTextInputValue('level').trim());
-        if (!Number.isInteger(level) || level < 1 || level > MAX_SERVER_LEVEL) throw new UserError(`The level must be a whole number from 1 to ${MAX_SERVER_LEVEL}.`);
-        const r = safeRole(arg);
-        const replacing = s.levels?.rewards?.some((x) => x.level === level);
-        if ((s.levels?.rewards?.length ?? 0) >= MAX_REWARD_ROLES && !replacing) throw new UserError(`At most ${MAX_REWARD_ROLES} reward roles.`);
-        await save({ $pull: { 'levels.rewards': { level } } });
-        await save({ $push: { 'levels.rewards': { level, roleId: r.id } } });
-        invalidateLevelSettings(guild.id);
-        return done(`Members get ${r} at **Server Lv ${level}**.`);
-      }
-      case 'rewards:delrw': {
-        const level = Number(values[0]);
-        await save({ $pull: { 'levels.rewards': { level } } });
-        invalidateLevelSettings(guild.id);
-        return done(`No reward role at level ${level} any more. Members keep roles they already have.`);
-      }
-      case 'rewards:noxp': {
-        await save({ $set: { 'levels.noXpChannelIds': values } });
-        invalidateLevelSettings(guild.id);
-        return done(values.length ? `No XP in ${values.length} channel${values.length === 1 ? '' : 's'}.` : 'XP counts in every channel.');
-      }
-
-      case 'drops:dropch': {
-        await save({ $set: { 'drops.channelIds': values, 'drops.enabled': values.length > 0 } });
-        invalidateDropSettings(guild.id);
-        return done(values.length ? `Drops on in ${values.map((c) => `<#${c}>`).join(' ')}.` : 'Drops off (no channels).');
-      }
-      case 'drops:perhour': {
-        const n = Math.min(dropRules.maxPerHour, Math.max(1, Number(values[0]) || 1));
-        await save({ $set: { 'drops.perHour': n } });
-        invalidateDropSettings(guild.id);
-        return done(`Up to ${n} drops an hour per channel.`);
-      }
-      case 'drops:drops': {
-        const on = !s.drops?.enabled;
-        if (on && !s.drops?.channelIds?.length) throw new UserError('Pick at least one drop channel first.');
-        await save({ $set: { 'drops.enabled': on } });
-        invalidateDropSettings(guild.id);
-        return done(`Drops ${on ? 'on' : 'off'}.`);
-      }
-
-      case 'events:evch': {
-        const channelId = values[0] ?? null;
-        await save({ $set: { 'events.channelId': channelId } });
-        if (channelId) {
-          await spawnWeekly(guild.id, channelId);
-          await announceOpened(client);
+    // Each control turns into one explicit change; services/guildSettings.ts checks and saves it
+    const change = ((): Change | null => {
+      switch (`${section}:${action}`) {
+        case 'general:gamble': return { key: 'gamblingEnabled', value: !s.gamblingEnabled };
+        case 'levels:announce': {
+          const where = values[0];
+          return where === 'same' || where === 'channel' || where === 'dm' || where === 'off' ? { key: 'levels.announce', value: where } : null;
         }
-        return done(channelId ? `Raids and community goals are announced in <#${channelId}>. Players use \`/raid\`.` : 'Raids and community goals are off.');
-      }
-
-      case 'music:vstatus': {
-        const on = s.music?.voiceStatus === false;
-        await save({ $set: { 'music.voiceStatus': on } });
-        invalidateVoiceStatusSetting(guild.id);
-        if (!on) await clearNowPlaying(client, guild.id);
-        return done(on ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more.");
-      }
-
-      case 'tts:enable': {
-        const on = s.tts?.enabled === false;
-        await save({ $set: { 'tts.enabled': on } });
-        invalidateTtsSettings(guild.id);
-        // Turned off while reading: TTS mode ends now (the bot leaves if nothing plays)
-        const player = lavalink()?.getPlayer(guild.id);
-        if (!on && player && modeOf(player) === 'tts') {
-          await exitTts(client, player, 'An admin turned TTS off.');
-          scheduleIdleLeave(client, guild.id);
+        case 'levels:lvchan': return { key: 'levels.channelId', value: values[0] ?? null };
+        case 'levels:voice': return { key: 'levels.voiceXp', value: !s.levels?.voiceXp };
+        case 'levels:weekend': return { key: 'levels.weekendDoubleXp', value: !s.levels?.weekendDoubleXp };
+        case 'levels:stack': return { key: 'levels.stackRewards', value: !s.levels?.stackRewards };
+        case 'rewards:rwlvl': {
+          if (!interaction.isModalSubmit() || !arg) return null;
+          const level = Number(interaction.fields.getTextInputValue('level').trim());
+          if (!Number.isInteger(level)) throw new UserError(`The level must be a whole number from 1 to ${MAX_SERVER_LEVEL}.`);
+          return { key: 'levels.rewards.add', value: { level, roleId: arg } };
         }
-        return done(on ? 'TTS is on. `/join` starts it.' : 'TTS is off. `/join` joins for music, and nothing is read aloud.');
+        case 'rewards:delrw': return { key: 'levels.rewards.remove', value: { level: Number(values[0]) } };
+        case 'rewards:noxp': return { key: 'levels.noXpChannelIds', value: values };
+        case 'drops:dropch': return { key: 'drops.channelIds', value: values };
+        case 'drops:perhour': return { key: 'drops.perHour', value: Number(values[0]) || 1 };
+        case 'drops:drops': return { key: 'drops.enabled', value: !s.drops?.enabled };
+        case 'events:evch': return { key: 'events.channelId', value: values[0] ?? null };
+        case 'music:vstatus': return { key: 'music.voiceStatus', value: s.music?.voiceStatus === false };
+        case 'tts:enable': return { key: 'tts.enabled', value: s.tts?.enabled === false };
+        case 'tts:filter': return { key: 'tts.badWordFilter', value: !s.tts?.badWordFilter };
+        case 'tts:ttsch': return { key: 'tts.channelIds', value: values };
+        case 'moderation:mlcats': return { key: 'modLogEvents', value: values.filter(isModLogCategory) };
+        case 'moderation:modlog': return { key: 'modLogChannelId', value: values[0] ?? null };
+        default: return null;
       }
-      case 'tts:filter': {
-        const on = !s.tts?.badWordFilter;
-        await save({ $set: { 'tts.badWordFilter': on } });
-        invalidateTtsSettings(guild.id);
-        return done(on ? 'Bad words are read as "beep".' : 'Bad-word filter off.');
-      }
-      case 'tts:ttsch': {
-        await save({ $set: { 'tts.channelIds': values } });
-        invalidateTtsSettings(guild.id);
-        return done(values.length ? `TTS reads messages typed in ${values.map((c) => `<#${c}>`).join(' ')}.` : "TTS reads the voice channel's chat and the channel `/join` was used in.");
-      }
-
-      case 'moderation:mlcats': {
-        const picked = new Set(values.filter(isModLogCategory));
-        await save({ $set: Object.fromEntries(MODLOG_KEYS.map((k) => [`modLogEvents.${k}`, picked.has(k)])) });
-        return done(picked.size === MODLOG_KEYS.length ? 'Everything in the audit log is logged.' : picked.size ? `Logging ${picked.size} of ${MODLOG_KEYS.length} kinds of audit log actions.` : 'Nothing from the audit log is logged (OctBot\'s own commands still are).');
-      }
-
-      case 'moderation:modlog': {
-        const channelId = values[0] ?? null;
-        await save({ $set: { modLogChannelId: channelId } });
-        return done(channelId ? `Moderation actions are logged in <#${channelId}>.` : 'Mod log off.');
-      }
-      default:
-        return;
-    }
+    })();
+    if (!change) return;
+    const result = await applyChange(guild, interaction.member, change);
+    return show(section, `${icon('success')} ${result.message}${result.warning ? `\n${icon('warning')} ${result.warning}` : ''}`);
   },
 });

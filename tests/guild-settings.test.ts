@@ -1,0 +1,156 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
+// The side effects: checked by call, not run
+const fx = vi.hoisted(() => ({
+  drops: vi.fn(), voiceStatus: vi.fn(), clearNowPlaying: vi.fn(async () => {}), tts: vi.fn(), exitTts: vi.fn(async () => {}),
+  idleLeave: vi.fn(), spawnWeekly: vi.fn(async () => {}), announceOpened: vi.fn(async () => {}), gambling: vi.fn(), levels: vi.fn(),
+  player: null as unknown,
+}));
+vi.mock('../src/events/messageCreate', () => ({ invalidateDropSettings: fx.drops }));
+vi.mock('../src/music/voiceStatus', () => ({ invalidateVoiceStatusSetting: fx.voiceStatus, clearNowPlaying: fx.clearNowPlaying }));
+vi.mock('../src/music/manager', () => ({ lavalink: () => ({ getPlayer: () => fx.player }), scheduleIdleLeave: fx.idleLeave }));
+vi.mock('../src/tts/mode', () => ({ invalidateTtsSettings: fx.tts, exitTts: fx.exitTts }));
+vi.mock('../src/tts/state', () => ({ modeOf: () => 'tts' }));
+vi.mock('../src/services/raids', () => ({ spawnWeekly: fx.spawnWeekly }));
+vi.mock('../src/scheduler/events', () => ({ announceOpened: fx.announceOpened }));
+vi.mock('../src/services/gambling', () => ({ invalidateGambling: fx.gambling }));
+vi.mock('../src/services/levels', () => ({ invalidateLevelSettings: fx.levels }));
+
+import { ChannelType, PermissionFlagsBits, PermissionsBitField, type Guild, type GuildMember } from 'discord.js';
+import { useTestDatabase } from './helpers/db';
+import { GuildSettings } from '../src/models/GuildSettings';
+import { applyChange, changeSchema } from '../src/services/guildSettings';
+import { MAX_REWARD_ROLES } from '../src/ui/settings';
+
+const G = '111111111111111111';
+const TEXT = '200000000000000001';
+const VOICE = '200000000000000002';
+const CATEGORY = '200000000000000003';
+const MUTED = '200000000000000004'; // OctBot can't post here
+const ROLE_OK = '300000000000000001';
+const ROLE_HIGH = '300000000000000002';
+const ROLE_ADMIN = '300000000000000003';
+const OTHER_GUILD_CHANNEL = '999999999999999999';
+
+const perms = (...p: bigint[]) => new PermissionsBitField(p);
+const canPost = perms(PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks);
+
+function fakeGuild(): { guild: Guild; actor: GuildMember } {
+  const ch = (id: string, name: string, type: ChannelType, post = true) => ({ id, name, type, permissionsFor: () => (post ? canPost : perms()) });
+  const role = (id: string, name: string, position: number, p = perms()) => ({ id, name, position, managed: false, permissions: p });
+  const me = { id: 'bot', permissions: perms(PermissionFlagsBits.ManageRoles), roles: { highest: { position: 10 } } };
+  const guild = {
+    id: G,
+    ownerId: 'owner',
+    client: { fake: true },
+    members: { me },
+    channels: { cache: new Map([[TEXT, ch(TEXT, 'general', ChannelType.GuildText)], [VOICE, ch(VOICE, 'Voice', ChannelType.GuildVoice)],
+      [CATEGORY, ch(CATEGORY, 'Chat', ChannelType.GuildCategory)], [MUTED, ch(MUTED, 'announcements', ChannelType.GuildText, false)]]) },
+    roles: { cache: new Map([[ROLE_OK, role(ROLE_OK, 'Regular', 2)], [ROLE_HIGH, role(ROLE_HIGH, 'Staff', 20)], [ROLE_ADMIN, role(ROLE_ADMIN, 'Mods', 3, perms(PermissionFlagsBits.BanMembers))]]) },
+  } as unknown as Guild;
+  const actor = { id: 'admin', permissions: perms(PermissionFlagsBits.ManageGuild), roles: { highest: { position: 5 } } } as unknown as GuildMember;
+  return { guild, actor };
+}
+
+const saved = () => GuildSettings.findById(G).lean();
+
+describe('server settings changes (one place for /settings, /levels and the dashboard)', () => {
+  useTestDatabase();
+  let guild: Guild;
+  let actor: GuildMember;
+  beforeEach(() => {
+    ({ guild, actor } = fakeGuild());
+    vi.clearAllMocks();
+    fx.player = null;
+  });
+  const apply = (change: unknown) => applyChange(guild, actor, changeSchema.parse(change));
+
+  it('toggles save and clear their cache', async () => {
+    await apply({ key: 'gamblingEnabled', value: false });
+    expect((await saved())?.gamblingEnabled).toBe(false);
+    expect(fx.gambling).toHaveBeenCalledWith(G);
+    await apply({ key: 'levels.voiceXp', value: true });
+    expect((await saved())?.levels?.voiceXp).toBe(true);
+    expect(fx.levels).toHaveBeenCalledWith(G);
+  });
+
+  it('channels must be in this server and of an allowed type', async () => {
+    await expect(apply({ key: 'events.channelId', value: OTHER_GUILD_CHANNEL })).rejects.toThrow(/doesn't exist/);
+    await expect(apply({ key: 'modLogChannelId', value: VOICE })).rejects.toThrow(/can't be used/);
+    await expect(apply({ key: 'drops.channelIds', value: [TEXT, CATEGORY] })).rejects.toThrow(/can't be used/);
+    expect(await saved()).toBeNull(); // nothing saved
+    await apply({ key: 'levels.noXpChannelIds', value: [TEXT, VOICE, CATEGORY, TEXT] });
+    expect((await saved())?.levels?.noXpChannelIds).toEqual([TEXT, VOICE, CATEGORY]); // de-duplicated
+  });
+
+  it('a channel OctBot can\'t post in is saved, with a warning', async () => {
+    const r = await apply({ key: 'modLogChannelId', value: MUTED });
+    expect((await saved())?.modLogChannelId).toBe(MUTED);
+    expect(r.warning).toMatch(/can't post in #announcements/);
+    expect((await apply({ key: 'modLogChannelId', value: TEXT })).warning).toBeUndefined();
+  });
+
+  it('a level-up channel switches level-ups to it; clearing it goes back to the chat channel', async () => {
+    await apply({ key: 'levels.channelId', value: TEXT });
+    expect((await saved())?.levels).toMatchObject({ channelId: TEXT, announce: 'channel' });
+    await apply({ key: 'levels.channelId', value: null });
+    expect((await saved())?.levels).toMatchObject({ channelId: null, announce: 'same' });
+  });
+
+  it('drops: picking channels turns them on, none turns them off; on needs a channel; per hour is bounded', async () => {
+    await expect(apply({ key: 'drops.enabled', value: true })).rejects.toThrow(/drop channel first/);
+    await apply({ key: 'drops.channelIds', value: [TEXT] });
+    expect((await saved())?.drops).toMatchObject({ channelIds: [TEXT], enabled: true });
+    await apply({ key: 'drops.channelIds', value: [] });
+    expect((await saved())?.drops?.enabled).toBe(false);
+    await expect(apply({ key: 'drops.perHour', value: 0 })).rejects.toThrow(/drops an hour/);
+    await expect(apply({ key: 'drops.perHour', value: 99 })).rejects.toThrow(/drops an hour/);
+    expect(fx.drops).toHaveBeenCalled();
+  });
+
+  it('reward roles: the role rules apply to the member making the change; one per level; at most 25', async () => {
+    await expect(apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_HIGH } })).rejects.toThrow(/Move my role above Staff/);
+    await expect(apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_ADMIN } })).rejects.toThrow(/moderator or admin/);
+    await expect(apply({ key: 'levels.rewards.add', value: { level: 0, roleId: ROLE_OK } })).rejects.toThrow(/1 to 500/);
+    await apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_OK } });
+    await apply({ key: 'levels.rewards.add', value: { level: 5, roleId: ROLE_OK } }); // same level again: replaced, not duplicated
+    expect((await saved())?.levels?.rewards).toEqual([{ level: 5, roleId: ROLE_OK }]);
+    await apply({ key: 'levels.rewards.remove', value: { level: 5 } });
+    expect((await saved())?.levels?.rewards).toEqual([]);
+
+    await GuildSettings.updateOne({ _id: G }, { $set: { 'levels.rewards': Array.from({ length: MAX_REWARD_ROLES }, (_, i) => ({ level: i + 1, roleId: ROLE_OK })) } });
+    await expect(apply({ key: 'levels.rewards.add', value: { level: 100, roleId: ROLE_OK } })).rejects.toThrow(/At most 25/);
+    await apply({ key: 'levels.rewards.add', value: { level: 3, roleId: ROLE_OK } }); // replacing one is still fine
+  });
+
+  it('events: a channel starts this week\'s raid; none turns events off', async () => {
+    await apply({ key: 'events.channelId', value: TEXT });
+    expect(fx.spawnWeekly).toHaveBeenCalledWith(G, TEXT);
+    expect(fx.announceOpened).toHaveBeenCalled();
+    await apply({ key: 'events.channelId', value: null });
+    expect((await saved())?.events?.channelId).toBeNull();
+  });
+
+  it('turning off the voice status clears it; turning off TTS ends TTS mode', async () => {
+    await apply({ key: 'music.voiceStatus', value: false });
+    expect(fx.clearNowPlaying).toHaveBeenCalledWith(guild.client, G);
+    fx.player = { guildId: G };
+    await apply({ key: 'tts.enabled', value: false });
+    expect(fx.exitTts).toHaveBeenCalled();
+    expect(fx.idleLeave).toHaveBeenCalledWith(guild.client, G);
+  });
+
+  it('mod-log kinds: the picked ones on, the rest off', async () => {
+    await apply({ key: 'modLogEvents', value: ['members', 'voice'] });
+    const ev = (await saved())?.modLogEvents;
+    expect(ev?.members).toBe(true);
+    expect(ev?.roles).toBe(false);
+  });
+
+  it('the input schema rejects unknown keys and wrong shapes', () => {
+    expect(changeSchema.safeParse({ key: 'modCaseCounter', value: 0 }).success).toBe(false);
+    expect(changeSchema.safeParse({ key: 'gamblingEnabled', value: 'yes' }).success).toBe(false);
+    expect(changeSchema.safeParse({ key: 'events.channelId', value: 'general' }).success).toBe(false);
+  });
+});
