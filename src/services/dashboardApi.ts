@@ -12,6 +12,7 @@ import { DashboardSession } from '../models/DashboardSession';
 import { GuildSettings } from '../models/GuildSettings';
 import { SettingsAudit } from '../models/SettingsAudit';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL, type Settings } from '../ui/settings';
+import { MusicForbidden, musicAction, musicActionSchema, musicSearch, musicState } from '../music/web';
 import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
 import { roleBlocker } from './roles';
 import { MODLOG_CATEGORIES, MODLOG_KEYS, canViewAuditLog, modLogCategories } from './auditLog';
@@ -58,12 +59,20 @@ const snowflake = z.string().regex(/^\d{17,20}$/);
 const sessionId = z.string().regex(/^[0-9a-f]{64}$/);
 const token = z.string().min(32).max(100);
 const schemas = {
-  create: z.object({ id: sessionId, userId: snowflake, username: z.string().min(1).max(100), avatar: z.string().max(100).nullable(), guildIds: z.array(snowflake).max(200), csrf: token }),
+  create: z.object({
+    id: sessionId, userId: snowflake, username: z.string().min(1).max(100), avatar: z.string().max(100).nullable(), guildIds: z.array(snowflake).max(200), csrf: token,
+    /** Since the music page: the managed servers' names, and every server the user is in (only those shared with OctBot are kept). */
+    managed: z.array(z.object({ id: snowflake, name: z.string().max(100), icon: z.string().max(100).nullable() })).max(200).optional(),
+    memberGuildIds: z.array(snowflake).max(200).optional(),
+  }),
   lookup: z.object({ id: sessionId }),
   remove: z.object({ id: sessionId, everywhere: z.boolean().optional() }),
   guilds: z.object({ session: sessionId }),
   settings: z.object({ session: sessionId, guildId: snowflake }),
   change: z.object({ session: sessionId, guildId: snowflake, rev: z.number().int().min(0), change: changeSchema }),
+  musicState: z.object({ session: sessionId, guildId: snowflake }),
+  musicAction: z.object({ session: sessionId, guildId: snowflake, action: musicActionSchema }),
+  musicSearch: z.object({ session: sessionId, guildId: snowflake, q: z.string().max(200) }),
 };
 
 export class HttpError extends Error {
@@ -98,6 +107,34 @@ export async function access(client: Client, guildId: string, userId: string): P
     throw err;
   }
 }
+
+/** Membership for the music page: fetched from Discord, at most once a minute per person and server while polling. */
+const memberCache = new Map<string, { at: number; member: GuildMember | null }>();
+const MEMBER_TTL = 60_000;
+
+export async function memberAccess(client: Client, guildId: string, userId: string, fresh: boolean): Promise<{ result: 'ok' | 'no-bot' | 'not-member'; guild?: Guild; member?: GuildMember }> {
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return { result: 'no-bot' };
+  const key = `${guildId}:${userId}`;
+  const hit = memberCache.get(key);
+  let member: GuildMember | null;
+  if (!fresh && hit && Date.now() - hit.at < MEMBER_TTL) {
+    member = hit.member;
+  } else {
+    try {
+      member = await guild.members.fetch({ user: userId, force: true });
+    } catch (err) {
+      if (!(err instanceof DiscordAPIError && (err.code === RESTJSONErrorCodes.UnknownMember || err.code === RESTJSONErrorCodes.UnknownUser))) throw err;
+      member = null;
+    }
+    memberCache.set(key, { at: Date.now(), member });
+    if (memberCache.size > 5000) memberCache.clear();
+  }
+  return member ? { result: 'ok', guild, member } : { result: 'not-member', guild };
+}
+
+/** Per-user limits on top of the website's (music pages poll every few seconds). */
+const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40) };
 
 /** The parts of a guild the view reads (a real Guild fits; tests pass a plain object). */
 interface GuildFacts {
@@ -203,7 +240,9 @@ export async function route(client: Client | null, path: string, body: unknown):
     case '/internal/sessions': {
       const s = schemas.create.parse(body);
       const now = new Date();
-      await DashboardSession.create({ _id: s.id, userId: s.userId, username: s.username, avatar: s.avatar, guildIds: s.guildIds, csrf: s.csrf, lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000) });
+      // Only the servers OctBot is also in are kept (for music); the rest of the user's list isn't
+      const sharedIds = client?.isReady() ? (s.memberGuildIds ?? []).filter((id) => client.guilds.cache.has(id) && !s.guildIds.includes(id)) : [];
+      await DashboardSession.create({ _id: s.id, userId: s.userId, username: s.username, avatar: s.avatar, guildIds: s.guildIds, managed: s.managed ?? [], sharedIds, csrf: s.csrf, lastSeenAt: now, expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000) });
       return [204];
     }
     case '/internal/sessions/lookup': {
@@ -223,7 +262,16 @@ export async function route(client: Client | null, path: string, body: unknown):
       const checked = await Promise.all(present.map((id) => access(client, id, s.userId).catch(() => ({ result: 'forbidden' as Access, guild: undefined }))));
       const servers = checked.filter((c) => c.result === 'ok' && c.guild).map((c) => ({ id: c.guild!.id, name: c.guild!.name, icon: c.guild!.icon }));
       servers.sort((a, b) => a.name.localeCompare(b.name));
-      return [200, { servers }];
+      const manageIds = new Set(servers.map((x) => x.id));
+      // Servers you're in with OctBot but can't manage: the music page only (membership is checked when it opens)
+      const musicOnly = [...s.sharedIds, ...present.filter((id) => !manageIds.has(id))]
+        .filter((id, i, all) => all.indexOf(id) === i && client.guilds.cache.has(id))
+        .map((id) => client.guilds.cache.get(id)!)
+        .map((g) => ({ id: g.id, name: g.name, icon: g.icon }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      // Servers you manage that don't have OctBot: invite cards (names from your login)
+      const addable = (s.managed ?? []).filter((g) => !client.guilds.cache.has(g.id)).map((g) => ({ id: g.id, name: g.name, icon: g.icon ?? null }));
+      return [200, { servers, musicOnly, addable }];
     }
     case '/internal/guilds/settings': {
       const { session, guildId } = schemas.settings.parse(body);
@@ -250,6 +298,30 @@ export async function route(client: Client | null, path: string, body: unknown):
         throw err;
       }
     }
+    case '/internal/music/state':
+    case '/internal/music/search':
+    case '/internal/music/action': {
+      const isAction = path === '/internal/music/action';
+      const isSearch = path === '/internal/music/search';
+      const body2 = (isAction ? schemas.musicAction : isSearch ? schemas.musicSearch : schemas.musicState).parse(body) as { session: string; guildId: string; action?: z.infer<typeof musicActionSchema>; q?: string };
+      const s = await liveSession(body2.session);
+      if (!(isAction ? userLimits.action : isSearch ? userLimits.search : userLimits.state).allow(s.userId)) throw new HttpError(429);
+      if (!client?.isReady()) throw new HttpError(503);
+      // Anyone in the server can see the music; controlling it is the player buttons' rule (music/web.ts)
+      const { result, guild, member } = await memberAccess(client, body2.guildId, s.userId, isAction);
+      if (result === 'no-bot') throw new HttpError(404);
+      if (result === 'not-member' || !guild || !member) throw new HttpError(403);
+      if (isSearch) return [200, { results: await musicSearch(body2.q ?? '') }];
+      if (!isAction) return [200, musicState(client, guild, member)];
+      try {
+        const line = await musicAction(client, guild, member, member.user, body2.action!);
+        return [200, { line, state: musicState(client, guild, member) }];
+      } catch (err) {
+        if (err instanceof MusicForbidden) return [403, { error: err.message, state: musicState(client, guild, member) }];
+        if (err instanceof UserError) return [400, { error: plain(guild, err.message), state: musicState(client, guild, member) }];
+        throw err;
+      }
+    }
     default:
       throw new HttpError(404);
   }
@@ -262,7 +334,7 @@ export function startDashboardApi(getClient: () => Client | null): void {
   const secret = env.DASHBOARD_API_SECRET;
   if (!secret || server) return;
   // A backstop: the website rate-limits per user and per IP before calling
-  const limiter = new RateLimiter(600);
+  const limiter = new RateLimiter(3000);
   server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const path = req.url ?? '/';
     if (req.method !== 'POST') return void res.writeHead(405).end();

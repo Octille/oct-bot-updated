@@ -1,0 +1,220 @@
+import type { User } from 'discord.js';
+import type { Player, Track } from 'lavalink-client';
+import { env } from '../config/env';
+import { musicRules } from '../content/music';
+import { embed } from '../lib/embeds';
+import { UserError } from '../lib/errors';
+import { icon, titleIcon } from '../lib/icons';
+import { logError, logInfo } from '../lib/logger';
+import { escapeTitle, formatTime, linkedTitle } from './panel';
+import { findSong, findText, YTM, type Searcher } from './resolve';
+import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from './sources';
+import { fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
+import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './suggest';
+
+/**
+ * Finding and queueing music, shared by /play and the web dashboard ("Add a song"): the same
+ * resolve path (Spotify/Apple matched on YouTube Music or SoundCloud, typed text, direct links)
+ * and the same queue limit.
+ */
+
+/** `note`: shown under the reply (e.g. the original wasn't found). */
+export type Found = { tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string };
+
+const NOT_ORIGINAL = "Couldn't find the original; playing the closest version.";
+const unavailable = (song: { info: { title: string; author: string } }) => `**${escapeTitle(song.info.title)}** by ${escapeTitle(song.info.author)} isn't available here. Try another version from the suggestions.`;
+
+export const MUSIC_DOWN = 'Music is unavailable right now. Try again in a minute.';
+
+/**
+ * `source`: Lavalink answered, but the music source itself failed (e.g. SoundCloud broke).
+ * `client`: we couldn't talk to Lavalink at all (not connected, wrong password, timeout).
+ * Either way the real error is logged.
+ */
+type Failure = 'source' | 'client' | null;
+
+/**
+ * Logs never carry what someone searched for or linked (docs/PRIVACY.md): the query, and its
+ * URL-encoded forms (Lavalink errors can quote the request URL), become "[search]".
+ */
+export function scrubQuery(text: string, ...queries: string[]): string {
+  let out = text;
+  for (const q of queries) {
+    for (const form of [q, encodeURIComponent(q), encodeURIComponent(q).replace(/%20/g, '+')]) {
+      if (form.length >= 2) out = out.split(form).join('[search]');
+    }
+  }
+  return out;
+}
+
+/** What a search was, for logs: the source, never the words. */
+const searchKind = (source?: string) => (source ? `${source.replace(/\[.*$/, '')} search` : 'link');
+
+export async function search(player: Player, query: string, user: User, source?: string): Promise<{ tracks: Track[]; playlist?: string; failure: Failure; previews?: number; error?: string }> {
+  const what = source ? `${source}:${query}` : query;
+  // YouTube switched off in Lavalink (YOUTUBE_ENABLED=false): nothing to search, not an error
+  if (source === YTM && !player.node.info?.sourceManagers?.includes('youtube')) return { tracks: [], failure: null };
+  try {
+    // lavalink-client passes an unknown source (scsearch[0,20]) through to Lavalink as the prefix
+    const res = await player.search(source ? { query, source: source as 'scsearch' } : { query }, user);
+    if (res.loadType === 'error') {
+      const ex = (res as { exception?: { message?: string | null; cause?: string; severity?: string } | null }).exception;
+      // The error type only: the words searched are blanked (it also feeds the YouTube-blocked note)
+      const error = scrubQuery(`${ex?.message ?? 'unknown'}${ex?.cause ? ` (${ex.cause.split('\n')[0]})` : ''}`, query, what);
+      logError('music search', new Error(`Lavalink couldn't load a ${searchKind(source)}: ${error}`));
+      return { tracks: [], failure: 'source', error };
+    }
+    if (res.loadType === 'empty') return { tracks: [], failure: null };
+    // SoundCloud previews report the full length but stop after 30 seconds: never queue them
+    const all = res.tracks as Track[];
+    const tracks = all.filter((t) => !isPreviewOnly(t));
+    return { tracks, playlist: res.loadType === 'playlist' ? res.playlist?.name ?? undefined : undefined, failure: null, previews: all.length - tracks.length };
+  } catch (err) {
+    logError(`music search (${searchKind(source)})`, new Error(scrubQuery(err instanceof Error ? `${err.name}: ${err.message}` : String(err), query, what)));
+    return { tracks: [], failure: 'client' };
+  }
+}
+
+/** /play's searches, with the user as requester (resolve.ts). */
+const searcher = (player: Player, user: User): Searcher => (query, source) => search(player, query, user, source);
+
+/** The link players see for a Spotify song: the Spotify page (never a YouTube URL). */
+const spotifyLink = (song: Track) => (song.info.sourceName === 'spotify' || /open\.spotify\.com/.test(song.info.uri ?? '') ? song.info.uri ?? undefined : undefined);
+
+/**
+ * Plain text submitted without picking a suggestion. With Spotify keys: the top suggestion, found on
+ * YouTube Music or SoundCloud. Without (or if Spotify search fails): YouTube Music's top result, else SoundCloud's.
+ */
+export async function topResult(player: Player, query: string, user: User): Promise<Found> {
+  // Our own suggestion text ("Title - Artist [m:ss]") typed or pasted without picking it: match on its parts
+  const parsed = parseSuggestion(query);
+  if (parsed) return fromParsed(player, parsed, user);
+  if (spotifyEnabled()) {
+    // The same order as the suggestions: Spotify re-ranked by popularity
+    const song = (await spotifySongs(query, { deadlineMs: 6_000, log: true }))[0];
+    if (song) {
+      const m = await findSong(searcher(player, user), song.info, spotifyLink(song));
+      if (m === 'client') throw new UserError(MUSIC_DOWN);
+      // Nothing names the artist: say so rather than play a random song with the same title
+      if (m === null) throw new UserError(unavailable(song));
+      return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
+    }
+  }
+  if (spotifyEnabled()) logInfo('music ranking', 'Spotify found nothing in time for a search; searching YouTube Music / SoundCloud');
+  const top = await findText(searcher(player, user), query);
+  if (top === 'client') throw new UserError(MUSIC_DOWN);
+  if (top === 'source') throw new UserError(SEARCH_DOWN);
+  if (!top) throw new UserError(`Nothing found for **${escapeTitle(query.slice(0, 80))}**.`);
+  return { tracks: [top] };
+}
+
+/**
+ * A suggestion's text, parsed: the same song on Spotify (for its ISRC and link) when there's a close
+ * match, then found on YouTube Music / SoundCloud. Never searches the literal "[3:25]".
+ */
+async function fromParsed(player: Player, song: SongInfo, user: User): Promise<Found> {
+  const onSpotify = spotifyEnabled() ? pickMatch(song, await spotifySongs(`${song.title} ${song.author}`, { deadlineMs: 6_000 })) : null;
+  const target = onSpotify && onSpotify.quality !== 'loose' ? onSpotify.track : null;
+  const m = await findSong(searcher(player, user), target?.info ?? song, target ? spotifyLink(target) : undefined);
+  if (m === 'client') throw new UserError(MUSIC_DOWN);
+  if (m === null) throw new UserError(unavailable({ info: song }));
+  return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
+}
+
+/**
+ * Connects if needed, queues the tracks and starts playing. Returns the reply, or null when a single
+ * song starts right away with nothing to add (the now-playing panel says it all).
+ */
+export async function enqueue(player: Player, found: Found) {
+  const room = musicRules.maxQueue - player.queue.tracks.length;
+  if (room <= 0) throw new UserError(`The queue is full (${musicRules.maxQueue} tracks).`);
+  if (!player.connected) await player.connect();
+  // Nothing playing yet: this starts right away and the panel says so
+  const startsNow = !player.queue.current;
+  const toAdd = found.tracks.slice(0, room);
+  await player.queue.add(toAdd);
+  if (!player.playing && !player.paused) await player.play();
+
+  const first = toAdd[0]!;
+  const notes = [
+    found.note ?? null,
+    found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} had no good match and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
+    found.total && found.total > sourceRules.maxMatchedTracks ? `Only the first ${sourceRules.maxMatchedTracks} songs are matched.` : null,
+    toAdd.length < found.tracks.length ? `The queue holds ${musicRules.maxQueue}.` : null,
+  ].filter(Boolean);
+  if (startsNow && toAdd.length === 1 && !notes.length) return null;
+  const text = toAdd.length > 1
+    ? `${icon('success')} Added **${toAdd.length}** tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}.`
+    : startsNow ? `${icon('success')} Playing **${escapeTitle(first.info.title)}**.`
+      : `${icon('success')} Queued **${linkedTitle(first)}** · ${formatTime(first.info.duration ?? 0)} · #${player.queue.tracks.length} in the queue.`;
+  return embed('music').setTitle(`${titleIcon('music')} Play`).setDescription([text, ...notes.map((n) => `-# ${n}`)].join('\n'));
+}
+
+const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots read private playlists, so try a public one (Spotify-made playlists like Today's Top Hits work too).";
+
+/**
+ * Spotify / Apple Music: read the songs, then find each one on YouTube Music or SoundCloud. A single
+ * song (a link or a picked suggestion) plays the closest version when the original isn't there, with
+ * a note; in a playlist or album, songs without a title-and-artist match are skipped. Spotify
+ * playlists and albums are read from Spotify's embed page (spotifyEmbed.ts); everything else through Lavalink.
+ */
+export async function fromMirror(player: Player, url: string, user: User): Promise<Found> {
+  const service = mirrorService(url);
+  let songs: { info: SongInfo; link?: string }[];
+  let name: string | undefined;
+  const collection = parseSpotifyCollection(url);
+  if (collection) {
+    let c;
+    try {
+      c = await fetchSpotifyCollection(collection.kind, collection.id);
+    } catch (err) {
+      if (err instanceof SpotifyUnreadable) throw new UserError(UNREADABLE);
+      logError('spotify embed', new Error(scrubQuery(err instanceof Error ? `${err.name}: ${err.message}` : String(err), url, collection.id)));
+      throw new UserError("Couldn't reach Spotify just now. Try again in a minute.");
+    }
+    if (!c.tracks.length) throw new UserError(`That ${collection.kind} has no songs that can be played.`);
+    songs = c.tracks.map((t) => ({ info: t, link: t.uri }));
+    name = c.name;
+  } else {
+    const res = await search(player, url, user);
+    if (res.failure === 'client') throw new UserError(MUSIC_DOWN);
+    if (!res.tracks.length) throw new UserError(`Couldn't read that ${service} link. Check that it's a song, album or public playlist.`);
+    songs = res.tracks.map((t) => ({ info: t.info, link: spotifyLink(t) }));
+    name = res.playlist;
+  }
+  const total = songs.length;
+  songs = songs.slice(0, sourceRules.maxMatchedTracks);
+  const single = songs.length === 1 && !name;
+  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => findSong(searcher(player, user), song.info, song.link));
+  if (results.every((r) => r === 'client')) throw new UserError(MUSIC_DOWN);
+  const matches = results.filter((r): r is { track: Track; quality: MatchQuality } => !!r && typeof r === 'object' && (single || r.quality !== 'loose'));
+  if (!matches.length) {
+    throw new UserError(single ? unavailable(songs[0]!) : `Couldn't find good matches for the songs in that ${service} link.`);
+  }
+  const note = single && matches[0]!.quality !== 'exact' ? NOT_ORIGINAL : undefined;
+  return { tracks: matches.map((m) => m.track), name, skipped: songs.length - matches.length, total, note };
+}
+
+/**
+ * A typed query or a link, resolved the way /play does (YouTube links refused, Spotify needs keys,
+ * only public https links). Used by /play and the web dashboard's "Add a song".
+ */
+export async function resolveQuery(player: Player, query: string, user: User): Promise<Found> {
+  const picked = resolveChoice(query);
+  if (picked === null) throw new UserError('That suggestion expired. Search for the song again.');
+  if (picked) query = picked;
+  const kind = classifyQuery(query);
+  if (kind === 'youtube') throw new UserError(NO_YOUTUBE);
+  if (kind === 'mirror' && mirrorService(query) === 'Spotify' && !(env.SPOTIFY_CLIENT_ID && env.SPOTIFY_CLIENT_SECRET)) throw new UserError(NO_SPOTIFY);
+  if (kind === 'unsafe' || (kind === 'direct' && !(await resolvesPublic(query)))) throw new UserError(`That link can't be played. Links must be public https addresses. ${SUPPORTED}`);
+  if (kind === 'mirror') return fromMirror(player, query, user);
+  if (kind === 'search') return topResult(player, query, user);
+  const res = await search(player, query, user);
+  if (res.failure === 'client') throw new UserError(MUSIC_DOWN);
+  if (!res.tracks.length && res.previews) throw new UserError(`SoundCloud only allows a 30-second preview of that track, so it can't be played here. Try searching the song name for another version.`);
+  if (!res.tracks.length) throw new UserError(`Couldn't play that link. ${SUPPORTED}`);
+  const found: Found = { tracks: res.playlist ? res.tracks : [res.tracks[0]!], name: res.playlist };
+  if (found.tracks.every((t) => t.info.isStream)) throw new UserError(NO_LIVE);
+  found.tracks = found.tracks.filter((t) => !t.info.isStream);
+  return found;
+}

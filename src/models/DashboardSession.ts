@@ -14,6 +14,10 @@ const dashboardSessionSchema = new Schema(
     avatar: { type: String, default: null },
     /** Servers where the user could manage at login (Discord's list). Only candidates: every request re-checks live. */
     guildIds: { type: [String], default: [] },
+    /** Names and icons of those servers (for "Add OctBot" cards on the ones without it). */
+    managed: [{ id: { type: String, required: true }, name: { type: String, required: true }, icon: { type: String, default: null }, _id: false }],
+    /** The user's other servers that OctBot was also in at login (music-only servers): IDs only. */
+    sharedIds: { type: [String], default: [] },
     csrf: { type: String, required: true },
     lastSeenAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },

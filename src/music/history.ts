@@ -55,3 +55,8 @@ export function hasHistory(guildId: string): boolean {
 export function clearHistory(guildId: string): void {
   histories.delete(guildId);
 }
+
+/** What played before, newest first (the web dashboard's "Recently played"). */
+export function recentHistory(guildId: string): Track[] {
+  return [...(histories.get(guildId)?.past ?? [])];
+}

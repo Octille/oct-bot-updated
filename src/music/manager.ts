@@ -103,7 +103,8 @@ export function createLavalink(client: Client): void {
   // Not seen so far, but log it so a stalled stream shows up in the error channel
   manager.on('trackStuck', (player, track, payload) => {
     if (isTtsTrack(track)) return;
-    logError('music stuck', new Error(`"${track?.info.title ?? '?'}" (${track?.info.identifier ?? '?'}) stuck for ${payload.thresholdMs} ms in ${player.guildId}`));
+    // Which song isn't logged (docs/PRIVACY.md), only its source
+    logError('music stuck', new Error(`A ${track?.info.sourceName ?? 'unknown'} track got stuck for ${payload.thresholdMs} ms in ${player.guildId}`));
   });
   manager.on('playerQueueEmptyEnd', (player) => {
     if (modeOf(player) === 'tts') return;
@@ -201,6 +202,11 @@ function textChannel(client: Client, player: Player): SendableChannels | null {
 }
 
 /** Posts the now-playing panel and strips the buttons off the previous one. */
+/** Posts a line in the channel the music was started from (e.g. what someone did on the web dashboard). Never pings. */
+export async function postMusicNote(client: Client, player: Player, text: string): Promise<void> {
+  await textChannel(client, player)?.send({ content: text, allowedMentions: { parse: [] } }).catch(() => undefined);
+}
+
 async function postPanel(client: Client, player: Player, track: Track | null): Promise<void> {
   const channel = textChannel(client, player);
   if (!channel || !track) return;

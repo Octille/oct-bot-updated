@@ -120,7 +120,12 @@ describe('dashboard API', () => {
     const id = await signIn();
     const [code, body] = await route(fakeClient(), '/internal/guilds', { session: id });
     expect(code).toBe(200);
-    expect(body).toEqual({ servers: [{ id: GUILD, name: 'Octopolis', icon: null }] });
+    expect(body).toEqual({
+      servers: [{ id: GUILD, name: 'Octopolis', icon: null }],
+      // OctBot is in OTHER but the user can't manage it there: the music page only
+      musicOnly: [{ id: OTHER, name: 'Elsewhere', icon: null }],
+      addable: [],
+    });
   });
 
   it('settings: 200 with Manage Server, 403 without it or when not a member, 404 without the bot, 503 while starting', async () => {

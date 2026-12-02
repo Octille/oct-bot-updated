@@ -249,9 +249,10 @@ export function rerankByPopularity(tracks: Track[], ranks: Popularity[], query =
 }
 
 /** One line for the log: where results came from and why the top ones are on top. */
-export function describeRanking(query: string, source: string, ranked: Ranking[]): string {
-  const top = ranked.slice(0, 3).map((r, n) => `${n + 1}. ${r.track.info.title} - ${r.track.info.author} (tier ${r.tier}, popularity ${r.popularity || '?'})`);
-  return `"${query.slice(0, 80)}" via ${source}: ${top.join(' | ') || 'no results'}`;
+/** How a submitted search was ranked, for tuning: the source, result count and top tiers; never the words or the songs (docs/PRIVACY.md). */
+export function describeRanking(source: string, ranked: Ranking[]): string {
+  const top = ranked.slice(0, 3).map((r) => `tier ${r.tier}/popularity ${r.popularity || '?'}`);
+  return `via ${source}: ${ranked.length} result${ranked.length === 1 ? '' : 's'}${top.length ? ` (top: ${top.join(', ')})` : ''}`;
 }
 
 /**
@@ -262,7 +263,7 @@ export async function spotifySongs(query: string, opts: { search?: Search; ranke
   const { search = nodeSearch, ranker = deezerRanks, deadlineMs = suggestRules.deadlineMs } = opts;
   const [songs, ranks] = await Promise.all([within(query, 'spsearch', search, deadlineMs), ranksWithin(query, ranker, deadlineMs)]);
   const ranked = rankByPopularity(dedupe(songs), ranks, query);
-  if (opts.log) logInfo('music ranking', describeRanking(query, ranks.length ? 'Spotify + Deezer popularity' : 'Spotify (no popularity in time)', ranked));
+  if (opts.log) logInfo('music ranking', describeRanking(ranks.length ? 'Spotify + Deezer popularity' : 'Spotify (no popularity in time)', ranked));
   return ranked.map((r) => r.track);
 }
 
@@ -282,7 +283,7 @@ export async function suggest(
     const left = deadlineMs - (Date.now() - started);
     const sc = left > 200 ? await within(q, 'scsearch', search, left) : fallback(q, 'scsearch');
     tracks = rankSearch(q, sc).ranked.slice(0, suggestRules.max).map((r) => r.track);
-    if (spotify) logInfo('music ranking', `"${q.slice(0, 80)}": autocomplete fell back to SoundCloud (Spotify gave nothing within ${deadlineMs} ms)`);
+    if (spotify) logInfo('music ranking', `autocomplete fell back to SoundCloud (Spotify gave nothing within ${deadlineMs} ms)`);
   }
   return tracks.filter((t) => t.info.uri).map((t) => ({ name: choiceName(t), value: choiceValue(t.info.uri!) }));
 }
