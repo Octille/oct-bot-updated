@@ -80,8 +80,17 @@ function edits(e: AuditEntry): (string | null)[] {
   ];
 }
 
+/**
+ * Audit log types Discord sends but discord.js doesn't name yet (seen in real servers). Voice channel
+ * statuses: music bots set one per song, so they're under Channels, not Voice.
+ */
+export const VOICE_STATUS_SET = 192;
+export const VOICE_STATUS_CLEARED = 193;
+
 /** Which kind of action each audit log type is, and its title. Types not listed fall back to "Other". */
-const KIND: Partial<Record<AuditLogEvent, [ModLogCategory, string]>> = {
+const KIND: Partial<Record<number, [ModLogCategory, string]>> = {
+  [VOICE_STATUS_SET]: ['channels', 'Voice channel status set'],
+  [VOICE_STATUS_CLEARED]: ['channels', 'Voice channel status cleared'],
   [AuditLogEvent.GuildUpdate]: ['server', 'Server settings changed'],
   [AuditLogEvent.ChannelCreate]: ['channels', 'Channel created'],
   [AuditLogEvent.ChannelUpdate]: ['channels', 'Channel edited'],
@@ -168,7 +177,7 @@ function details(e: AuditEntry, guildId: string): { lines: (string | null)[]; ti
   const count = Number(x.count ?? 1) || 1;
   const member = `**User:** ${user(e.targetId)}`;
   const inChannel = x.channel ? ` in <#${x.channel.id}>` : '';
-  switch (e.action) {
+  switch (e.action as number) {
     case AuditLogEvent.MemberKick:
     case AuditLogEvent.MemberBanAdd:
     case AuditLogEvent.MemberBanRemove:
@@ -283,6 +292,10 @@ function details(e: AuditEntry, guildId: string): { lines: (string | null)[]; ti
     case AuditLogEvent.AutoModerationUserCommunicationDisabled:
     case AuditLogEvent.AutoModerationQuarantineUser:
       return { lines: [`**User:** ${user(e.targetId)}${inChannel}`, x.autoModerationRuleName ? `**Rule:** ${x.autoModerationRuleName}` : null] };
+
+    case VOICE_STATUS_SET:
+    case VOICE_STATUS_CLEARED:
+      return { lines: [`**Channel:** <#${e.targetId}>`] };
 
     case AuditLogEvent.GuildUpdate:
     case AuditLogEvent.OnboardingPromptCreate:

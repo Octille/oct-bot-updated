@@ -70,6 +70,9 @@ describe('audit log entries in the mod log', () => {
       expect(d, AuditLogEvent[t]).not.toBeNull();
       expect(d!.category, AuditLogEvent[t]).not.toBe('other'); // all of today's types have a home
     }
+    // Newer types discord.js doesn't name yet, seen in a real server
+    expect(text(entry(192 as AuditLogEvent, { executorId: 'musicbot', targetId: 'vc1' }))).toBe('channels | Voice channel status set | **Channel:** <#vc1> / **By:** <@musicbot> (`musicbot`)');
+    expect(text(entry(193 as AuditLogEvent, { targetId: 'vc1' }))).toMatch(/^channels \| Voice channel status cleared/);
     expect(text(entry(999 as AuditLogEvent, { targetId: 'x1' }))).toBe('other | Action 999 | **Action:** action 999 on `x1` / **By:** <@mod> (`mod`)');
   });
 
