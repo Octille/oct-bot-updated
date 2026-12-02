@@ -26,11 +26,15 @@ services:
       TTS_AUDIO_URL: http://bot:8091
       TTS_AUDIO_HOST: 0.0.0.0
       TTS_AUDIO_PORT: "8091"
+      # The web dashboard's private API (services/dashboardApi.ts), on when DASHBOARD_API_SECRET is in .env.
+      # Listens inside the container only: no `ports:` here, so it's never published on the VM.
+      DASHBOARD_API_HOST: 0.0.0.0
+      DASHBOARD_API_PORT: "8094"
     depends_on:
       lavalink: { condition: service_started }
       tts-engine: { condition: service_started }
       mongo: { condition: service_healthy, required: false }
-    networks: [default, tts]
+    networks: [default, tts, web]
     # Connected to Discord? (services/monitor.ts; /health on the internal audio server)
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -51,6 +55,8 @@ services:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    # Only on `web`: it reaches bot:8093 and website:3000, nothing else
+    networks: [web]
     depends_on:
       bot: { condition: service_started }
     logging: *logging
@@ -61,6 +67,12 @@ services:
     image: ghcr.io/octille/octbot-website:${WEBSITE_TAG:-latest}
     restart: unless-stopped
     mem_limit: 256m
+    # The dashboard's settings and secrets (docs/DEPLOY.md, "Web dashboard"); without the file it shows "coming soon"
+    env_file:
+      - path: website.env
+        required: false
+    # Only on `web`: Caddy in front, the bot's private API (bot:8094) behind; no route to Lavalink or the others
+    networks: [web]
     logging: *logging
 
   # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet
@@ -164,3 +176,6 @@ networks:
   # Bot ↔ tts-engine only, with no route to the internet
   tts:
     internal: true
+  # Caddy, the website and the bot: the website's way to the bot's private dashboard API (bot:8094).
+  # Not internal (Caddy needs the internet for certificates); nothing on it is published except Caddy's 80/443.
+  web: {}

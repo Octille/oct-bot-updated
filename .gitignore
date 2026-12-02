@@ -20,3 +20,6 @@ coverage/
 
 # Server backups (deploy/backup.sh)
 backups/
+
+# The website container's secrets on the VM (docs/DEPLOY.md, "Web dashboard")
+website.env

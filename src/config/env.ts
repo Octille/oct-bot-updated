@@ -57,6 +57,15 @@ const schema = z.object({
   TTS_AUDIO_URL: z.string().default('http://localhost:8091'),
   TTS_AUDIO_HOST: z.string().default('127.0.0.1'),
   TTS_AUDIO_PORT: z.coerce.number().int().default(8091),
+
+  /**
+   * The web dashboard's private API (services/dashboardApi.ts): off unless the secret is set. The same
+   * value goes in the website's DASHBOARD_API_SECRET. The port is never published (compose sets the
+   * host to 0.0.0.0 inside the private `web` network).
+   */
+  DASHBOARD_API_SECRET: z.string().min(32, 'DASHBOARD_API_SECRET must be at least 32 characters').optional(),
+  DASHBOARD_API_PORT: z.coerce.number().int().default(8094),
+  DASHBOARD_API_HOST: z.string().default('127.0.0.1'),
 });
 
 export type Env = z.infer<typeof schema>;

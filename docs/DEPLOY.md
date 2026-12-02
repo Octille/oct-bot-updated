@@ -329,6 +329,31 @@ Songs play from YouTube Music behind the scenes; SoundCloud is the backup. YouTu
   - `CNAME www → octbot.xyz`
   - Caddy gets the certificates once these resolve.
 
+## Web dashboard (octbot.xyz/dashboard)
+
+- **What it is:** the website signs people in with Discord and asks the bot's private API (`bot:8094`, services/dashboardApi.ts) for what to show.
+  - The API is only on the private `web` network (Caddy, website, bot). The port is never published, and Caddy never routes to it.
+  - Requests are signed with `DASHBOARD_API_SECRET`.
+- **Off until:** `website.env` exists and the bot's `.env` has `DASHBOARD_API_SECRET`. Without them, `/dashboard` shows "coming soon".
+- **Discord Developer Portal** (the real app → OAuth2):
+  - Redirects: `https://octbot.xyz/api/auth/callback`.
+  - Reset Secret for the client secret. Don't enable Public Client.
+- **`~/oct-bot-updated/website.env`** (never committed; `chmod 600`):
+
+```
+SITE_URL=https://octbot.xyz
+DISCORD_CLIENT_ID=741776473613926490
+DISCORD_CLIENT_SECRET=<from the portal>
+DASHBOARD_API_URL=http://bot:8094
+DASHBOARD_API_SECRET=<the same value as in .env>
+# While testing: only these Discord user IDs can sign in (comma-separated). Remove the line to open it to everyone.
+DASHBOARD_ALLOWED_USERS=460509056487129090
+```
+
+- **The shared secret:** made once with `openssl rand -hex 32`, then pasted into both files.
+- **After changing either file:** run `docker compose up -d`, never `restart`.
+- **Check the API is private:** `curl -m 5 http://34.0.43.199:8094` from a laptop must fail.
+
 ## Memory
 
 The VM has 4 GB, so a few limits keep one container's spike from taking the bot down:

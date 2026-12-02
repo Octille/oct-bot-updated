@@ -2,7 +2,7 @@
 
 _Last updated: 2 December 2026_
 
-OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads, cookies or tracking, and nothing is sold or shared.
+OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. Nothing is sold or shared.
 
 ## What OctBot stores
 
@@ -27,6 +27,13 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **Feedback.** If you use `/feedback`, what you type is posted to a private channel only the developer can read, with your Discord name and ID, the server you sent it from and the time, so the developer can follow up. OctBot doesn't keep it anywhere else.
 
+**Web dashboard (octbot.xyz/dashboard).** If you sign in with Discord, OctBot asks Discord only for your name, avatar and the list of servers you're in (never your email or messages), and only uses it to show the servers you can manage:
+- It stores a **session**: your Discord ID, name and avatar, the IDs of the servers where you could manage OctBot when you signed in, and when you signed in and were last active. The list of all your servers isn't kept, and neither is Discord's sign-in token (OctBot cancels it straight after reading your server list).
+- A session ends after 7 days, after 24 hours without use, or when you log out (you can log out of every device at once). It's then deleted.
+- Two cookies are used: one keeps you signed in, and one lasts 10 minutes while you sign in. Neither tracks you.
+- Your IP address is used only for a minute at a time, in memory, to stop too many sign-in attempts. It isn't stored.
+- Avatars and server icons on the dashboard load from Discord's own servers.
+
 **Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server. Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
 
 ## Data from the original OctBot (2021–2022)
@@ -45,6 +52,7 @@ The original OctBot's data was kept when the bot came back:
 
 - Your profile and logs are kept while OctBot runs, so your progress isn't lost.
 - Server settings stay if the bot is removed from a server, so they're still there if it's added back.
+- Dashboard sessions are deleted 7 days after you sign in at the latest (above).
 - You can ask for deletion at any time (below).
 
 ## Your choices

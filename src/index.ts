@@ -14,6 +14,7 @@ import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/inte
 import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
 import { startAudioServer, stopAudioServer } from './tts/engine';
 import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
+import { startDashboardApi, stopDashboardApi } from './services/dashboardApi';
 import { describeVote, thanksMessage } from './ui/vote';
 import { embed } from './lib/embeds';
 import { alert, checkCrashLoop, setHealthSource, startDisconnectWatch } from './services/monitor';
@@ -61,6 +62,7 @@ async function shutdown(signal: string): Promise<void> {
   stopScheduler();
   stopAudioServer();
   stopVoteWebhook();
+  stopDashboardApi();
   await client?.destroy();
   await mongoose.disconnect();
   process.exit(0);
@@ -132,6 +134,8 @@ connectDatabase()
     startDisconnectWatch();
     // top.gg votes (only when TOPGG_WEBHOOK_AUTH is set); the thank-you goes by DM
     startVoteWebhook(() => client, thankVoter);
+    // The web dashboard's private API (only when DASHBOARD_API_SECRET is set)
+    startDashboardApi(() => client);
   })
   .catch(async (err) => {
     console.error('❌ Startup failed:', err instanceof Error ? err.message : err);
