@@ -8,6 +8,7 @@ import { getItem, itemLabel } from '../../content/items';
 import { itemChoices } from '../../services/items';
 import { ecoGive, ecoLog, ecoReset, ecoTake } from '../../services/ecoAdmin';
 import { coinFlows, dailyFlows, moneySupply, supplyHistory } from '../../services/ecoStats';
+import { commandUsage } from '../../services/commandStats';
 import { capacityOf } from '../../services/economy';
 
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${coins(Math.abs(n))}`;
@@ -89,7 +90,7 @@ export default defineCommand({
     // stats
     const days = interaction.options.getInteger('days') ?? 7;
     const since = new Date(Date.now() - days * 86_400_000);
-    const [flows, perDay, supply, history] = await Promise.all([coinFlows(since), dailyFlows(Math.min(days, 14)), moneySupply(), supplyHistory(Math.min(days, 14))]);
+    const [flows, perDay, supply, history, usage] = await Promise.all([coinFlows(since), dailyFlows(Math.min(days, 14)), moneySupply(), supplyHistory(Math.min(days, 14)), commandUsage(days)]);
     const top = (sign: 1 | -1) => flows.bySource.filter((f) => Math.sign(f.net) === sign).slice(0, 8).map((f) => `\`${f.source}\` ${coins(Math.abs(f.net))}`).join('\n') || '—';
     const period = days === 1 ? '24 hours' : `${days} days`;
     const e = embed('utility').setTitle(`${titleIcon('info')} Economy › last ${period}`)
@@ -104,6 +105,11 @@ export default defineCommand({
         { name: 'Per day (created / destroyed)', value: perDay.map((d) => `\`${day(d.day)}\` +${coins(d.created)} / −${coins(d.destroyed)}`).join('\n') },
       );
     if (history.length) e.addFields({ name: 'Money supply (start of day)', value: history.map((h) => `\`${day(h._id)}\` ${coins(h.wallet + h.bank)}`).join('\n') });
+    const totalUses = usage.reduce((a, u) => a + u.uses, 0);
+    e.addFields({
+      name: `Commands (${num(totalUses)} uses)`,
+      value: usage.length ? usage.slice(0, 20).map((u) => `\`/${u.command}\` ${num(u.uses)}`).join(' · ').slice(0, 1024) : 'No uses counted yet.',
+    });
     return interaction.editReply({ embeds: [e] });
   },
 });

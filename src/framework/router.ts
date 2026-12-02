@@ -8,6 +8,7 @@ import { loadProfile, loadProfileDetailed } from '../services/economy';
 import { welcomeHub } from '../ui/handlers';
 import { ensureQuests } from '../services/quests';
 import * as cooldowns from '../services/cooldowns';
+import { noteCommandUse } from '../services/commandStats';
 import { commandRegistry, componentRegistry } from './registry';
 import { setCommandRunner } from './commandList';
 import { respondError } from './respond';
@@ -36,6 +37,7 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
 /** Runs a slash command (or a button that launches one — see framework/launch.ts). */
 export async function runCommand(interaction: ChatInputCommandInteraction, command = commandRegistry.get(interaction.commandName)): Promise<void> {
   if (!command) return respondError(interaction, 'That command no longer exists.');
+  noteCommandUse(command.data.name);
 
   let claimedCooldown = false;
   try {
