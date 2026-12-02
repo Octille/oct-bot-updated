@@ -6,7 +6,7 @@ import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
 import { enqueue, NotOriginalError } from '../music/play';
 import { escapeTitle } from '../music/panel';
-import { leaveTtsFor, musicPreflight, playerFor, rememberChoices, takeChoice } from '../music/preflight';
+import { leaveTtsFor, musicPreflight, placePanel, playerFor, rememberChoices, takeChoice } from '../music/preflight';
 import type { MatchSource } from '../music/resolve';
 import { row } from '../ui/kit';
 
@@ -41,11 +41,11 @@ export const musicPickHandler = defineComponent({
     const { fromTts } = musicPreflight(client, member, interaction.guild);
     await interaction.deferUpdate();
     const { player } = playerFor(member, interaction.guild, interaction.channelId);
+    const panelNote = placePanel(player, interaction.guild, member, interaction.channelId, interaction.appPermissions);
     await leaveTtsFor(client, player, interaction.user.id, fromTts);
     const result = await enqueue(player, { tracks: [choice.track] });
-    await interaction.editReply({
-      embeds: [result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(choice.track.info.title)}** (you picked this version of ${pending.songLabel}).`)],
-      components: [],
-    });
+    const reply = result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(choice.track.info.title)}** (you picked this version of ${pending.songLabel}).`);
+    if (panelNote) reply.setDescription(`${reply.data.description ?? ''}\n${icon('warning')} ${panelNote}`);
+    await interaction.editReply({ embeds: [reply], components: [] });
   },
 });

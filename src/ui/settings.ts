@@ -97,7 +97,7 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       (Object.keys(SECTIONS) as Section[]).map((k) => ({ label: SECTIONS[k].title, value: k, description: SECTIONS[k].blurb })));
     return {
       embeds: [embed('utility').setTitle(`${titleIcon('settings')} Settings`).setDescription(`${top}${(Object.keys(SECTIONS) as Section[])
-        .map((k) => `**${SECTIONS[k].title}** · ${summary(k, s)}`).join('\n')}\n\n-# Pick a section to change it. Only people with Manage Server can.`)],
+        .map((k) => `**${SECTIONS[k].title}** · ${summary(k, s)}`).join('\n')}\n\n-# Pick a section to change it. Only people with Manage Server can. Prefer a browser? \`/dashboard\``)],
       components: [rowOf(picker)],
     };
   }

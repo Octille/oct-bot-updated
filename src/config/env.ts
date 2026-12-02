@@ -23,6 +23,8 @@ const schema = z.object({
   WINTER_END: z.string().optional(),
   /** A Discord webhook for monitoring alerts (services/monitor.ts). */
   ALERT_WEBHOOK_URL: z.string().url().optional(),
+  /** The website (octbot.xyz): /dashboard and /help link to it. */
+  SITE_URL: z.string().url().default('https://octbot.xyz'),
   /** /feedback reports are posted here. */
   FEEDBACK_CHANNEL_ID: z.string().optional(),
 

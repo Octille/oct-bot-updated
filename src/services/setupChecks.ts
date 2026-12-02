@@ -3,6 +3,7 @@ import type { Settings } from '../ui/settings';
 import { canViewAuditLog } from './auditLog';
 import { postingWarning } from './guildSettings';
 import { rewardBlocker } from './roles';
+import { recentMusicChannels } from '../music/manager';
 
 /**
  * The dashboard's setup checklist (Overview) and the server picker's status line, from one place.
@@ -51,6 +52,11 @@ export function setupChecks(guild: Guild, s: Settings): SetupItem[] {
     items.push(canViewAuditLog(guild)
       ? { id: 'auditlog', label: 'Audit log access', state: 'ok', section: 'moderation' }
       : { id: 'auditlog', label: 'Audit log access', state: 'problem', detail: 'OctBot needs View Audit Log, or only actions made with OctBot are logged.', section: 'moderation' });
+  }
+
+  // Music: channels it was started from this week where OctBot can't post the player (music/preflight.ts)
+  for (const id of recentMusicChannels(guild.id)) {
+    if (cantPost(id)) items.push({ id: `music-channel-${id}`, label: 'Music player channel', state: 'problem', detail: `OctBot can't post the music player in ${channelName(guild, id)} (music was started there this week). Give it View Channel, Send Messages and Embed Links there.`, section: 'music' });
   }
 
   // Level-ups in a set channel

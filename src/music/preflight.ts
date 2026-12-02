@@ -3,7 +3,7 @@ import type { Player, Track } from 'lavalink-client';
 import { UserError } from '../lib/errors';
 import { exitTts } from '../tts/mode';
 import { modeOf } from '../tts/state';
-import { lavalink, leaveCheck, nodeReady, startPlayer, voiceCheck } from './manager';
+import { lavalink, leaveCheck, nodeReady, noteMusicChannel, startPlayer, voiceCheck } from './manager';
 import { MUSIC_DOWN } from './play';
 
 /**
@@ -63,4 +63,49 @@ export function takeChoice(key: string, now = Date.now()): PendingChoice | null 
   const c = pending.get(key);
   if (!c || c.expires < now) return null;
   return c;
+}
+
+/* ── Where the now-playing panel can go ──────────────────────────────────────────────── */
+
+/** What the panel needs in a channel (the same as the dashboard's "can't post" check). */
+export const PANEL_PERMISSIONS = [['View Channel', PermissionFlagsBits.ViewChannel], ['Send Messages', PermissionFlagsBits.SendMessages], ['Embed Links', PermissionFlagsBits.EmbedLinks]] as const;
+
+/** The panel permissions OctBot lacks (null permissions: unknown, treated as none missing). */
+export function missingPanelPermissions(has: { has(bit: bigint): boolean } | null | undefined): string[] {
+  return has ? PANEL_PERMISSIONS.filter(([, bit]) => !has.has(bit)).map(([name]) => name) : [];
+}
+
+export interface PanelPlan { where: 'text' | 'voice' | 'none'; missingText: string[]; missingVoice: string[] }
+
+/** The /play channel if OctBot can post there, else the voice channel's chat, else nowhere. */
+export function panelPlan(textMissing: string[], voiceMissing: string[]): PanelPlan {
+  return { where: !textMissing.length ? 'text' : !voiceMissing.length ? 'voice' : 'none', missingText: textMissing, missingVoice: voiceMissing };
+}
+
+const list = (perms: string[]) => perms.map((p) => `**${p}**`).join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+/** The /play reply's note when the panel can't go in the /play channel (null when it can). */
+export function panelNotice(plan: PanelPlan, textChannelId: string, voiceChannelId: string): string | null {
+  if (plan.where === 'text') return null;
+  if (plan.where === 'voice') {
+    return `I can't post the player in <#${textChannelId}> (missing ${list(plan.missingText)}), so it's in <#${voiceChannelId}>'s chat. Ask an admin to give OctBot ${list(plan.missingText)} there.`;
+  }
+  return `I couldn't post the player anywhere: OctBot needs ${list(plan.missingText)} in <#${textChannelId}>, or ${list(plan.missingVoice)} in <#${voiceChannelId}>'s chat. The music still plays; use \`/music\` to control it.`;
+}
+
+/**
+ * Before playing: can the panel go in the channel the command was used in? If not, point the player
+ * at the voice channel's chat (when OctBot may post there). Returns the note for the private reply,
+ * or null when all is well. Also remembers the channel for the dashboard's setup check.
+ */
+export function placePanel(player: Player, guild: Guild, member: GuildMember, channelId: string, here: { has(bit: bigint): boolean } | null): string | null {
+  noteMusicChannel(guild.id, channelId);
+  // An existing player keeps posting where its music started; only this channel's panel is decided here
+  if (player.textChannelId !== channelId) return null;
+  const voice = member.voice.channel;
+  const me = guild.members.me;
+  if (!voice || !me) return null;
+  const plan = panelPlan(missingPanelPermissions(here), missingPanelPermissions(voice.permissionsFor(me)));
+  if (plan.where === 'voice') player.textChannelId = voice.id;
+  return panelNotice(plan, channelId, voice.id);
 }

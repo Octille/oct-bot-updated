@@ -3,7 +3,10 @@ import { defineCommand } from '../../framework/types';
 import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
 import { MUSIC_DOWN, NotOriginalError, enqueue, resolveQuery, search, type Found } from '../../music/play';
-import { leaveTtsFor, musicPreflight, playerFor } from '../../music/preflight';
+import { leaveTtsFor, musicPreflight, placePanel, playerFor } from '../../music/preflight';
+import { embed } from '../../lib/embeds';
+import { icon, titleIcon } from '../../lib/icons';
+import { escapeTitle } from '../../music/panel';
 import { pickView } from '../../components/musicPick';
 import { env } from '../../config/env';
 import { NO_SPOTIFY, NO_YOUTUBE, SUPPORTED, classifyQuery, isAudioAttachment, mirrorService, resolvesPublic } from '../../music/sources';
@@ -38,6 +41,8 @@ export default defineCommand({
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const { player, created } = playerFor(member, interaction.guild!, interaction.channelId);
+    // Can the panel go in this channel? If not, it goes to the voice chat and the reply says why
+    const panelNote = placePanel(player, interaction.guild!, member, interaction.channelId, interaction.appPermissions);
     // Only a player this command created (and that never played) is dropped when nothing can be played: a /join stays
     const dropIfIdle = () => (created && !player.queue.current && !player.queue.tracks.length ? player.destroy('nothing to play').catch(() => undefined) : undefined);
 
@@ -68,7 +73,9 @@ export default defineCommand({
       await dropIfIdle();
       throw err;
     });
-    if (!result) return interaction.deleteReply();
-    return interaction.editReply({ embeds: [result] });
+    if (!result && !panelNote) return interaction.deleteReply();
+    const reply = result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(found.tracks[0]!.info.title)}**.`);
+    if (panelNote) reply.setDescription(`${reply.data.description ?? ''}\n${icon('warning')} ${panelNote}`);
+    return interaction.editReply({ embeds: [reply] });
   },
 });

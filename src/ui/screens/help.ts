@@ -5,6 +5,7 @@ import { getCommandList } from '../../framework/commandList';
 import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import { back, ids, row, select } from '../kit';
 import { SUPPORT_EMAIL, SUPPORT_SERVER } from '../../content/support';
+import { env } from '../../config/env';
 import type { ScreenModule } from './types';
 
 const SECTIONS: { category: Category; title: string; blurb: string }[] = [
@@ -36,9 +37,9 @@ const EXAMPLES: Record<string, string> = {
 
 /** The website, its legal pages (github.com/Octille/octbot-website), the support server and the contact line, on every help page. */
 const LEGAL_LINKS = [
-  { label: 'Website', url: 'https://octbot.xyz' },
-  { label: 'Terms', url: 'https://octbot.xyz/terms' },
-  { label: 'Privacy', url: 'https://octbot.xyz/privacy' },
+  { label: 'Website', url: env.SITE_URL },
+  { label: 'Terms', url: `${env.SITE_URL}/terms` },
+  { label: 'Privacy', url: `${env.SITE_URL}/privacy` },
   { label: 'Support', url: SUPPORT_SERVER },
 ];
 const CONTACT = `Questions or data requests: ${SUPPORT_EMAIL}`;

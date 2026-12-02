@@ -201,6 +201,18 @@ function textChannel(client: Client, player: Player): SendableChannels | null {
   return ch?.isSendable() ? ch : null;
 }
 
+/** Channels music was started from (/play) per server, with when: the dashboard's setup check lists the ones OctBot can't post in. In memory. */
+const musicChannels = new Map<string, Map<string, number>>();
+export function noteMusicChannel(guildId: string, channelId: string, now = Date.now()): void {
+  const m = musicChannels.get(guildId) ?? new Map<string, number>();
+  m.set(channelId, now);
+  musicChannels.set(guildId, m);
+}
+/** Channels music was started from in the last `days` days. */
+export function recentMusicChannels(guildId: string, days = 7, now = Date.now()): string[] {
+  return [...(musicChannels.get(guildId) ?? [])].filter(([, at]) => now - at < days * 86_400_000).map(([id]) => id);
+}
+
 /** Posts a line in the channel the music was started from (e.g. what someone did on the web dashboard). Never pings. */
 export async function postMusicNote(client: Client, player: Player, text: string): Promise<void> {
   await textChannel(client, player)?.send({ content: text, allowedMentions: { parse: [] } }).catch(() => undefined);
