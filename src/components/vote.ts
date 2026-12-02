@@ -4,7 +4,7 @@ import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { getProfile } from '../services/economy';
 import { useItem } from '../services/items';
-import { creditVote, partyProgress, topggVoted, topggWeekend } from '../services/votes';
+import { creditVote, partyProgress, topggVote } from '../services/votes';
 import { User } from '../models/User';
 import { describeUse } from '../ui/screens/useResult';
 import { describeVote, voteCrateFrames, voteScreen } from '../ui/vote';
@@ -35,10 +35,10 @@ export const voteHandler = defineComponent({
     switch (id.args[0]) {
       case 'check': {
         await interaction.deferUpdate();
-        const voted = await topggVoted(userId);
-        if (voted === null) return refresh(interaction, "Couldn't reach top.gg right now. Try again in a minute.");
-        if (!voted) return refresh(interaction, "top.gg doesn't show a vote from you in the last 12 hours yet. Vote with the button, then check again.");
-        const result = await creditVote(client, userId, { via: 'check', weekend: await topggWeekend() });
+        const vote = await topggVote(userId);
+        if (vote === 'error') return refresh(interaction, "Couldn't reach top.gg right now. Try again in a minute.");
+        if (!vote) return refresh(interaction, "top.gg doesn't show a vote from you in the last 12 hours yet. Vote with the button, then check again.");
+        const result = await creditVote(client, userId, { via: 'check', weekend: vote.weekend }, vote.at);
         if (!result.ok) return refresh(interaction, result.reason === 'counted' ? 'Your vote is already counted. Thanks!' : result.message);
         return refresh(interaction, `**Thanks for voting!**\n${describeVote(result.outcome)}`);
       }

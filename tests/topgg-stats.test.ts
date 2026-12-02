@@ -13,7 +13,7 @@ describe('top.gg server count', () => {
     await postServerCount(client('816413181793665056', 3));
     expect(fetchMock).not.toHaveBeenCalled();
     await postServerCount(client('741776473613926490', 89));
-    expect(fetchMock).toHaveBeenCalledWith('https://top.gg/api/bots/741776473613926490/stats', expect.objectContaining({ method: 'POST', body: '{"server_count":89}' }));
+    expect(fetchMock).toHaveBeenCalledWith('https://top.gg/api/v1/projects/@me/metrics', expect.objectContaining({ method: 'PATCH', body: '{"server_count":89}', headers: expect.objectContaining({ authorization: 'Bearer token' }) }));
     fetchMock.mockRestore();
   });
 });

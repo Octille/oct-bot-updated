@@ -6,53 +6,29 @@ Vote rewards are in BALANCE.md ("Votes"); code in `content/votes.ts`, `game/vote
 
 ## How votes reach the bot
 
-1. **Webhook (main path).** top.gg POSTs each vote to `http://<VM IP>:8093/topgg` with the `Authorization` header set to our secret. The bot:
-   - checks the secret (constant-time),
-   - rate-limits per IP (60 a minute),
-   - accepts bodies up to 4 KB,
-   - answers right away, then counts the vote.
+1. **Webhook (main path).** top.gg POSTs each vote to `http://34.0.43.199:8093/topgg`. The bot accepts both of top.gg's formats with the same secret (`TOPGG_WEBHOOK_AUTH`):
+   - **v1** (`vote.create`): signed in the `x-topgg-signature` header (HMAC-SHA256 of the timestamp and the raw body; rejected after 5 minutes).
+   - **Legacy v0**: the secret itself in the `Authorization` header.
 
-   `type: "test"` votes (the dashboard's test button) are logged, not rewarded.
-2. **"Check vote" button (fallback, in `/vote`).** It asks top.gg's API whether the player voted in the last 12 hours, for when a webhook went missing. It needs `TOPGG_TOKEN`.
-3. **Never twice.** A vote is counted with one atomic database update that only succeeds if no vote was counted recently:
-   - **Webhook:** no vote counted in the last 11 hours (allowing for delivery delays).
-   - **"Check vote":** no vote counted in the last 12 hours. top.gg only says "voted in the last 12 hours", so a vote counted in that window is the same vote.
-
-   Retries, a webhook racing the button, and double presses all lose to the first.
-
-If a webhook is missed and "Check vote" counts the vote late, the next webhook can arrive less than 11 hours after it and be refused. Pressing "Check vote" again later counts it.
+   It also rate-limits per IP (60 a minute), accepts bodies up to 4 KB, answers right away, then counts the vote. Test events (`webhook.test`, or v0 `test`) are logged, not rewarded.
+2. **"Check vote" button (fallback, in `/vote`).** It asks the v1 API (`GET /projects/@me/votes/<discord id>?source=discord`) for the player's current vote, for when a webhook went missing. It needs `TOPGG_TOKEN`.
+3. **Never twice.** Both paths give the time top.gg says the vote was cast. A vote is counted with one atomic update that only succeeds if no vote was counted within 11 hours before it. top.gg allows one vote per 12 hours, so retries, a webhook racing the button and double presses of the same vote all lose to the first, and the next vote always counts. (A v0 webhook carries no vote time, so the time it arrives is used.)
+4. **Server count:** the real bot posts it to top.gg at startup and every 30 minutes (v1 `PATCH /projects/@me/metrics`, `scheduler/topgg.ts`). The test bot never posts.
 
 ## Setup
 
-**On the VM (`.env`):**
+**On the VM (`.env`):** `TOPGG_WEBHOOK_AUTH` (the webhook secret) and `TOPGG_TOKEN` (the v1 API token from the project's **Integrations & API** settings; v1 tokens are sent as `Bearer`, legacy tokens don't work on v1). Without `TOPGG_WEBHOOK_AUTH`, the bot doesn't listen at all.
 
-```
-TOPGG_WEBHOOK_AUTH=<a long random secret, e.g. openssl rand -hex 32>
-TOPGG_TOKEN=<top.gg → your bot → Webhooks / API token>
-```
+**Transport:** port 8093 is open in the Google Cloud firewall (rule `allow-topgg-webhook`, VM tag `topgg-webhook`). The address `34.0.43.199` is the reserved static IP `octbot-ip`, so the URL doesn't change.
 
-`docker-compose.yml` publishes port 8093 for the bot. Without `TOPGG_WEBHOOK_AUTH`, the bot doesn't listen at all.
+A free Cloudflare Tunnel (https, no open port) was considered. A lasting tunnel needs a domain on Cloudflare, which OctBot doesn't have, and quick tunnels get a new URL on every restart, so the firewall rule is used instead. top.gg doesn't publish fixed IPs, so the port is open to all; the signature or secret and the rate limit protect it.
 
-**Google Cloud firewall** (once):
-
-```
-gcloud compute instances add-tags octbot --tags topgg-webhook --zone northamerica-northeast2-a
-gcloud compute firewall-rules create allow-topgg-webhook --network default --direction INGRESS \
-  --allow tcp:8093 --target-tags topgg-webhook --source-ranges 0.0.0.0/0 \
-  --description "top.gg vote webhook (the bot checks the Authorization secret)"
-```
-
-top.gg doesn't publish fixed IPs, so the port is open to all; the secret and the rate limit protect it.
-
-The VM's IP `34.0.43.199` is the reserved static address `octbot-ip`, so the webhook URL doesn't change. A free Cloudflare Tunnel (https, no open port) was considered: a lasting one needs a domain on Cloudflare, which OctBot doesn't have, and quick tunnels get a new URL on every restart, so it uses the firewall rule instead.
-
-**Server count:** the real bot posts its server count to top.gg at startup and every 30 minutes (`scheduler/topgg.ts`, with `TOPGG_TOKEN`). The test bot never posts.
-
-**top.gg dashboard** (top.gg → your bot → Edit → Webhooks):
+**top.gg dashboard** (the project's Webhooks / Integrations & API settings):
 1. **Webhook URL:** `http://34.0.43.199:8093/topgg`
-2. **Authorization:** the same value as `TOPGG_WEBHOOK_AUTH`.
-3. Save, then press **Send Test**. The bot's log shows `[topgg] test webhook received for <your id> (not rewarded)`. Check it with `docker compose logs --since 5m bot`.
-4. Copy the bot's **API token** from the same area into `TOPGG_TOKEN` (for "Check vote").
+2. **Secret:**
+   - **v1:** top.gg generates the secret; put it in `TOPGG_WEBHOOK_AUTH` on the VM.
+   - **Legacy form:** enter the value of `TOPGG_WEBHOOK_AUTH`.
+3. Send a test. The bot's log (`docker compose logs --since 5m bot`) shows `[topgg] test webhook received for <your id> (not rewarded)`. A 401 means the secret doesn't match.
 
 ## Long description (draft)
 

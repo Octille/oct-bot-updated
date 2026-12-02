@@ -2,6 +2,7 @@ import type { Client } from 'discord.js';
 import { env } from '../config/env';
 import { voteRules } from '../content/votes';
 import { logError } from '../lib/logger';
+import { TOPGG_API } from '../services/votes';
 import type { Job } from './index';
 
 /**
@@ -11,9 +12,10 @@ import type { Job } from './index';
 export async function postServerCount(client: Client<true>): Promise<void> {
   if (!env.TOPGG_TOKEN || client.user.id !== voteRules.botId) return;
   try {
-    const res = await fetch(`https://top.gg/api/bots/${voteRules.botId}/stats`, {
-      method: 'POST',
-      headers: { authorization: env.TOPGG_TOKEN, 'content-type': 'application/json' },
+    // top.gg v1: the token belongs to the project, so no bot id in the path
+    const res = await fetch(`${TOPGG_API}/projects/@me/metrics`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${env.TOPGG_TOKEN}`, 'content-type': 'application/json' },
       body: JSON.stringify({ server_count: client.guilds.cache.size }),
       signal: AbortSignal.timeout(10_000),
     });

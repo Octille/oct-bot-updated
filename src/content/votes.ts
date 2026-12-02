@@ -8,9 +8,8 @@ export const voteRules = {
   /** top.gg allows one vote every 12 hours. */
   cooldownMs: 12 * 3_600_000,
   /**
-   * A webhook vote counts if no vote was counted in this window (a little under 12h, for delivery
-   * delays). "Check vote" uses the full 12h: top.gg only says "voted in the last 12 hours", so a vote
-   * already counted in that window is the same vote.
+   * A vote counts if no vote was counted within this long before it (votes are compared by the time
+   * top.gg says they were cast, at least 12h apart; the margin covers clock differences).
    */
   webhookWindowMs: 11 * 3_600_000,
   /** Vote Crates per vote (×2 on top.gg's weekend). */

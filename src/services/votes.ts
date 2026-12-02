@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { Schema, model } from 'mongoose';
 import type { Client } from 'discord.js';
@@ -19,9 +19,10 @@ import { activePlayers } from './raids';
 
 /**
  * top.gg votes (docs/TOPGG.md). A vote arrives by webhook (signed with our secret), or a player asks
- * with "Check vote" when a webhook went missing. Either way creditVote() counts it with one atomic
- * update that only succeeds if no vote was counted in the window, so a vote is never rewarded twice
- * (webhook retries, a webhook racing the button, two button presses).
+ * with "Check vote" when a webhook went missing (top.gg v1 API). Both give the vote's own time, and
+ * creditVote() counts it with one atomic update that only succeeds if no vote was counted within 11
+ * hours before it. top.gg allows one vote per 12 hours, so the same vote is never rewarded twice
+ * (webhook retries, a webhook racing the button, two button presses), and the next one always counts.
  */
 
 const DAY = 86_400_000;
@@ -43,15 +44,17 @@ export type CreditResult =
   | { ok: true; outcome: VoteOutcome; level: number }
   | { ok: false; reason: 'counted' | 'not-eligible'; message?: string };
 
-/** Counts a vote for `userId` if it hasn't been counted yet. `via` picks the window (see voteRules). */
+/**
+ * Counts a vote for `userId` if it hasn't been counted yet. `now` is when the vote was cast (top.gg
+ * says), so retries and late checks of the same vote compare equal.
+ */
 export async function creditVote(client: Client | null, userId: string, opts: { via: 'webhook' | 'check'; weekend?: boolean | null }, now = new Date()): Promise<CreditResult> {
   const profile = await User.findById(userId).lean();
   // Votes only add bonuses: people without a profile, or caught by the anti-alt rules, just don't get them
   const blocked = profile ? altBlocker(userId, profile, 'You') : 'Play OctBot first (try /menu): vote rewards start a few days after your first game.';
   if (blocked) return { ok: false, reason: 'not-eligible', message: blocked };
   const state: Partial<VoteState> = profile!.vote ?? {};
-  const window = opts.via === 'webhook' ? voteRules.webhookWindowMs : voteRules.cooldownMs;
-  if (!canCount(state.lastAt, now, window)) return { ok: false, reason: 'counted' };
+  if (!canCount(state.lastAt, now, voteRules.webhookWindowMs)) return { ok: false, reason: 'counted' };
 
   const inventory = (profile!.inventory ?? {}) as Record<string, number>;
   const outcome = computeVote({
@@ -124,29 +127,28 @@ export async function partyProgress(guildId: string, now = new Date()): Promise<
   return { votes: party?.votes ?? 0, target: partyTarget(await activePlayers(guildId, now)), rewarded: !!party?.rewarded };
 }
 
-/* ── top.gg API (the "Check vote" fallback) ───────────────────────────────────────────── */
+/* ── top.gg v1 API (the "Check vote" fallback) ────────────────────────────────────────── */
 
-/** Whether top.gg says this user voted in the last 12 hours; null when it can't be asked. */
-export async function topggVoted(userId: string): Promise<boolean | null> {
-  if (!env.TOPGG_TOKEN) return null;
-  try {
-    const res = await fetch(`https://top.gg/api/bots/${voteRules.botId}/check?userId=${encodeURIComponent(userId)}`, { headers: { authorization: env.TOPGG_TOKEN }, signal: AbortSignal.timeout(5_000) });
-    if (!res.ok) return null;
-    return ((await res.json()) as { voted?: number }).voted === 1;
-  } catch {
-    return null;
-  }
-}
+export const TOPGG_API = 'https://top.gg/api/v1';
 
-/** top.gg's weekend flag (double rewards); null when it can't be asked. */
-export async function topggWeekend(): Promise<boolean | null> {
-  if (!env.TOPGG_TOKEN) return null;
+/**
+ * This user's current vote (cast in the last 12 hours): when, and whether it's a weekend vote
+ * (weight 2). null: no vote; 'error': top.gg couldn't be asked.
+ */
+export async function topggVote(userId: string): Promise<{ at: Date; weekend: boolean } | null | 'error'> {
+  if (!env.TOPGG_TOKEN) return 'error';
   try {
-    const res = await fetch('https://top.gg/api/weekend', { headers: { authorization: env.TOPGG_TOKEN }, signal: AbortSignal.timeout(5_000) });
-    if (!res.ok) return null;
-    return ((await res.json()) as { is_weekend?: boolean }).is_weekend === true;
+    const res = await fetch(`${TOPGG_API}/projects/@me/votes/${encodeURIComponent(userId)}?source=discord`, { headers: { authorization: `Bearer ${env.TOPGG_TOKEN}` }, signal: AbortSignal.timeout(5_000) });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      logInfo('topgg', `vote check answered ${res.status}`);
+      return 'error';
+    }
+    const v = (await res.json()) as { created_at?: string; expires_at?: string; weight?: number | string };
+    if (!v.created_at || (v.expires_at && new Date(v.expires_at) <= new Date())) return null;
+    return { at: new Date(v.created_at), weekend: Number(v.weight) >= 2 };
   } catch {
-    return null;
+    return 'error';
   }
 }
 
@@ -158,6 +160,41 @@ export function authorized(header: string | undefined, secret: string): boolean 
   const a = Buffer.from(header);
   const b = Buffer.from(secret);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * top.gg v1 webhooks: `x-topgg-signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`,
+ * rejected when older than 5 minutes (replays).
+ */
+export function signatureValid(rawBody: string, header: string | undefined, secret: string, now = Date.now()): boolean {
+  if (!header || !secret) return false;
+  const parts = Object.fromEntries(header.split(',').map((p) => p.trim().split('=') as [string, string]));
+  const t = Number(parts.t);
+  if (!Number.isFinite(t) || !parts.v1 || Math.abs(now / 1000 - t) > 300) return false;
+  const expected = createHmac('sha256', secret).update(`${parts.t}.${rawBody}`).digest('hex');
+  return authorized(parts.v1, expected);
+}
+
+/** A vote from either webhook format (v1 `vote.create` or legacy v0), or a test, or nothing usable. */
+export type ParsedWebhook = { kind: 'vote'; userId: string; weekend: boolean | null; at: Date | null } | { kind: 'test'; userId: string } | null;
+
+export function parseWebhook(body: unknown): ParsedWebhook {
+  const b = body as {
+    type?: string; bot?: string; user?: string; isWeekend?: boolean;
+    data?: { weight?: number; created_at?: string; project?: { platform_id?: string }; user?: { platform_id?: string } };
+  } | null;
+  const snowflake = (s: unknown): s is string => typeof s === 'string' && /^\d{17,20}$/.test(s);
+  if (b?.type === 'vote.create' || b?.type === 'webhook.test') {
+    const userId = b.data?.user?.platform_id;
+    if (b.data?.project?.platform_id !== voteRules.botId || !snowflake(userId)) return null;
+    if (b.type === 'webhook.test') return { kind: 'test', userId };
+    const at = b.data?.created_at ? new Date(b.data.created_at) : null;
+    return { kind: 'vote', userId, weekend: typeof b.data?.weight === 'number' ? b.data.weight >= 2 : null, at: at && !Number.isNaN(at.getTime()) ? at : null };
+  }
+  // Legacy v0: { bot, user, type: 'upvote' | 'test', isWeekend }
+  if (b?.bot !== voteRules.botId || !snowflake(b.user)) return null;
+  if (b.type === 'test') return { kind: 'test', userId: b.user };
+  return { kind: 'vote', userId: b.user, weekend: typeof b.isWeekend === 'boolean' ? b.isWeekend : null, at: null };
 }
 
 /** Requests per IP per minute (a few hundred IPs at most: the map is pruned each minute). */
@@ -176,8 +213,6 @@ export class RateLimiter {
   }
 }
 
-export interface VotePayload { bot?: string; user?: string; type?: string; isWeekend?: boolean }
-
 let server: Server | null = null;
 
 /**
@@ -192,7 +227,9 @@ export function startVoteWebhook(getClient: () => Client, onVote: (userId: strin
     const ip = req.socket.remoteAddress ?? '?';
     if (req.method !== 'POST' || req.url !== '/topgg') return void res.writeHead(404).end();
     if (!limiter.allow(ip)) return void res.writeHead(429).end();
-    if (!authorized(req.headers.authorization, secret)) return void res.writeHead(401).end();
+    const signature = req.headers['x-topgg-signature'];
+    // Legacy webhooks send the secret itself; v1 webhooks sign the body (checked once it's read)
+    if (!signature && !authorized(req.headers.authorization, secret)) return void res.writeHead(401).end();
     let size = 0;
     const chunks: Buffer[] = [];
     req.on('data', (c: Buffer) => {
@@ -204,20 +241,22 @@ export function startVoteWebhook(getClient: () => Client, onVote: (userId: strin
     });
     req.on('end', () => {
       if (res.headersSent) return;
-      let body: VotePayload;
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (typeof signature === 'string' && !signatureValid(raw, signature, secret)) return void res.writeHead(401).end();
+      let parsed: ParsedWebhook;
       try {
-        body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as VotePayload;
+        parsed = parseWebhook(JSON.parse(raw));
       } catch {
         return void res.writeHead(400).end();
       }
-      if (body.bot !== voteRules.botId || !body.user || !/^\d{17,20}$/.test(body.user)) return void res.writeHead(400).end();
-      res.writeHead(200).end();
-      if (body.type === 'test') {
-        logInfo('topgg', `test webhook received for ${body.user} (not rewarded)`);
+      if (!parsed) return void res.writeHead(400).end();
+      res.writeHead(204).end();
+      if (parsed.kind === 'test') {
+        logInfo('topgg', `test webhook received for ${parsed.userId} (not rewarded)`);
         return;
       }
-      const userId = body.user;
-      creditVote(getClient(), userId, { via: 'webhook', weekend: typeof body.isWeekend === 'boolean' ? body.isWeekend : null })
+      const { userId } = parsed;
+      creditVote(getClient(), userId, { via: 'webhook', weekend: parsed.weekend }, parsed.at ?? new Date())
         .then((result) => onVote(userId, result))
         .catch((err) => logError('topgg vote', err));
     });

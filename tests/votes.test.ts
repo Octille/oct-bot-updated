@@ -10,7 +10,8 @@ import { canCount, computeVote, isVoteWeekend, nextVoteAt, partyTarget, type Vot
 import { rows } from '../src/game/income';
 import { User } from '../src/models/User';
 import { MemberLevel } from '../src/models/MemberLevel';
-import { authorized, creditVote, RateLimiter, VoteParty } from '../src/services/votes';
+import { createHmac } from 'node:crypto';
+import { authorized, creditVote, parseWebhook, RateLimiter, signatureValid, VoteParty } from '../src/services/votes';
 import { voteButton } from '../src/ui/vote';
 
 const DAY = 86_400_000;
@@ -87,12 +88,12 @@ describe('what a vote earns', () => {
 });
 
 describe('counting windows and the server party target', () => {
-  it('a webhook counts after 11h, "Check vote" after 12h', () => {
+  it('a vote counts if none was counted within 11h before it (votes are 12h apart)', () => {
     const last = at('2026-12-02T00:00Z');
+    expect(canCount(last, last, voteRules.webhookWindowMs)).toBe(false); // the same vote again
     expect(canCount(last, at('2026-12-02T10:59Z'), voteRules.webhookWindowMs)).toBe(false);
-    expect(canCount(last, at('2026-12-02T11:00Z'), voteRules.webhookWindowMs)).toBe(true);
-    expect(canCount(last, at('2026-12-02T11:30Z'), voteRules.cooldownMs)).toBe(false);
-    expect(canCount(null, at('2026-12-02T11:30Z'), voteRules.cooldownMs)).toBe(true);
+    expect(canCount(last, at('2026-12-02T12:00Z'), voteRules.webhookWindowMs)).toBe(true);
+    expect(canCount(null, at('2026-12-02T11:30Z'), voteRules.webhookWindowMs)).toBe(true);
     expect(nextVoteAt(last, at('2026-12-02T03:00Z'))).toEqual(at('2026-12-02T12:00Z'));
   });
 
@@ -109,6 +110,27 @@ describe('counting windows and the server party target', () => {
 });
 
 describe('the webhook', () => {
+  it('v1 signatures: HMAC of "<t>.<body>", fresh (5 minutes), exact', () => {
+    const body = '{"type":"vote.create"}';
+    const t = 1_800_000_000;
+    const sig = (secret: string, ts = t, b = body) => `t=${ts},v1=${createHmac('sha256', secret).update(`${ts}.${b}`).digest('hex')}`;
+    expect(signatureValid(body, sig('whs'), 'whs', t * 1000)).toBe(true);
+    expect(signatureValid(body, sig('other'), 'whs', t * 1000)).toBe(false);
+    expect(signatureValid(`${body} `, sig('whs'), 'whs', t * 1000)).toBe(false); // body changed
+    expect(signatureValid(body, sig('whs'), 'whs', (t + 301) * 1000)).toBe(false); // replayed later
+    expect(signatureValid(body, undefined, 'whs', t * 1000)).toBe(false);
+  });
+
+  it('reads v1 vote.create / webhook.test and legacy v0 payloads, only for OctBot', () => {
+    const v1 = (type: string, platformId = '741776473613926490', weight = 2) => ({ type, data: { weight, created_at: '2026-12-05T10:00:00Z', project: { platform_id: platformId }, user: { platform_id: '460509056487129090' } } });
+    expect(parseWebhook(v1('vote.create'))).toEqual({ kind: 'vote', userId: '460509056487129090', weekend: true, at: at('2026-12-05T10:00:00Z') });
+    expect(parseWebhook(v1('vote.create', '741776473613926490', 1))).toMatchObject({ weekend: false });
+    expect(parseWebhook(v1('webhook.test'))).toEqual({ kind: 'test', userId: '460509056487129090' });
+    expect(parseWebhook(v1('vote.create', '1'))).toBeNull(); // another project
+    expect(parseWebhook({ bot: '741776473613926490', user: '460509056487129090', type: 'upvote', isWeekend: false })).toEqual({ kind: 'vote', userId: '460509056487129090', weekend: false, at: null });
+    expect(parseWebhook({ bot: '741776473613926490', user: 'x', type: 'upvote' })).toBeNull();
+  });
+
   it('checks the Authorization secret exactly', () => {
     expect(authorized('s3cret', 's3cret')).toBe(true);
     expect(authorized('s3cret ', 's3cret')).toBe(false);
@@ -140,8 +162,8 @@ describe('crediting votes (database)', () => {
     const u = await User.findById(VOTER).lean();
     expect((u!.inventory as unknown as Record<string, number>).crate_vote).toBe(1);
     expect(u!.vote?.total).toBe(1);
-    // Hours later "Check vote" still sees the same vote (top.gg says "voted in the last 12h")
-    expect(await creditVote(null, VOTER, { via: 'check', weekend: false }, new Date(now.getTime() + 11.5 * 3_600_000))).toMatchObject({ ok: false, reason: 'counted' });
+    // Hours later "Check vote" gets the same vote from top.gg (same time): already counted
+    expect(await creditVote(null, VOTER, { via: 'check', weekend: false }, now)).toMatchObject({ ok: false, reason: 'counted' });
     // The next vote, 12h later, counts
     expect((await creditVote(null, VOTER, { via: 'webhook', weekend: false }, new Date(now.getTime() + 12 * 3_600_000))).ok).toBe(true);
   });
