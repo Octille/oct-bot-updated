@@ -10,11 +10,11 @@ export const ttsRules = {
   maxWaitMs: 20_000,
   /** The speaker's name is said again after this much quiet. */
   speakerResetMs: 30_000,
-  /** Clips synthesized at once, across all servers (Piper shares the VM's CPU). */
+  /** Clips synthesized at once, across all servers (the speech container shares the VM's CPU). */
   maxSynthesizing: 2,
   /** A synthesized clip is kept in memory at most this long (normally until it finished playing). */
   clipTtlMs: 60_000,
-  /** Piper must answer within this time, or the message is skipped. */
+  /** The speech container must answer within this time, or the message is skipped. */
   synthTimeoutMs: 10_000,
   /** At most one "TTS unavailable" note per server this often. */
   downNoteMs: 10 * 60_000,
@@ -23,14 +23,13 @@ export const ttsRules = {
 } as const;
 
 /**
- * The voices players can pick. Only voices whose model and dataset licences allow commercial use
- * (the licence of each is in docs/TTS.md). `id` is the Piper model name baked into the piper image.
+ * The voices players can pick: Kokoro-82M voices (Apache 2.0, licence notes in docs/TTS.md). `id` is
+ * the Kokoro voice name; British voices (b…) are read with British pronunciation.
  */
 export const TTS_VOICES = [
-  { key: 'female', label: 'Female (US)', id: 'en_US-ljspeech-medium' },
-  { key: 'male', label: 'Male (US)', id: 'en_US-joe-medium' },
-  // CC BY 4.0: credited where players pick it (/tts voice)
-  { key: 'british', label: 'British', id: 'en_GB-cori-medium', credit: 'Voice trained on the Hi-Fi Multi-Speaker English TTS Dataset (NVIDIA, CC BY 4.0).' },
+  { key: 'female', label: 'Female (US)', id: 'af_heart' },
+  { key: 'male', label: 'Male (US)', id: 'am_michael' },
+  { key: 'british', label: 'British', id: 'bf_emma' },
 ] as const;
 export type TtsVoiceKey = (typeof TTS_VOICES)[number]['key'];
 export const DEFAULT_VOICE: TtsVoiceKey = 'female';

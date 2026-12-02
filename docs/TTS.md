@@ -53,7 +53,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 - Per user: 1 message every 3 s; extra messages are dropped.
 - Per server queue: at most 5 clips. When the queue is full, the oldest waiting clip is dropped. Clips that waited more than 20 s are dropped.
 - Synthesis: at most 2 clips at once across all servers.
-- If Piper is down, TTS is skipped quietly; one note in the panel at most every 10 minutes.
+- If the speech engine is down, TTS is skipped quietly; one note in the panel at most every 10 minutes.
 
 **Bad-word filter:** optional, off by default. Uses a short built-in list, and matching words are read as "beep".
 
@@ -61,17 +61,15 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 
 - `/tts on` / `/tts off` switch the mode (§1).
 - `/tts me off|on` sets the personal opt-out (global, stored on the user).
-- `/tts voice <choice>` picks a voice (stored on the user). Only voices whose model and dataset licences allow commercial use:
+- `/tts voice <choice>` picks a voice (stored on the user). Kokoro-82M voices; the model and its voices are Apache 2.0, so commercial use is fine:
 
-  | Choice | Piper voice | Dataset licence |
-  |---|---|---|
-  | Female (US) | `en_US-ljspeech-medium` | Public domain (LJ Speech) |
-  | Male (US) | `en_US-joe-medium` | CC0 (OHF-Voice voice-datasets) |
-  | British | `en_GB-cori-medium` | CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA): attribution below |
+  | Choice | Kokoro voice |
+  |---|---|
+  | Female (US) | `af_heart` (Kokoro's best-rated voice) |
+  | Male (US) | `am_michael` |
+  | British | `bf_emma` (British pronunciation) |
 
-  The models themselves are MIT ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), pinned revision in `piper/Dockerfile`). Rejected for non-commercial or unclear licences: lessac, ryan, hfc_female/male, semaine (NC), alan (all rights reserved), amy and jenny_dioco (unclear).
-
-  *Attribution* (also shown in the `/tts voice` reply when British is picked): the British voice is trained on the Hi-Fi Multi-Speaker English TTS Dataset by Bakhturina, Lavrukhin, Ginsburg and Zhang (NVIDIA), CC BY 4.0, https://www.openslr.org/109/.
+  Piper was the first engine (public-domain/CC0/CC BY voices), but its voices sounded too robotic in testing, so it was replaced (2026-12-02).
 - `/tts say <text>` reads the text through the same cleaning and limits. If the bot isn't connected, it joins in TTS mode. In music mode it's refused with "use `/tts on`", so it never interrupts music.
 - **`/settings` → TTS** (new `GuildSettings.tts`):
   - `enabled` (on by default)
@@ -95,18 +93,18 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 
 ## 5. Engine
 
-| | Lavalink plugin (LavaSrc Flowery / skybot Google) | **Piper (self-hosted)** | Google Cloud TTS |
-|---|---|---|---|
-| Quality | OK–good | Good (medium voices), a bit robotic | Best (WaveNet/Neural2) |
-| Cost | Free | Free | 4M chars/month free on Standard voices (WaveNet/Neural2: 1M), then $4 (Standard) or $16 (WaveNet/Neural2) per 1M |
-| Reliability | Depends on a free third-party API (rate limits, may vanish) | Our own container; no outside dependency | Very high; needs billing and a key |
-| Privacy | Text goes to a third party | **Text never leaves the VM** | Text goes to Google |
-| VM load | None | ~100–200 MB RAM per loaded voice; a short sentence takes about 0.5–2 s of CPU on the e2-medium (2 vCPU, 2.5 GB free) | None |
+| | Lavalink plugin (LavaSrc Flowery / skybot Google) | Piper (self-hosted) | **Kokoro (self-hosted)** | Google Cloud TTS |
+|---|---|---|---|---|
+| Quality | OK–good | Clear but robotic (tried first, disliked) | **Natural** | Best (WaveNet/Neural2) |
+| Cost | Free | Free | Free | 4M chars/month free on Standard voices (WaveNet/Neural2: 1M), then $4 or $16 per 1M |
+| Reliability | Depends on a free third-party API | Our own container | Our own container | Very high; needs billing and a key |
+| Privacy | Text goes to a third party | Text never leaves the VM | **Text never leaves the VM** | Text goes to Google |
+| VM load | None | ~290 MB; ~0.3 s a sentence | ~480 MB; ~1 s for a typical message on 1 CPU (int8 model) | None |
 
-**Chosen: Piper.** Use [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl), the maintained one (GPL-3.0; it runs as a separate container, so the bot's code isn't affected; the old rhasspy/piper is archived). Start with 3 English voices.
+**Chosen: Kokoro-82M** ([hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) 0.6.1, int8 model. Measured on a laptop with the container capped at 1 CPU: about 1 s for a ~50-character message, about 2.5 s for ~180 characters (10.8 s of audio); about twice that at 0.5 CPU, a rough stand-in for the e2-medium. Clips are made while the previous one plays, so only the first message in a burst waits. onnxruntime must use as many threads as the container has CPUs (`THREADS`, default 1); with the default (one per host core), the 1-CPU cap made it 15–60 s per message.
 
 **Audio path:**
-1. The bot POSTs `{text, voice}` to `piper:5000/synthesize`. This goes to our own minimal server (`piper/server.py`) on Piper's Python API, not to Piper's stock `http_server`, which keeps the last text it read (shown at `/info`) and can download voices on request. Our server logs nothing per request, and onnxruntime telemetry is off. Piper runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM. It measured about 290 MB and about 0.3 s per sentence on a laptop.
+1. The bot POSTs `{text, voice}` to `tts-engine:5000/synthesize`, our own minimal server (`tts-engine/server.py`). It logs nothing per request, keeps nothing, and onnxruntime telemetry is off. Every clip gets 0.35 s of silence before and 0.25 s after: Discord drops the first moment of audio after silence, which cut off the first word. The container runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM.
 2. The returned WAV is held in memory under a random one-time ID.
 3. A small HTTP server inside the bot (internal network only) serves it at `TTS_AUDIO_URL/<id>.wav`.
 4. Lavalink plays that URL. The clip is deleted once it has played, or after 60 s at most.
@@ -116,8 +114,8 @@ The URL never contains the text, so Lavalink's logs and error messages can't lea
 ## 6. Build and test
 
 - Branch `tts`.
-- Docker: a pinned `piper` service, voices baked into the image, no public port.
-- Test locally on the test bot: Lavalink with `start.sh`, Piper in Docker.
+- Docker: a `tts-engine` service (Kokoro, model and voices baked into the image), no public port.
+- Test locally on the test bot: Lavalink with `start.sh`, the speech engine in Docker on port 5055.
 - Unit tests:
   - text cleaning
   - skip rules
@@ -126,12 +124,12 @@ The URL never contains the text, so Lavalink's logs and error messages can't lea
   - `buildIntents`
   - the mode switch
 
-**Deploy (after merging to `main`):** `sh deploy/update.sh` builds the `piper` image too; the first build downloads about 200 MB of voices. Then run the global command deploy so `/tts` appears. Message Content must be switched on, or approved, in the Developer Portal before automatic reading works. Until then the bot starts normally and `/tts say` works.
+**Deploy (after merging to `main`):** `sh deploy/update.sh` builds the `tts-engine` image too; the first build downloads about 120 MB (model and voices). Then run the global command deploy so `/tts` appears. Message Content must be switched on, or approved, in the Developer Portal before automatic reading works. Until then the bot starts normally and `/tts say` works.
 
 ## 7. Decisions (2026-12-02)
 
 1. TTS mode stays as long as people are in the channel; it still leaves immediately when everyone leaves.
-2. Three voices at launch, licences listed in §3.
+2. Three voices at launch (§3). Piper's voices were disliked in testing, so the engine is Kokoro.
 3. `/tts off`, and `/play` in TTS mode, follow the `/leave` rule. Anyone else gets a private refusal.
 
 ## Appendix: Message Content intent request (draft)

@@ -39,9 +39,9 @@ const schema = z.object({
   LAVALINK_PORT: z.coerce.number().int().default(2333),
   LAVALINK_PASSWORD: z.string().default('youshallnotpass'),
 
-  /** TTS (docs/TTS.md): the Piper container, and where Lavalink fetches clips from the bot's audio server. */
+  /** TTS (docs/TTS.md): the speech container (tts-engine/), and where Lavalink fetches clips from the bot's audio server. */
   // Local default 5055: port 5000 is AirPlay on macOS (compose sets the production URL)
-  PIPER_URL: z.string().default('http://localhost:5055'),
+  TTS_ENGINE_URL: z.string().default('http://localhost:5055'),
   TTS_AUDIO_URL: z.string().default('http://localhost:8091'),
   TTS_AUDIO_HOST: z.string().default('127.0.0.1'),
   TTS_AUDIO_PORT: z.coerce.number().int().default(8091),

@@ -12,7 +12,7 @@ const base: Env = {
   LAVALINK_HOST: 'localhost',
   LAVALINK_PORT: 2333,
   LAVALINK_PASSWORD: 'x',
-  PIPER_URL: 'http://localhost:5000',
+  TTS_ENGINE_URL: 'http://localhost:5055',
   TTS_AUDIO_URL: 'http://localhost:8091',
   TTS_AUDIO_HOST: '127.0.0.1',
   TTS_AUDIO_PORT: 8091,

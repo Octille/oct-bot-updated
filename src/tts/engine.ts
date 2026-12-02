@@ -6,9 +6,9 @@ import { logError, logInfo } from '../lib/logger';
 import { Limiter } from './queue';
 
 /**
- * Speech from our own Piper container (piper/), so message text never leaves the server.
+ * Speech from our own Kokoro container (tts-engine/), so message text never leaves the server.
  *
- * Lavalink can only play URLs, so a clip goes: text → Piper → WAV held in memory under a random
+ * Lavalink can only play URLs, so a clip goes: text → tts-engine → WAV held in memory under a random
  * one-time id → served by a small HTTP server inside the bot (internal network only) → Lavalink plays
  * `TTS_AUDIO_URL/<id>.wav`. The text is never in a URL, a log line or an error message.
  */
@@ -17,26 +17,26 @@ const clips = new Map<string, { wav: Buffer; timer: NodeJS.Timeout }>();
 const synthLimit = new Limiter(ttsRules.maxSynthesizing);
 
 /**
- * Speech for the text as WAV, or null when Piper is down or too slow (the reason is logged without the
- * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use Piper.
+ * Speech for the text as WAV, or null when the speech container is down or too slow (the reason is logged without the
+ * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use the engine.
  */
 export async function synthesize(text: string, voiceId: string, cancelled: () => boolean = () => false): Promise<Buffer | null> {
   return synthLimit.run(async () => {
     if (cancelled()) return null;
     try {
-      const res = await fetch(`${env.PIPER_URL}/synthesize`, {
+      const res = await fetch(`${env.TTS_ENGINE_URL}/synthesize`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text, voice: voiceId }),
         signal: AbortSignal.timeout(ttsRules.synthTimeoutMs),
       });
       if (!res.ok) {
-        logInfo('tts', `Piper answered ${res.status}`);
+        logInfo('tts', `the speech engine answered ${res.status}`);
         return null;
       }
       return Buffer.from(await res.arrayBuffer());
     } catch (err) {
-      logInfo('tts', `Piper unreachable (${(err as Error).name})`);
+      logInfo('tts', `the speech engine is unreachable (${(err as Error).name})`);
       return null;
     }
   });

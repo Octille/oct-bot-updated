@@ -267,8 +267,8 @@ describe('automatic TTS only reads what it should', () => {
     expect(await read(msg('two', { author: 'fast' }))).toEqual([]);
   });
 
-  // Leaves the server's reader busy: later tests only check what's sent to Piper
-  it('a clip pushed out of the full queue never reaches Piper', async () => {
+  // Leaves the server's reader busy: later tests only check what's sent to the engine
+  it('a clip pushed out of the full queue never reaches the speech engine', async () => {
     world.hang = true;
     world.spoken.length = 0;
     // The first is taken straight away; the next 6 wait in a queue of 5, so the oldest waiting one is dropped

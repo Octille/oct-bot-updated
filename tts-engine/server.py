@@ -1,7 +1,6 @@
-"""OctBot's Piper server (docs/TTS.md): POST /synthesize {"text", "voice"} -> WAV.
+"""OctBot's text-to-speech server (docs/TTS.md): POST /synthesize {"text", "voice"} -> WAV.
 
-Piper's own http_server keeps the last text it read (shown at /info) and can download voices on
-request, so this minimal server is used instead. Text is only held while it's turned into speech:
+Kokoro-82M (Apache 2.0) through kokoro-onnx. Text is only held while it's turned into speech:
 nothing is stored, and nothing about a request is logged (errors log their type, never the text).
 """
 
@@ -9,17 +8,21 @@ import io
 import json
 import os
 import sys
+import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import numpy as np
 import onnxruntime
-from piper import PiperVoice
+from kokoro_onnx import Kokoro
 
 # No usage telemetry from onnxruntime (the container has no internet access anyway: docker-compose.yml)
 onnxruntime.disable_telemetry_events()
 
-VOICE_DIR = os.environ.get("VOICE_DIR", "/voices")
-DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE", "en_US-ljspeech-medium")
+MODEL = os.environ.get("MODEL", "/models/kokoro.onnx")
+VOICES_FILE = os.environ.get("VOICES", "/models/voices.bin")
+# Voice id -> language for the phonemizer (British voices start with "b")
+DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE", "af_heart")
 MAX_CHARS = 400
 MAX_BODY = 4096
 # Silence around each clip: Discord drops the first moment of audio after silence (the first word
@@ -27,29 +30,29 @@ MAX_BODY = 4096
 LEAD_SECONDS = 0.35
 TAIL_SECONDS = 0.25
 
-# Every voice baked into the image, loaded once at startup
-VOICES = {
-    name[: -len(".onnx")]: PiperVoice.load(os.path.join(VOICE_DIR, name))
-    for name in sorted(os.listdir(VOICE_DIR))
-    if name.endswith(".onnx")
-}
+# As many threads as the CPUs the container is given (THREADS): more than that only fights the CPU cap
+options = onnxruntime.SessionOptions()
+options.intra_op_num_threads = int(os.environ.get("THREADS", "1"))
+options.inter_op_num_threads = 1
+kokoro = Kokoro.from_session(onnxruntime.InferenceSession(MODEL, options, providers=["CPUExecutionProvider"]), VOICES_FILE)
+VOICES = set(kokoro.get_voices())
+# One synthesis at a time per process: onnxruntime already uses every core it's given
+lock = threading.Lock()
 
 
-def padded_wav(voice, text):
-    raw = io.BytesIO()
-    with wave.open(raw, "wb") as wav:
-        voice.synthesize_wav(text, wav)
-    raw.seek(0)
-    with wave.open(raw, "rb") as wav:
-        params = wav.getparams()
-        frames = wav.readframes(wav.getnframes())
-    frame_bytes = params.sampwidth * params.nchannels
-    lead = b"\x00" * (int(params.framerate * LEAD_SECONDS) * frame_bytes)
-    tail = b"\x00" * (int(params.framerate * TAIL_SECONDS) * frame_bytes)
+def wav_bytes(text, voice):
+    lang = "en-gb" if voice.startswith("b") else "en-us"
+    with lock:
+        samples, rate = kokoro.create(text, voice=voice, speed=1.0, lang=lang)
+    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes()
+    lead = b"\x00\x00" * int(rate * LEAD_SECONDS)
+    tail = b"\x00\x00" * int(rate * TAIL_SECONDS)
     out = io.BytesIO()
     with wave.open(out, "wb") as wav:
-        wav.setparams(params)
-        wav.writeframes(lead + frames + tail)
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(lead + pcm + tail)
     return out.getvalue()
 
 
@@ -84,13 +87,13 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 self.send(400)
                 return
-            voice = VOICES.get(str(data.get("voice"))) or VOICES[DEFAULT_VOICE]
-            self.send(200, padded_wav(voice, text), "audio/wav")
+            voice = str(data.get("voice"))
+            self.send(200, wav_bytes(text, voice if voice in VOICES else DEFAULT_VOICE), "audio/wav")
         except Exception as err:  # never log the text
             sys.stderr.write(f"synthesis failed: {type(err).__name__}\n")
             self.send(500)
 
 
 if __name__ == "__main__":
-    print(f"piper: {len(VOICES)} voices ({', '.join(VOICES)}), listening on :5000", flush=True)
+    print(f"kokoro: {len(VOICES)} voices, listening on :5000", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 5000), Handler).serve_forever()

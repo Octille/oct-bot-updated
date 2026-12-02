@@ -30,7 +30,7 @@ export function messageContentAvailable(): boolean {
   return messageContent;
 }
 
-/** A clip on its way: its audio (null = Piper failed or it was dropped), and whether it was dropped. */
+/** A clip on its way: its audio (null = the engine failed or it was dropped), and whether it was dropped. */
 interface Clip { audio: Promise<Buffer | null>; cancelled: boolean }
 const cancel = (clip: Clip | null) => {
   if (clip) clip.cancelled = true;
@@ -164,7 +164,7 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
 /** Queues text to be read in the server (synthesis starts right away; playback stays in order). */
 export function speak(client: Client, player: Player, text: string, voiceKey: string | null): void {
   const s = stateOf(player.guildId);
-  // Synthesis starts now (in order behind other servers' clips); a clip dropped before its turn skips Piper
+  // Synthesis starts now (in order behind other servers' clips); a clip dropped before its turn skips the engine
   const clip: Clip = { audio: Promise.resolve(null), cancelled: false };
   clip.audio = synthesize(text, voiceFor(voiceKey).id, () => clip.cancelled);
   cancel(s.queue.push(clip));

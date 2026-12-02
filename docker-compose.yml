@@ -21,22 +21,22 @@ services:
       NODE_ENV: production
       LAVALINK_HOST: lavalink
       LAVALINK_PORT: "2333"
-      # TTS (docs/TTS.md): text goes to Piper; Lavalink fetches the clips from the bot's audio server
-      PIPER_URL: http://piper:5000
+      # TTS (docs/TTS.md): text goes to the speech container; Lavalink fetches the clips from the bot's audio server
+      TTS_ENGINE_URL: http://tts-engine:5000
       TTS_AUDIO_URL: http://bot:8091
       TTS_AUDIO_HOST: 0.0.0.0
       TTS_AUDIO_PORT: "8091"
     depends_on:
       lavalink: { condition: service_started }
-      piper: { condition: service_started }
+      tts-engine: { condition: service_started }
       mongo: { condition: service_healthy, required: false }
     networks: [default, tts]
     logging: *logging
 
-  # Text-to-speech (piper/, docs/TTS.md). Only on the internal `tts` network: no internet access and
-  # nothing but the bot can reach it, so message text never leaves this server. Capped so music keeps its CPU.
-  piper:
-    build: ./piper
+  # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet
+  # access and nothing but the bot can reach it, so message text never leaves this server. Capped so music keeps its CPU.
+  tts-engine:
+    build: ./tts-engine
     restart: unless-stopped
     networks: [tts]
     cpus: "1.0"
@@ -125,6 +125,6 @@ volumes:
   mongo-data:
 
 networks:
-  # Bot ↔ Piper only, with no route to the internet
+  # Bot ↔ tts-engine only, with no route to the internet
   tts:
     internal: true

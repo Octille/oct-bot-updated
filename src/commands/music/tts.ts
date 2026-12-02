@@ -45,7 +45,7 @@ export default defineCommand({
       const v = voiceFor(interaction.options.getString('voice', true));
       await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsVoice': v.key } }, { upsert: true });
       invalidateTtsPrefs(interaction.user.id);
-      return reply(`${icon('success')} Your messages are read in the **${v.label}** voice.${'credit' in v ? `\n-# ${v.credit}` : ''}`);
+      return reply(`${icon('success')} Your messages are read in the **${v.label}** voice.`);
     }
 
     const settings = await ttsSettings(interaction.guildId!);

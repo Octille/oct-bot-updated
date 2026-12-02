@@ -15,4 +15,4 @@ logs
 *.jar
 *.md
 .DS_Store
-piper
+tts-engine
