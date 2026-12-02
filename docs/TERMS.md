@@ -17,4 +17,4 @@ By using OctBot, or adding it to a server, you agree to these terms. They're sho
 6. **Privacy.** What OctBot stores and how to delete it is in the [Privacy Policy](PRIVACY.md).
 7. **Changes.** These terms may change. If you keep using OctBot after a change, you accept the new terms.
 
-Questions: [octbotdiscord@gmail.com](mailto:octbotdiscord@gmail.com).
+Questions: [support@octbot.xyz](mailto:support@octbot.xyz).

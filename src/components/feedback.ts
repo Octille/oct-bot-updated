@@ -4,6 +4,7 @@ import { defineComponent } from '../framework/types';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
 import { logError } from '../lib/logger';
+import { SUPPORT_SERVER } from '../content/support';
 
 /**
  * The /feedback form (`fb:<owner>:send`): posted to FEEDBACK_CHANNEL_ID with who sent it, from which
@@ -33,6 +34,6 @@ export const feedbackHandler = defineComponent({
       ].join('\n').slice(0, 4000)).setTimestamp()],
       allowedMentions: { parse: [] },
     });
-    await interaction.reply({ content: `${icon('success')} Thanks! Your feedback was sent to the developer.`, flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: `${icon('success')} Thanks! Your feedback was sent to the developer.\n-# Want to chat or follow up? Join the support server: ${SUPPORT_SERVER}`, flags: MessageFlags.Ephemeral });
   },
 });

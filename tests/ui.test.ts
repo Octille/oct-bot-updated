@@ -361,7 +361,7 @@ describe('icon set', () => {
 });
 
 describe('help', () => {
-  it('links the website, Terms and Privacy pages and gives the contact address on every page', () => {
+  it('links the website, Terms, Privacy and the support server, and gives the contact address on every page', () => {
     for (const path of ['help', 'help.music']) {
       const payload = render(path, { owner: OWNER, origin: 'c', profile: players.newbie!, userName: 'Oct' });
       const last = payload.components.at(-1)!.toJSON().components;
@@ -370,8 +370,9 @@ describe('help', () => {
         'https://octbot.xyz',
         'https://octbot.xyz/terms',
         'https://octbot.xyz/privacy',
+        'https://discord.gg/jk96Ws5DAx',
       ]);
-      expect(payload.embeds[0]!.toJSON().footer?.text, path).toContain('octbotdiscord@gmail.com');
+      expect(payload.embeds[0]!.toJSON().footer?.text, path).toContain('support@octbot.xyz');
     }
   });
 });

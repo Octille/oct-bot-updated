@@ -49,9 +49,9 @@ The original OctBot's data was kept when the bot came back:
 
 ## Your choices
 
-- **Delete your data:** email [octbotdiscord@gmail.com](mailto:octbotdiscord@gmail.com) with your Discord user ID. Your profile, logs and server levels will be deleted within 30 days. Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff.
-- **Server data:** a server owner can email [octbotdiscord@gmail.com](mailto:octbotdiscord@gmail.com) to have their server's settings and records deleted.
-- **Questions:** [octbotdiscord@gmail.com](mailto:octbotdiscord@gmail.com).
+- **Delete your data:** email [support@octbot.xyz](mailto:support@octbot.xyz) with your Discord user ID. Your profile, logs and server levels will be deleted within 30 days. Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff.
+- **Server data:** a server owner can email [support@octbot.xyz](mailto:support@octbot.xyz) to have their server's settings and records deleted.
+- **Questions:** [support@octbot.xyz](mailto:support@octbot.xyz).
 
 OctBot isn't meant for anyone under the minimum age to use Discord in their country.
 

@@ -4,6 +4,7 @@ import { testNotice } from '../../lib/testMode';
 import { getCommandList } from '../../framework/commandList';
 import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import { back, ids, row, select } from '../kit';
+import { SUPPORT_EMAIL, SUPPORT_SERVER } from '../../content/support';
 import type { ScreenModule } from './types';
 
 const SECTIONS: { category: Category; title: string; blurb: string }[] = [
@@ -33,13 +34,14 @@ const EXAMPLES: Record<string, string> = {
   rolepanel: '/rolepanel create channel:#roles title:Pick your colours role:@Red',
 };
 
-/** The website and its legal pages (github.com/Octille/octbot-website) and the contact line, on every help page. */
+/** The website, its legal pages (github.com/Octille/octbot-website), the support server and the contact line, on every help page. */
 const LEGAL_LINKS = [
   { label: 'Website', url: 'https://octbot.xyz' },
   { label: 'Terms', url: 'https://octbot.xyz/terms' },
   { label: 'Privacy', url: 'https://octbot.xyz/privacy' },
+  { label: 'Support', url: SUPPORT_SERVER },
 ];
-const CONTACT = 'Questions or data requests: octbotdiscord@gmail.com';
+const CONTACT = `Questions or data requests: ${SUPPORT_EMAIL}`;
 
 function legalButtons(): ButtonBuilder[] {
   return LEGAL_LINKS.map((l) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(l.label).setURL(l.url));
