@@ -397,3 +397,31 @@ Level 35 (first prestige) takes **65 h free vs ~57 h VIP**. The +10% stacks with
   - a support server
   - tags: Economy, Music, Social.
 - **Premium guard:** any growth perk tied to premium must still follow §10: no paid crates and no coin boosts beyond Option B's limits (+10% activity coins, +15% XP).
+
+## 13. December 2026 round (spec 2026-12-02)
+
+Built one branch per item, tested on the test bot, merged and deployed.
+
+1. **Winter event (2026-12-18 00:00 UTC → 2027-01-02 00:00 UTC; `content/winter.ts`, dates overridable on the test bot):**
+   - **Snowflakes:** a separate event currency (an untradable item). It comes from three places:
+     - snowflake drops in the servers' drop channels, using the same chat rules as coin drops: 2–4 each, their own daily cap of 15 grabs;
+     - +3 with every `/daily`;
+     - the holiday boss.
+   - **Holiday boss:** the Frost Giant replaces the weekly boss in the event's raid weeks (Dec 21 and Dec 28). On top of the usual rewards, everyone who hit it gets 10 snowflakes and a Gift Crate; the top 3 get 25 snowflakes.
+   - **Gift Crate:** untradable. Contains coins, snowflakes and a chance of boosts. Its value is counted in BALANCE.md.
+   - **Snowflake shop** (`/winter`):
+     - Gift Crate: 20 snowflakes
+     - "Snowbound" title: 60
+     - "Winter 2026" badge: 100
+     - "Winter 2026" card background: 150
+
+     The cosmetics are `exclusive: 'event'`: never sold again or re-earnable.
+   - **Ending:** on 2027-01-02 everything turns off by date (no job needed): no more snowflake drops, daily bonus, Frost Giant or shop. Leftover snowflakes stay as a worthless keepsake, and Gift Crates can still be opened.
+2. **`/feedback`:** a modal with "What happened?" and "What did you expect?". It's posted to `FEEDBACK_CHANNEL_ID` with the user, server and time; 3 per user per hour. Privacy Policy: feedback text, user ID and server go to the developer's private channel.
+3. **CI (GitHub Actions):** on every push and PR to `main`, run `npm ci`, the typecheck and the full test suite (with dummy env values).
+4. **Monitoring:**
+   - A `/health` endpoint, used by the Docker health check and by a free external uptime monitor at `http://34.0.43.199:8093/health` (on the already-open webhook port).
+   - `ALERT_WEBHOOK_URL`: a Discord message when the gateway has been disconnected for more than 2 minutes (and when it's back), on startup failure, and on a crash loop (3 starts within 15 minutes).
+5. **Command usage stats:** uses per command per UTC day (command name and count only, no user data); `/eco stats` shows the last 7 days.
+6. **Removals:** `/poll` is removed. Legacy reaction roles (§5, 7b) are to be removed on **2027-01-15**: delete `services/legacyReactionRoles.ts`, its listener and the owner DM.
+7. **Dependabot:** weekly and grouped, for npm, Docker (`Dockerfile`, `tts-engine/Dockerfile`), docker-compose images and GitHub Actions.
