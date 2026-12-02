@@ -4,61 +4,61 @@
    {
     "title": "Closer",
     "author": "GEHLEE",
-    "duration": 162244,
+    "duration": null,
     "uri": "https://open.spotify.com/track/7D2ZnXa4KgOg68ojItelCe"
    },
    {
     "title": "Closer",
     "author": "The Chainsmokers",
-    "duration": 244960,
+    "duration": null,
     "uri": "https://open.spotify.com/track/7BKLCZ1jbUBVqRi2FVlTVw"
    },
    {
     "title": "Closer",
     "author": "Nine Inch Nails",
-    "duration": 373306,
+    "duration": null,
     "uri": "https://open.spotify.com/track/5mc6EyF1OIEOhAkD0Gg9Lc"
    },
    {
     "title": "Closer",
     "author": "Kings of Leon",
-    "duration": 237480,
+    "duration": null,
     "uri": "https://open.spotify.com/track/1O8d2pWtBclzuY3FctBPVa"
    },
    {
     "title": "Closer",
     "author": "Ne-Yo",
-    "duration": 234360,
+    "duration": null,
     "uri": "https://open.spotify.com/track/2XbfY2O2v3xwedUJ0J2kkr"
    },
    {
     "title": "Closer",
-    "author": "Tegan and Sara",
-    "duration": 210213,
-    "uri": "https://open.spotify.com/track/4dTVgHZFPlaq9nPbLVVLSG"
-   },
-   {
-    "title": "Closer",
     "author": "Ne-Yo",
-    "duration": 234360,
+    "duration": null,
     "uri": "https://open.spotify.com/track/0GX5oOKtU0nnx5OkhenW2i"
    },
    {
     "title": "Closer",
+    "author": "Tegan and Sara",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/4dTVgHZFPlaq9nPbLVVLSG"
+   },
+   {
+    "title": "Closer",
     "author": "Nine Inch Nails",
-    "duration": 386333,
+    "duration": null,
     "uri": "https://open.spotify.com/track/6I24Xy88JD96TpC1zInwhj"
    },
    {
-    "title": "Closer",
-    "author": "ARK IDENTITY",
-    "duration": 224755,
-    "uri": "https://open.spotify.com/track/7pGzfMW6noq5iXWfZ1X1aB"
+    "title": "Closer To The Heart",
+    "author": "Rush",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3TrY8OdO07yXMolVPKoL85"
    },
    {
     "title": "Closer",
     "author": "Nine Inch Nails",
-    "duration": 373200,
+    "duration": null,
     "uri": "https://open.spotify.com/track/2Mv8In1IykWH5oLDc66PRC"
    }
   ],
@@ -80,18 +80,8 @@
    },
    {
     "title": "Closer",
-    "artist": "Ne-Yo",
-    "rank": 562368
-   },
-   {
-    "title": "Closer (Nine Inch Noize Version)",
-    "artist": "Nine Inch Nails",
-    "rank": 472194
-   },
-   {
-    "title": "Closer",
-    "artist": "Tegan and Sara",
-    "rank": 372311
+    "artist": "Travis",
+    "rank": 517414
    },
    {
     "title": "Closer",
@@ -99,14 +89,24 @@
     "rank": 641944
    },
    {
-    "title": "Closer To The Edge",
-    "artist": "Thirty Seconds To Mars",
-    "rank": 659763
+    "title": "Closer",
+    "artist": "Ne-Yo",
+    "rank": 562368
+   },
+   {
+    "title": "Closer (Nine Inch Noize Version)",
+    "artist": "Nine Inch Nails",
+    "rank": 519983
    },
    {
     "title": "Closer",
-    "artist": "Gareth",
-    "rank": 192578
+    "artist": "Tegan and Sara",
+    "rank": 407366
+   },
+   {
+    "title": "Closer",
+    "artist": "Bonobo",
+    "rank": 289348
    },
    {
     "title": "Closer (Adriatique x GENESI)",
@@ -116,7 +116,12 @@
    {
     "title": "closer",
     "artist": "Banks",
-    "rank": 397311
+    "rank": 403523
+   },
+   {
+    "title": "Closer To The Edge",
+    "artist": "Thirty Seconds To Mars",
+    "rank": 659763
    },
    {
     "title": "Closer (From “The Idea of You”)",
@@ -125,28 +130,28 @@
    },
    {
     "title": "Closer",
-    "artist": "Travis",
-    "rank": 517414
+    "artist": "Gareth",
+    "rank": 191076
+   },
+   {
+    "title": "Closer",
+    "artist": "Bou",
+    "rank": 381921
+   },
+   {
+    "title": "Closer",
+    "artist": "Nine Inch Nails",
+    "rank": 304570
+   },
+   {
+    "title": "Closer",
+    "artist": "Adriatique",
+    "rank": 399383
    },
    {
     "title": "Closer",
     "artist": "Angel Ruediger",
-    "rank": 454992
-   },
-   {
-    "title": "Closer",
-    "artist": "Gaskin",
-    "rank": 445029
-   },
-   {
-    "title": "Closer",
-    "artist": "Ne-Yo",
-    "rank": 446639
-   },
-   {
-    "title": "Closer",
-    "artist": "VRSTY",
-    "rank": 255724
+    "rank": 468742
    },
    {
     "title": "Closer",
@@ -154,39 +159,34 @@
     "rank": 398374
    },
    {
-    "title": "Closer (with Paul Blanco, Mahalia)",
-    "artist": "RM",
-    "rank": 459489
-   },
-   {
-    "title": "Closer",
-    "artist": "Joe Inoue",
-    "rank": 505790
-   },
-   {
     "title": "Closer",
     "artist": "ARK IDENTITY",
-    "rank": 359337
+    "rank": 311756
    },
    {
     "title": "Closer",
-    "artist": "Project Pablo",
-    "rank": 363409
+    "artist": "Ne-Yo",
+    "rank": 356081
    },
    {
     "title": "Closer",
-    "artist": "Bou",
-    "rank": 417906
+    "artist": "Small Things",
+    "rank": 340795
    },
    {
     "title": "Closer",
-    "artist": "Samuel J",
-    "rank": 236864
+    "artist": "The Silhouettes Project",
+    "rank": 428255
    },
    {
-    "title": "Closer (R3hab Remix)",
-    "artist": "The Chainsmokers",
-    "rank": 375103
+    "title": "Closer",
+    "artist": "Ne-Yo",
+    "rank": 410462
+   },
+   {
+    "title": "Closer (Presets Remix)",
+    "artist": "Kings Of Leon",
+    "rank": 303060
    }
   ]
  },
@@ -569,6 +569,579 @@
     "title": "Alone, Pt. 2 (Karaoke Version originally performed by Alan Walker & Ava Max)",
     "artist": "Ann Tourage",
     "rank": 21057
+   }
+  ]
+ },
+ "fell in luv": {
+  "spotify": [
+   {
+    "title": "Fell In Luv (feat. Bryson Tiller)",
+    "author": "Playboi Carti",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/1s9DTymg5UQrdorZf43JQm"
+   },
+   {
+    "title": "Fell In Love (with Ken Carson)",
+    "author": "Lil Tecca",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/302EsF6DE70LfngVNLlqo5"
+   },
+   {
+    "title": "Fell In Luv",
+    "author": "lade",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/5PW51t4cHRag4YDxayJrCD"
+   },
+   {
+    "title": "Fell In Luv",
+    "author": "LL Clawz",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/1ej7mCvfcabC37mDT2LnDx"
+   },
+   {
+    "title": "we fell in love in october",
+    "author": "girl in red",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/6IPwKM3fUUzlElbvKw2sKl"
+   },
+   {
+    "title": "Fell In Love With a Girl",
+    "author": "The White Stripes",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/21Qsj3cMVCx2xF2EVVNbEu"
+   },
+   {
+    "title": "Galway Girl",
+    "author": "Ed Sheeran",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/0afhq8XCExXpqazXczTSve"
+   },
+   {
+    "title": "FELL IN LUV (Prod. by ALZY)",
+    "author": "CLYDELUV",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/2syV1wlLaxIPT4YdKbWrVI"
+   },
+   {
+    "title": "Slicked Back",
+    "author": "Zach Bryan",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/41v5ExDEEEvJsWAPo91aoj"
+   },
+   {
+    "title": "Tired (Intro)",
+    "author": "Trapboy Manny",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3osEdk5aX68xZb6SRUNmZ4"
+   }
+  ],
+  "deezer": [
+   {
+    "title": "Fell In Luv",
+    "artist": "Playboi Carti",
+    "rank": 578374
+   },
+   {
+    "title": "Fell In Love With a Girl",
+    "artist": "The White Stripes",
+    "rank": 615198
+   },
+   {
+    "title": "fell in luv",
+    "artist": "Pegasisflame",
+    "rank": 100000
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "Key Glock",
+    "rank": 117207
+   },
+   {
+    "title": "FELL IN LUV",
+    "artist": "Kaeles",
+    "rank": 219414
+   },
+   {
+    "title": "Fell In Luv (Black Circle Remix)",
+    "artist": "Carlita",
+    "rank": 287889
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "Carlita",
+    "rank": 187381
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "lade",
+    "rank": 137710
+   },
+   {
+    "title": "fell in luv",
+    "artist": "Jozzee",
+    "rank": 86215
+   },
+   {
+    "title": "Fell In Luv Version 3",
+    "artist": "Lil Muillet",
+    "rank": 86204
+   },
+   {
+    "title": "fell in luv",
+    "artist": "5EB",
+    "rank": 60674
+   },
+   {
+    "title": "fellinluv_ (feat. ccured)",
+    "artist": "Flansie",
+    "rank": 27140
+   },
+   {
+    "title": "Fell in Luv",
+    "artist": "Hampi!",
+    "rank": 36500
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "Carlita",
+    "rank": 30099
+   },
+   {
+    "title": "fell in luv",
+    "artist": "Squirl Beats",
+    "rank": 11033
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "HBK",
+    "rank": 31678
+   },
+   {
+    "title": "Fell In Luv",
+    "artist": "LL Clawz",
+    "rank": 11804
+   },
+   {
+    "title": "Fell In Love",
+    "artist": "Marshmello",
+    "rank": 421789
+   },
+   {
+    "title": "fell in love with a killer",
+    "artist": "D4wn",
+    "rank": 492299
+   },
+   {
+    "title": "Fell In Love With a Girl",
+    "artist": "The White Stripes",
+    "rank": 384696
+   },
+   {
+    "title": "fell in luv witta stripper :}}",
+    "artist": "prod ash58",
+    "rank": 96031
+   },
+   {
+    "title": "FELL IN LUV! (feat. Mandyspie & Modjow) (Mashup )",
+    "artist": "TASO",
+    "rank": 72577
+   },
+   {
+    "title": "fell in love with a killer (slowed)",
+    "artist": "D4wn",
+    "rank": 478846
+   },
+   {
+    "title": "Fell In Love",
+    "artist": "Lil Tecca",
+    "rank": 382080
+   },
+   {
+    "title": "FELL IN LOVE",
+    "artist": "blink-182",
+    "rank": 363615
+   }
+  ]
+ },
+ "lucky": {
+  "spotify": [
+   {
+    "title": "Lucky",
+    "author": "Britney Spears",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/2TTYIwTM2iLC1YOyHuhRMt"
+   },
+   {
+    "title": "Lucky Girl Syndrome",
+    "author": "ILLIT",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/2kIUILBPlz4exX9xIFS275"
+   },
+   {
+    "title": "Lucky",
+    "author": "Jason Mraz",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/0IktbUcnAGrvD03AWnz3Q8"
+   },
+   {
+    "title": "Lucky",
+    "author": "Lucky Twice",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/4Td50xcLZQOrOHQeG0vULJ"
+   },
+   {
+    "title": "Lucky You (feat. Joyner Lucas)",
+    "author": "Eminem",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/60SdxE8apGAxMiRrpbmLY0"
+   },
+   {
+    "title": "Lucky",
+    "author": "Radiohead",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/14xj58ZexBaEaHARb11Cqs"
+   },
+   {
+    "title": "Lucky Number 3",
+    "author": "Broken Toy Airplanes",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/05OJKslDMZcRoanXFtv1oM"
+   },
+   {
+    "title": "Lucky Man",
+    "author": "The Verve",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/2mxPSHEwjJWOQS7lGw6btF"
+   },
+   {
+    "title": "Lucky Girl",
+    "author": "Carlina",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/6bWGTqdG9L8s2crvedq94m"
+   },
+   {
+    "title": "Lucky Star",
+    "author": "Madonna",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/5ldD98ZX90b0w8dClRLCka"
+   }
+  ],
+  "deezer": [
+   {
+    "title": "Lucky",
+    "artist": "Jason Mraz",
+    "rank": 776512
+   },
+   {
+    "title": "Lucky",
+    "artist": "Tyzo Bloom",
+    "rank": 436343
+   },
+   {
+    "title": "Lucky",
+    "artist": "Britney Spears",
+    "rank": 697671
+   },
+   {
+    "title": "Lucky",
+    "artist": "Radiohead",
+    "rank": 615223
+   },
+   {
+    "title": "Cooler Than Me",
+    "artist": "Lucky Luke",
+    "rank": 793928
+   },
+   {
+    "title": "Lucky You",
+    "artist": "Eminem",
+    "rank": 631620
+   },
+   {
+    "title": "Lucky Girl Syndrome",
+    "artist": "ILLIT",
+    "rank": 622600
+   },
+   {
+    "title": "Lucky Man (Remastered)",
+    "artist": "The Verve",
+    "rank": 711970
+   },
+   {
+    "title": "Over",
+    "artist": "Lucky Daye",
+    "rank": 680421
+   },
+   {
+    "title": "Lucky Star",
+    "artist": "Superfunk",
+    "rank": 726974
+   },
+   {
+    "title": "L.U.C.K.Y",
+    "artist": "Fcukers",
+    "rank": 494256
+   },
+   {
+    "title": "Lucky",
+    "artist": "Dermot Kennedy",
+    "rank": 421008
+   },
+   {
+    "title": "Lucky",
+    "artist": "Lucky Twice",
+    "rank": 565512
+   },
+   {
+    "title": "Lucky",
+    "artist": "MORTEN",
+    "rank": 569859
+   },
+   {
+    "title": "Lucky (from Now You See Me: Now You Don’t)",
+    "artist": "Reneé Rapp",
+    "rank": 504819
+   },
+   {
+    "title": "All About You",
+    "artist": "Leon Bridges",
+    "rank": 634746
+   },
+   {
+    "title": "Lucky",
+    "artist": "Seven Mary Three",
+    "rank": 215828
+   },
+   {
+    "title": "Belong Together (Sped Up)",
+    "artist": "Lucky Socks",
+    "rank": 600382
+   },
+   {
+    "title": "Lucky (Album Version)",
+    "artist": "Molly Johnson",
+    "rank": 235403
+   },
+   {
+    "title": "Lucky (Remastered)",
+    "artist": "Radiohead",
+    "rank": 329083
+   },
+   {
+    "title": "Lucky",
+    "artist": "Blondshell",
+    "rank": 277858
+   },
+   {
+    "title": "Lucky (feat. Colbie Caillat) (Live at the Charter One Pavilion, Chicago, IL, 8/13/2009)",
+    "artist": "Jason Mraz",
+    "rank": 313593
+   },
+   {
+    "title": "Lucky",
+    "artist": "Britney Spears",
+    "rank": 431197
+   },
+   {
+    "title": "Lucky (777Hz)",
+    "artist": "Able Heart",
+    "rank": 222414
+   },
+   {
+    "title": "Lucky (I'm So Lucky Lucky) (Remix)",
+    "artist": "Lucky Twice",
+    "rank": 441126
+   }
+  ]
+ },
+ "alone": {
+  "spotify": [
+   {
+    "title": "Alone",
+    "author": "Marshmello",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3MEYFivt6bilQ9q9mFWZ4g"
+   },
+   {
+    "title": "Alone",
+    "author": "Alan Walker",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3LlmKSHR3Rs0Y3KHQLAYDk"
+   },
+   {
+    "title": "Alone",
+    "author": "Heart",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/54b8qPFqYqIndfdxiLApea"
+   },
+   {
+    "title": "Alone",
+    "author": "Burna Boy",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/0AoBY2Y3qs6dtGgOD6c91N"
+   },
+   {
+    "title": "Alone, Pt. II",
+    "author": "Alan Walker",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/0bMbDctzMmTyK2j74j3nF3"
+   },
+   {
+    "title": "Alone Again",
+    "author": "Alyssa Reid",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/1Hpe55FfvUHQF9rAT9iXB5"
+   },
+   {
+    "title": "Alone Again (Naturally)",
+    "author": "Gilbert O'Sullivan",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/54pvEYFocTlvIAQOfXSjqV"
+   },
+   {
+    "title": "Alone Again",
+    "author": "The Weeknd",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/6b5P51m8xx2XA6U7sdNZ5E"
+   },
+   {
+    "title": "The Color Violet",
+    "author": "Tory Lanez",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3azJifCSqg9fRij2yKIbWz"
+   },
+   {
+    "title": "Dream Sweet in Sea Major",
+    "author": "Miracle Musical",
+    "duration": null,
+    "uri": "https://open.spotify.com/track/3RznzRnsl8mzP63l4AF2M7"
+   }
+  ],
+  "deezer": [
+   {
+    "title": "Underneath the Tree",
+    "artist": "Kelly Clarkson",
+    "rank": 975986
+   },
+   {
+    "title": "Alone",
+    "artist": "Heart",
+    "rank": 692811
+   },
+   {
+    "title": "Alone",
+    "artist": "Alan Walker",
+    "rank": 757157
+   },
+   {
+    "title": "Alone",
+    "artist": "Marshmello",
+    "rank": 686353
+   },
+   {
+    "title": "Alone",
+    "artist": "Burna Boy",
+    "rank": 727391
+   },
+   {
+    "title": "Alone",
+    "artist": "Mason Trent",
+    "rank": 422278
+   },
+   {
+    "title": "Alone Again (Naturally)",
+    "artist": "Gilbert O'Sullivan",
+    "rank": 692556
+   },
+   {
+    "title": "Alone, Pt. II",
+    "artist": "Alan Walker",
+    "rank": 771060
+   },
+   {
+    "title": "Alone",
+    "artist": "I Prevail",
+    "rank": 431076
+   },
+   {
+    "title": "Alone",
+    "artist": "Bee Gees",
+    "rank": 599938
+   },
+   {
+    "title": "Alone (Live in Berlin 2022)",
+    "artist": "The Cure",
+    "rank": 480091
+   },
+   {
+    "title": "Alone",
+    "artist": "Bullet For My Valentine",
+    "rank": 450487
+   },
+   {
+    "title": "Alone",
+    "artist": "Selah Sue",
+    "rank": 664679
+   },
+   {
+    "title": "Alone",
+    "artist": "Lasgo",
+    "rank": 520061
+   },
+   {
+    "title": "Alone (Acoustic)",
+    "artist": "Nico Collins",
+    "rank": 305717
+   },
+   {
+    "title": "Alone",
+    "artist": "Kim Petras",
+    "rank": 482417
+   },
+   {
+    "title": "Alone",
+    "artist": "Doja Cat",
+    "rank": 449049
+   },
+   {
+    "title": "Alone (Remastered 2000)",
+    "artist": "Heart",
+    "rank": 440213
+   },
+   {
+    "title": "Alone",
+    "artist": "Céline Dion",
+    "rank": 489831
+   },
+   {
+    "title": "Alone",
+    "artist": "Petit Biscuit",
+    "rank": 567063
+   },
+   {
+    "title": "Alone",
+    "artist": "The Cure",
+    "rank": 582106
+   },
+   {
+    "title": "Alone (Sped up Edit)",
+    "artist": "cold suhou",
+    "rank": 210399
+   },
+   {
+    "title": "Alone",
+    "artist": "cold suhou",
+    "rank": 216822
+   },
+   {
+    "title": "Alone",
+    "artist": "SADEYEZ",
+    "rank": 412995
+   },
+   {
+    "title": "Style (House)",
+    "artist": "Lønely",
+    "rank": 490559
    }
   ]
  }
