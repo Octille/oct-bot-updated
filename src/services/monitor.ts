@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Status, type Client } from 'discord.js';
 import { env } from '../config/env';
 import { logError, logInfo } from '../lib/logger';
+import { youtubeTrouble } from '../music/youtube';
 
 /**
  * Health and alerts (PLAN.md §13.4). `/health` (on the audio and webhook servers) says whether the bot
@@ -34,7 +35,10 @@ export function healthy(client = getClient?.()): boolean {
 /** The /health answer: 200 when connected, 503 otherwise. */
 export function healthResponse(): { status: number; body: string } {
   const client = getClient?.();
-  return healthy(client) ? { status: 200, body: `ok ${client!.guilds.cache.size} servers, ping ${client!.ws.ping}ms` } : { status: 503, body: 'not connected to Discord' };
+  if (!healthy(client)) return { status: 503, body: 'not connected to Discord' };
+  // Still up (200): music falls back to SoundCloud, but an uptime monitor can look for this text
+  const yt = youtubeTrouble() ? ' · YouTube is having trouble' : '';
+  return { status: 200, body: `ok ${client!.guilds.cache.size} servers, ping ${client!.ws.ping}ms${yt}` };
 }
 
 /** Posts an alert to ALERT_WEBHOOK_URL (if set). Never throws. */

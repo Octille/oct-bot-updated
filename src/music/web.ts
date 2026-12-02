@@ -8,7 +8,7 @@ import { back, cycleLoop, setVolume, shuffle, skip, stop, togglePause } from './
 import { recentHistory } from './history';
 import { lavalink, leaveCheck, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
 import { escapeTitle, formatTime } from './panel';
-import { enqueue, resolveQuery } from './play';
+import { enqueue, NotOriginalError, resolveQuery } from './play';
 import { suggest } from './suggest';
 
 /**
@@ -171,10 +171,21 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
       break;
     }
     case 'add': {
-      const found = await resolveQuery(p, action.query, user);
+      let found;
+      try {
+        found = await resolveQuery(p, action.query, user);
+      } catch (err) {
+        // No original anywhere: the dashboard has no "pick a version" buttons, so name them instead
+        if (err instanceof NotOriginalError) {
+          const names = err.choices.map((c) => `"${c.track.info.title}"`).join(', ');
+          throw new UserError(`Couldn't find the original of ${err.songLabel.replace(/\*\*/g, '')}.${names ? ` Closest versions: ${names}. Use /play in Discord to pick one, or try another search.` : ' Try another search.'}`);
+        }
+        throw err;
+      }
       await enqueue(p, found);
       const first = found.tracks[0]!;
-      did = found.tracks.length > 1 ? `added ${found.tracks.length} tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}` : `added **${escapeTitle(first.info.title)}**`;
+      const missing = found.skipped ? ` (${found.skipped} song${found.skipped === 1 ? '' : 's'} couldn't be found)` : '';
+      did = found.tracks.length > 1 ? `added ${found.tracks.length} tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}${missing}` : `added **${escapeTitle(first.info.title)}**`;
       break;
     }
     case 'requeue': {

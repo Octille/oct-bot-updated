@@ -9,7 +9,8 @@ import { settingsHandler } from './settings';
 import { voteHandler } from './vote';
 import { feedbackHandler } from './feedback';
 import { winterHandler } from './winter';
+import { musicPickHandler } from './musicPick';
 import { ttsPanelHandler } from './tts';
 
 /** Persistent component handlers (menus, hub, next-step buttons; role panels, drops). */
-export const components: ComponentHandler[] = [...uiHandlers, catchHandler, remindersHandler, dropHandler, musicPanelHandler, ttsPanelHandler, rolePanelHandler, settingsHandler, voteHandler, feedbackHandler, winterHandler];
+export const components: ComponentHandler[] = [...uiHandlers, catchHandler, remindersHandler, dropHandler, musicPanelHandler, ttsPanelHandler, rolePanelHandler, settingsHandler, voteHandler, feedbackHandler, winterHandler, musicPickHandler];

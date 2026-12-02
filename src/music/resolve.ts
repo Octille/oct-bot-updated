@@ -1,6 +1,8 @@
 import type { Track } from 'lavalink-client';
-import { isPreviewOnly, mainArtist, matchRules, pickMatch, rankSearch, type MatchQuality, type SongInfo } from './sources';
-import { noteYouTubeError, youtubeUsable } from './youtube';
+import { isPreviewOnly, mainArtist, matchRules, rankSearch, type MatchQuality, type SongInfo } from './sources';
+import { closestVersions, strictPick } from './strict';
+import { noteLookup } from '../services/commandStats';
+import { noteYouTubeError, noteYouTubeSearchOk, youtubeUsable } from './youtube';
 
 /**
  * Turns a song (from Spotify/Apple, or typed text) into something playable: YouTube Music first
@@ -30,40 +32,75 @@ function tag(track: Track, song: SongInfo, link?: string): Track {
 
 export const matchData = (t: Track): MatchData | undefined => (t.userData as { match?: MatchData } | undefined)?.match;
 
-async function youtubeSearch(search: Searcher, query: string): Promise<Track[] | null> {
+async function youtubeSearch(search: Searcher, query: string, source: string = YTM): Promise<Track[] | null> {
   if (!youtubeUsable()) return null;
-  const res = await search(query, YTM);
+  const res = await search(query, source);
   if (res.failure === 'source') {
-    noteYouTubeError(res.error ?? 'search failed');
+    noteYouTubeError(res.error ?? 'search failed', Date.now(), 'search');
     return null;
   }
+  if (!res.failure) noteYouTubeSearchOk();
   return res.failure ? null : playable(res.tracks);
 }
 
-/**
- * A song on YouTube Music, else SoundCloud. By ISRC first (exact matches only), then artist and
- * title: takes YouTube's exact or close match; otherwise
- * SoundCloud's best (any quality); otherwise YouTube's loose one. Null when nothing names the
- * artist; 'client' when Lavalink is unreachable. `link`: shown to players instead of a YouTube URL.
- */
-export async function findSong(search: Searcher, song: SongInfo, link?: string, opts: { youtube?: boolean } = {}): Promise<{ track: Track; quality: MatchQuality } | null | 'client'> {
-  const query = `${mainArtist(song.author)} ${song.title}`;
-  // 1. The ISRC (Spotify tracks have one) finds that exact recording; still checked on title, artist and length
-  if (song.isrc && opts.youtube !== false) {
-    const byIsrc = await youtubeSearch(search, `"${song.isrc}"`);
-    const hit = byIsrc ? pickMatch(song, byIsrc) : null;
-    if (hit?.quality === 'exact') return { track: tag(hit.track, song, link), quality: 'exact' };
-  }
-  // 2. Artist + title (+ length within ±3 s), YouTube Music first
-  const yt = opts.youtube === false ? null : await youtubeSearch(search, query);
-  const ytPick = yt ? pickMatch(song, yt) : null;
-  if (ytPick && ytPick.quality !== 'loose') return { track: tag(ytPick.track, song, link), quality: ytPick.quality };
+/** Where a matched track came from (for the closest-version buttons and the daily lookup counts). */
+export type MatchSource = 'isrc' | 'ytmusic' | 'youtube' | 'soundcloud';
+export const YT = 'ytsearch';
 
+export interface Lookup {
+  /** The song itself, or null when no upload passed the strict rules (music/strict.ts). */
+  match: { track: Track; source: MatchSource } | null;
+  /** When there's no match: the closest versions (remixes, live takes…), for the user to pick from. */
+  closest: { track: Track; source: MatchSource }[];
+  /** Lavalink itself couldn't be reached. */
+  unreachable: boolean;
+}
+
+/**
+ * A song, strictly: its ISRC on YouTube Music, then "artist title" on YouTube Music, then YouTube,
+ * then SoundCloud. A result counts only if it's the same song (same title, one of the artists, ±7 s,
+ * no version nobody asked for: strict.ts). Nothing else is ever played silently: when no source has
+ * it, the closest versions come back for the user to choose. `asked`: what the user typed (so a
+ * search for "... remix" may get a remix).
+ */
+export async function lookupSong(search: Searcher, song: SongInfo, link?: string, opts: { youtube?: boolean; asked?: string } = {}): Promise<Lookup> {
+  const asked = opts.asked ?? '';
+  const query = `${mainArtist(song.author)} ${song.title}`;
+  const pool: { track: Track; source: MatchSource }[] = [];
+  const found = (track: Track, source: MatchSource): Lookup => {
+    noteLookup(source);
+    return { match: { track: tag(track, song, link), source }, closest: [], unreachable: false };
+  };
+  const steps: { source: MatchSource; run: () => Promise<Track[] | null> }[] = [];
+  if (opts.youtube !== false) {
+    if (song.isrc) steps.push({ source: 'isrc', run: () => youtubeSearch(search, `"${song.isrc}"`, YTM) });
+    steps.push({ source: 'ytmusic', run: () => youtubeSearch(search, query, YTM) });
+    steps.push({ source: 'youtube', run: () => youtubeSearch(search, query, YT) });
+  }
+  let unreachable = false;
+  for (const step of steps) {
+    const tracks = await step.run();
+    if (!tracks) continue;
+    const hit = strictPick(song, tracks, asked);
+    if (hit) return found(hit, step.source);
+    pool.push(...tracks.map((track) => ({ track, source: step.source })));
+  }
   const sc = await search(query, SC_MATCH);
-  if (sc.failure === 'client') return 'client';
-  const scPick = sc.failure ? null : pickMatch(song, playable(sc.tracks));
-  const pick = scPick ?? ytPick;
-  return pick ? { track: tag(pick.track, song, link), quality: pick.quality } : null;
+  if (sc.failure === 'client') unreachable = true;
+  const scTracks = sc.failure ? [] : playable(sc.tracks);
+  const scHit = strictPick(song, scTracks, asked);
+  if (scHit) return found(scHit, 'soundcloud');
+  pool.push(...scTracks.map((track) => ({ track, source: 'soundcloud' as const })));
+  noteLookup('none');
+  const closest = closestVersions(song, pool.map((p) => p.track)).map((t) => ({ track: tag(t, song, link), source: pool.find((p) => p.track === t)!.source }));
+  return { match: null, closest, unreachable: unreachable && !pool.length };
+}
+
+/** The song itself or null (or 'client' when Lavalink is unreachable). For callers that never offer choices (the playback fallback). */
+export async function findSong(search: Searcher, song: SongInfo, link?: string, opts: { youtube?: boolean; asked?: string } = {}): Promise<{ track: Track; quality: MatchQuality } | null | 'client'> {
+  const r = await lookupSong(search, song, link, opts);
+  if (r.match) return { track: r.match.track, quality: 'exact' };
+  return r.unreachable ? 'client' : null;
 }
 
 /** Typed text without Spotify: YouTube Music's best-ranked result, else SoundCloud's. 'client' / 'source' when both fail. */

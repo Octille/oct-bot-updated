@@ -1,11 +1,10 @@
-import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
-import { lavalink, leaveCheck, nodeReady, startPlayer, voiceCheck } from '../../music/manager';
-import { MUSIC_DOWN, enqueue, resolveQuery, search, type Found } from '../../music/play';
-import { exitTts } from '../../tts/mode';
-import { modeOf } from '../../tts/state';
+import { MUSIC_DOWN, NotOriginalError, enqueue, resolveQuery, search, type Found } from '../../music/play';
+import { leaveTtsFor, musicPreflight, playerFor } from '../../music/preflight';
+import { pickView } from '../../components/musicPick';
 import { env } from '../../config/env';
 import { NO_SPOTIFY, NO_YOUTUBE, SUPPORTED, classifyQuery, isAudioAttachment, mirrorService, resolvesPublic } from '../../music/sources';
 
@@ -33,28 +32,14 @@ export default defineCommand({
     if (kind === 'unsafe' || (kind === 'direct' && !(await resolvesPublic(query)))) throw new UserError(`That link can't be played. Links must be public https addresses. ${SUPPORTED}`);
     if (file && !isAudioAttachment(file)) throw new UserError('That file isn\'t audio. Upload an mp3, ogg, wav, flac or m4a file.');
 
-    const manager = lavalink();
-    if (!manager || !nodeReady()) throw new UserError(MUSIC_DOWN);
     const member = interaction.member as GuildMember;
-    const problem = voiceCheck(member, manager.getPlayer(interaction.guildId!));
-    if (problem) throw new UserError(problem);
-    // In TTS mode, switching to music follows the /leave rule
-    const current = manager.getPlayer(interaction.guildId!);
-    const fromTts = !!current?.connected && modeOf(current) === 'tts';
-    if (fromTts) {
-      const blocked = leaveCheck(client, member, current!, 'switch me to music');
-      if (blocked) throw new UserError(blocked);
-    }
-    const channel = member.voice.channel!;
-    const me = interaction.guild!.members.me;
-    const perms = me ? channel.permissionsFor(me) : null;
-    if (!perms?.has(PermissionFlagsBits.Connect) || !perms.has(PermissionFlagsBits.Speak)) throw new UserError(`I need permission to connect and speak in <#${channel.id}>.`);
+    // In TTS mode, switching to music follows the /leave rule (music/preflight.ts)
+    const { fromTts } = musicPreflight(client, member, interaction.guild!);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    const existing = manager.getPlayer(interaction.guildId!);
-    const player = existing ?? startPlayer(manager, interaction.guildId!, channel.id, interaction.channelId, interaction.user.id);
+    const { player, created } = playerFor(member, interaction.guild!, interaction.channelId);
     // Only a player this command created (and that never played) is dropped when nothing can be played: a /join stays
-    const dropIfIdle = () => (!existing && !player.queue.current && !player.queue.tracks.length ? player.destroy('nothing to play').catch(() => undefined) : undefined);
+    const dropIfIdle = () => (created && !player.queue.current && !player.queue.tracks.length ? player.destroy('nothing to play').catch(() => undefined) : undefined);
 
     let found: Found;
     try {
@@ -72,14 +57,13 @@ export default defineCommand({
       }
     } catch (err) {
       await dropIfIdle();
+      // The original isn't anywhere: offer the closest versions instead of playing one
+      if (err instanceof NotOriginalError && err.choices.length) return interaction.editReply(pickView(err, interaction.user.id, interaction.guildId!));
       throw err;
     }
 
     // Found something to play: TTS mode ends (only now, so a failed search leaves TTS running)
-    if (fromTts && modeOf(player) === 'tts') {
-      await exitTts(client, player, 'Switched to music.');
-      player.setData('startedBy', interaction.user.id);
-    }
+    await leaveTtsFor(client, player, interaction.user.id, fromTts);
     const result = await enqueue(player, found).catch(async (err: unknown) => {
       await dropIfIdle();
       throw err;

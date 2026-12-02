@@ -7,8 +7,8 @@ import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
 import { logError, logInfo } from '../lib/logger';
 import { escapeTitle, formatTime, linkedTitle } from './panel';
-import { findSong, findText, YTM, type Searcher } from './resolve';
-import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from './sources';
+import { findText, lookupSong, YTM, type MatchSource, type Searcher } from './resolve';
+import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type SongInfo } from './sources';
 import { fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
 import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './suggest';
 
@@ -21,8 +21,18 @@ import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './
 /** `note`: shown under the reply (e.g. the original wasn't found). */
 export type Found = { tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string };
 
-const NOT_ORIGINAL = "Couldn't find the original; playing the closest version.";
-const unavailable = (song: { info: { title: string; author: string } }) => `**${escapeTitle(song.info.title)}** by ${escapeTitle(song.info.author)} isn't available here. Try another version from the suggestions.`;
+/**
+ * The original song isn't on any source (music/strict.ts): nothing is played. Carries the closest
+ * versions so /play can offer them as buttons (the dashboard shows the message only).
+ */
+export class NotOriginalError extends UserError {
+  constructor(readonly songLabel: string, readonly choices: { track: Track; source: MatchSource }[]) {
+    super(`Couldn't find the original of **${songLabel}**.${choices.length ? ' Pick one of the closest versions below, or try another search.' : ' Try another search.'}`);
+  }
+}
+
+/** The song's own words for messages: "F.N by Lil Tjay". */
+const label = (song: { title: string; author: string }) => `${escapeTitle(song.title)} by ${escapeTitle(song.author)}`;
 
 export const MUSIC_DOWN = 'Music is unavailable right now. Try again in a minute.';
 
@@ -93,11 +103,7 @@ export async function topResult(player: Player, query: string, user: User): Prom
     // The same order as the suggestions: Spotify re-ranked by popularity
     const song = (await spotifySongs(query, { deadlineMs: 6_000, log: true }))[0];
     if (song) {
-      const m = await findSong(searcher(player, user), song.info, spotifyLink(song));
-      if (m === 'client') throw new UserError(MUSIC_DOWN);
-      // Nothing names the artist: say so rather than play a random song with the same title
-      if (m === null) throw new UserError(unavailable(song));
-      return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
+      return { tracks: [await single(player, user, song.info, spotifyLink(song), query)] };
     }
   }
   if (spotifyEnabled()) logInfo('music ranking', 'Spotify found nothing in time for a search; searching YouTube Music / SoundCloud');
@@ -115,10 +121,15 @@ export async function topResult(player: Player, query: string, user: User): Prom
 async function fromParsed(player: Player, song: SongInfo, user: User): Promise<Found> {
   const onSpotify = spotifyEnabled() ? pickMatch(song, await spotifySongs(`${song.title} ${song.author}`, { deadlineMs: 6_000 })) : null;
   const target = onSpotify && onSpotify.quality !== 'loose' ? onSpotify.track : null;
-  const m = await findSong(searcher(player, user), target?.info ?? song, target ? spotifyLink(target) : undefined);
-  if (m === 'client') throw new UserError(MUSIC_DOWN);
-  if (m === null) throw new UserError(unavailable({ info: song }));
-  return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
+  return { tracks: [await single(player, user, target?.info ?? song, target ? spotifyLink(target) : undefined, song.title)] };
+}
+
+/** One song, strictly: the original, or a NotOriginalError with the closest versions to pick from. */
+async function single(player: Player, user: User, song: SongInfo, link: string | undefined, asked: string): Promise<Track> {
+  const r = await lookupSong(searcher(player, user), song, link, { asked });
+  if (r.match) return r.match.track;
+  if (r.unreachable) throw new UserError(MUSIC_DOWN);
+  throw new NotOriginalError(label(song), r.closest);
 }
 
 /**
@@ -138,7 +149,7 @@ export async function enqueue(player: Player, found: Found) {
   const first = toAdd[0]!;
   const notes = [
     found.note ?? null,
-    found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} had no good match and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
+    found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} couldn't be found (no original on any source) and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
     found.total && found.total > sourceRules.maxMatchedTracks ? `Only the first ${sourceRules.maxMatchedTracks} songs are matched.` : null,
     toAdd.length < found.tracks.length ? `The queue holds ${musicRules.maxQueue}.` : null,
   ].filter(Boolean);
@@ -153,9 +164,9 @@ export async function enqueue(player: Player, found: Found) {
 const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots read private playlists, so try a public one (Spotify-made playlists like Today's Top Hits work too).";
 
 /**
- * Spotify / Apple Music: read the songs, then find each one on YouTube Music or SoundCloud. A single
- * song (a link or a picked suggestion) plays the closest version when the original isn't there, with
- * a note; in a playlist or album, songs without a title-and-artist match are skipped. Spotify
+ * Spotify / Apple Music: read the songs, then find each one strictly (music/strict.ts). A single song
+ * whose original isn't anywhere offers the closest versions to pick from (NotOriginalError); in a
+ * playlist or album, those songs are skipped and counted. Spotify
  * playlists and albums are read from Spotify's embed page (spotifyEmbed.ts); everything else through Lavalink.
  */
 export async function fromMirror(player: Player, url: string, user: User): Promise<Found> {
@@ -184,15 +195,12 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
   }
   const total = songs.length;
   songs = songs.slice(0, sourceRules.maxMatchedTracks);
-  const single = songs.length === 1 && !name;
-  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => findSong(searcher(player, user), song.info, song.link));
-  if (results.every((r) => r === 'client')) throw new UserError(MUSIC_DOWN);
-  const matches = results.filter((r): r is { track: Track; quality: MatchQuality } => !!r && typeof r === 'object' && (single || r.quality !== 'loose'));
-  if (!matches.length) {
-    throw new UserError(single ? unavailable(songs[0]!) : `Couldn't find good matches for the songs in that ${service} link.`);
-  }
-  const note = single && matches[0]!.quality !== 'exact' ? NOT_ORIGINAL : undefined;
-  return { tracks: matches.map((m) => m.track), name, skipped: songs.length - matches.length, total, note };
+  if (songs.length === 1 && !name) return { tracks: [await single(player, user, songs[0]!.info, songs[0]!.link, songs[0]!.info.title)] };
+  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => lookupSong(searcher(player, user), song.info, song.link, { asked: song.info.title }));
+  if (results.every((r) => r.unreachable)) throw new UserError(MUSIC_DOWN);
+  const matches = results.flatMap((r) => (r.match ? [r.match.track] : []));
+  if (!matches.length) throw new UserError(`Couldn't find the original of any song in that ${service} link.`);
+  return { tracks: matches, name, skipped: songs.length - matches.length, total };
 }
 
 /**

@@ -8,7 +8,7 @@ import { getItem, itemLabel } from '../../content/items';
 import { itemChoices } from '../../services/items';
 import { ecoGive, ecoLog, ecoReset, ecoTake } from '../../services/ecoAdmin';
 import { coinFlows, dailyFlows, moneySupply, supplyHistory } from '../../services/ecoStats';
-import { commandUsage } from '../../services/commandStats';
+import { commandUsage, lookupCounts } from '../../services/commandStats';
 import { capacityOf } from '../../services/economy';
 
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${coins(Math.abs(n))}`;
@@ -90,7 +90,7 @@ export default defineCommand({
     // stats
     const days = interaction.options.getInteger('days') ?? 7;
     const since = new Date(Date.now() - days * 86_400_000);
-    const [flows, perDay, supply, history, usage] = await Promise.all([coinFlows(since), dailyFlows(Math.min(days, 14)), moneySupply(), supplyHistory(Math.min(days, 14)), commandUsage(days)]);
+    const [flows, perDay, supply, history, usage, lookups] = await Promise.all([coinFlows(since), dailyFlows(Math.min(days, 14)), moneySupply(), supplyHistory(Math.min(days, 14)), commandUsage(days), lookupCounts(days)]);
     const top = (sign: 1 | -1) => flows.bySource.filter((f) => Math.sign(f.net) === sign).slice(0, 8).map((f) => `\`${f.source}\` ${coins(Math.abs(f.net))}`).join('\n') || '—';
     const period = days === 1 ? '24 hours' : `${days} days`;
     const e = embed('utility').setTitle(`${titleIcon('info')} Economy › last ${period}`)
@@ -109,6 +109,11 @@ export default defineCommand({
     e.addFields({
       name: `Commands (${num(totalUses)} uses)`,
       value: usage.length ? usage.slice(0, 20).map((u) => `\`/${u.command}\` ${num(u.uses)}`).join(' · ').slice(0, 1024) : 'No uses counted yet.',
+    });
+    const found = lookups.isrc + lookups.ytmusic + lookups.youtube + lookups.soundcloud;
+    e.addFields({
+      name: `Song lookups (${num(found + lookups.none)})`,
+      value: `Original found: ${num(found)} (ISRC ${num(lookups.isrc)} · YouTube Music ${num(lookups.ytmusic)} · YouTube ${num(lookups.youtube)} · SoundCloud ${num(lookups.soundcloud)})\nNot found, closest versions offered: ${num(lookups.none)}`,
     });
     return interaction.editReply({ embeds: [e] });
   },

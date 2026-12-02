@@ -239,7 +239,7 @@ export function startVoteWebhook(getClient: () => Client, onVote: (userId: strin
     if (req.method === 'GET' && req.url === '/health') {
       if (!limiter.allow(ip)) return void res.writeHead(429).end();
       const h = healthResponse();
-      return void res.writeHead(h.status, { 'content-type': 'text/plain' }).end(h.status === 200 ? 'ok' : 'down');
+      return void res.writeHead(h.status, { 'content-type': 'text/plain' }).end(h.status === 200 ? (h.body.includes('YouTube') ? 'ok · YouTube is having trouble' : 'ok') : 'down');
     }
     if (req.method !== 'POST' || req.url !== '/topgg') return void res.writeHead(404).end();
     if (!limiter.allow(ip)) return void res.writeHead(429).end();
