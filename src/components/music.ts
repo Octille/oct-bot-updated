@@ -19,7 +19,7 @@ import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
 import { back, cycleLoop, parsePosition, setVolume, shuffle, skip, stop, togglePause } from '../music/actions';
-import { isCurrentPanel, lavalink, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
+import { isCurrentPanel, lavalink, leaveCheck, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
 import { controlsView, formatTime, nowPlayingPanel, panelState, queuePage } from '../music/panel';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
@@ -59,7 +59,7 @@ async function queueView(interaction: ButtonInteraction, player: Player, page: n
 
 /**
  * Now-playing panel buttons `mp:*:<action>`, the private controls `mp:*:c:<action>` and the seek
- * modal `mp:*:seek`. Anyone in the bot's voice channel can use them.
+ * modal `mp:*:seek`. Anyone in the bot's voice channel can use them; Stop follows the /leave rule.
  */
 export const musicPanelHandler = defineComponent({
   prefix: 'mp',
@@ -95,7 +95,8 @@ export const musicPanelHandler = defineComponent({
       await stripPanelButtons(interaction);
       return;
     }
-    const problem = voiceCheck(interaction.member as GuildMember, player);
+    // Stop makes the bot leave: the same rule as /leave
+    const problem = act === 'stop' ? leaveCheck(client, interaction.member as GuildMember, player) : voiceCheck(interaction.member as GuildMember, player);
     if (problem) throw new UserError(problem);
 
     if (act === 'controls') {

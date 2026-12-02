@@ -287,6 +287,17 @@ export function leaveBlocker(o: { userId: string; startedBy: string | undefined;
   return 'Only the person who started the music, someone alone with me, or a member with Manage Channels can make me leave.';
 }
 
+/** The /leave rule for a member and the server's player: null when they may stop the music and make the bot leave. */
+export function leaveCheck(client: Client, member: GuildMember, player: Player): string | null {
+  return leaveBlocker({
+    userId: member.id,
+    startedBy: player.getData<string>('startedBy'),
+    manageChannels: member.permissions.has(PermissionFlagsBits.ManageChannels),
+    inBotChannel: !!player.voiceChannelId && member.voice.channelId === player.voiceChannelId,
+    listeners: listenersFor(client, player) ?? 0,
+  });
+}
+
 /** A voice state as far as listeners go: who, where, and whether it's a bot (null when unknown). */
 export interface VoiceSeat { id: string; channelId: string | null; bot: boolean | null }
 

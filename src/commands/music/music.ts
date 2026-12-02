@@ -8,7 +8,7 @@ import { icon, titleIcon } from '../../lib/icons';
 import { logError } from '../../lib/logger';
 import { button, rows } from '../../lib/ui';
 import { cycleLoop, parsePosition, setVolume, shuffle, skip, stop, togglePause } from '../../music/actions';
-import { lavalink, nodeReady, refreshPanel, voiceCheck } from '../../music/manager';
+import { lavalink, leaveCheck, nodeReady, refreshPanel, voiceCheck } from '../../music/manager';
 import { escapeTitle, formatTime, linkedTitle, queuePage } from '../../music/panel';
 
 export default defineCommand({
@@ -65,7 +65,8 @@ export default defineCommand({
       return reply(`**${linkedTitle(t)}**\n${t.info.author} · ${formatTime(player!.position)} / ${formatTime(t.info.duration)} · volume ${player!.volume}%`);
     }
 
-    const problem = voiceCheck(interaction.member as GuildMember, player);
+    // Stopping makes the bot leave: the same rule as /leave
+    const problem = sub === 'stop' ? leaveCheck(client, interaction.member as GuildMember, player!) : voiceCheck(interaction.member as GuildMember, player);
     if (problem) throw new UserError(problem);
     const p = player!;
     let text: string;
