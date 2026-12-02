@@ -323,7 +323,7 @@ Songs play from YouTube Music behind the scenes; SoundCloud is the backup. YouTu
   - it fails to start;
   - it starts 3 times within 15 minutes (a crash loop: Docker keeps restarting it).
 - **External uptime check (free):** these catch a dead VM, which the bot can't report itself.
-  - [UptimeRobot](https://uptimerobot.com) (free plan, 5-minute checks): **New monitor → HTTP(s)**, URL `http://34.0.43.199:8093/health`. It answers `ok` while the bot is connected to Discord, and `down` (503) when it isn't.
+  - [UptimeRobot](https://uptimerobot.com) (free plan, 5-minute checks): **New monitor → HTTP(s)**, URL `https://api.octbot.xyz/health`. It answers `ok` while the bot is connected to Discord, and `down` (503) when it isn't.
   - Add an alert contact: email, or the Discord webhook through UptimeRobot's Discord integration.
   - [Better Stack](https://betterstack.com/uptime) works the same way.
 

@@ -11,7 +11,7 @@ import { rows } from '../src/game/income';
 import { User } from '../src/models/User';
 import { MemberLevel } from '../src/models/MemberLevel';
 import { createHmac } from 'node:crypto';
-import { authorized, creditVote, parseWebhook, RateLimiter, signatureValid, VoteParty } from '../src/services/votes';
+import { authorized, clientIp, creditVote, parseWebhook, RateLimiter, signatureValid, VoteParty } from '../src/services/votes';
 import { voteButton } from '../src/ui/vote';
 
 const DAY = 86_400_000;
@@ -138,6 +138,12 @@ describe('the webhook', () => {
     expect(authorized('x', '')).toBe(false);
   });
 
+  it('rate limits by the caller\'s real IP (first in X-Forwarded-For, set by Caddy)', () => {
+    expect(clientIp('203.0.113.7, 172.18.0.5', '172.18.0.5')).toBe('203.0.113.7');
+    expect(clientIp(undefined, '172.18.0.5')).toBe('172.18.0.5');
+    expect(clientIp(['198.51.100.2'], undefined)).toBe('198.51.100.2');
+  });
+
   it('rate-limits per IP per minute', () => {
     const l = new RateLimiter(2);
     expect([l.allow('a', 0), l.allow('a', 1), l.allow('a', 2), l.allow('b', 3)]).toEqual([true, true, false, true]);
@@ -178,13 +184,16 @@ describe('crediting votes (database)', () => {
   });
 
   it('a server vote party pays every active player there once a week', async () => {
+    // A fixed Monday 00:00 UTC, so the 4.5 days of votes stay in one party week whatever day the test runs
+    const MONDAY = Date.parse('2026-12-07T00:00:00Z');
     const players = ['100000000000000011', '100000000000000012', '100000000000000013'];
     for (const id of players) {
       await User.create({ _id: id, createdAt: OLD });
-      await MemberLevel.create({ guildId: 'g1', userId: id, xp: 10 });
+      // Active that week: dated on the Monday the votes start
+      await MemberLevel.collection.insertOne({ guildId: 'g1', userId: id, xp: 10, createdAt: new Date(MONDAY), updatedAt: new Date(MONDAY) } as never);
     }
     // 3 active players → target 10 votes: 10 votes from one player over 5 days
-    let t = Date.now();
+    let t = MONDAY;
     for (let i = 0; i < 10; i++, t += 12 * 3_600_000 + 1) await creditVote(null, players[0]!, { via: 'webhook', weekend: false }, new Date(t));
     await new Promise((r) => setTimeout(r, 200));
     const party = await VoteParty.findOne({ guildId: 'g1' }).lean();

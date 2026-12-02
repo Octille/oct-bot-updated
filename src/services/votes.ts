@@ -198,6 +198,15 @@ export function parseWebhook(body: unknown): ParsedWebhook {
   return { kind: 'vote', userId: b.user, weekend: typeof b.isWeekend === 'boolean' ? b.isWeekend : null, at: null };
 }
 
+/**
+ * The caller's IP for rate limiting. Requests come through Caddy (the bot's port isn't open to the
+ * internet), which puts the real address first in X-Forwarded-For.
+ */
+export function clientIp(forwarded: string | string[] | undefined, remote: string | undefined): string {
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+  return first || remote || '?';
+}
+
 /** Requests per IP per minute (a few hundred IPs at most: the map is pruned each minute). */
 export class RateLimiter {
   private readonly hits = new Map<string, number>();
@@ -225,7 +234,7 @@ export function startVoteWebhook(getClient: () => Client, onVote: (userId: strin
   if (!secret || server) return;
   const limiter = new RateLimiter(voteRules.webhookPerMinute);
   server = createServer((req, res) => {
-    const ip = req.socket.remoteAddress ?? '?';
+    const ip = clientIp(req.headers['x-forwarded-for'], req.socket.remoteAddress);
     // For an external uptime monitor (the only open port); says nothing beyond up or down
     if (req.method === 'GET' && req.url === '/health') {
       if (!limiter.allow(ip)) return void res.writeHead(429).end();

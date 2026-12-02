@@ -31,9 +31,6 @@ services:
       tts-engine: { condition: service_started }
       mongo: { condition: service_healthy, required: false }
     networks: [default, tts]
-    # top.gg vote webhook (docs/TOPGG.md): the only port open to the internet; the bot checks the
-    # Authorization secret (TOPGG_WEBHOOK_AUTH in .env) and rate-limits. Without the secret it doesn't listen.
-    ports: ["8093:8093"]
     # Connected to Discord? (services/monitor.ts; /health on the internal audio server)
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
@@ -41,6 +38,20 @@ services:
       timeout: 10s
       start_period: 90s
       retries: 4
+    logging: *logging
+
+  # https for the public endpoints (deploy/Caddyfile): https://api.octbot.xyz/topgg (top.gg votes) and /health.
+  # Ports 80 and 443 are the only ones open; Caddy gets and renews the Let's Encrypt certificate itself.
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      bot: { condition: service_started }
     logging: *logging
 
   # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet
@@ -133,6 +144,9 @@ services:
 
 volumes:
   mongo-data:
+  # Caddy's certificates and account (keep: re-issuing too often hits Let's Encrypt's limits)
+  caddy-data:
+  caddy-config:
 
 networks:
   # Bot ↔ tts-engine only, with no route to the internet

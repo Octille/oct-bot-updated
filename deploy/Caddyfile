@@ -1,0 +1,21 @@
+# Caddy (docker-compose.yml): https for the public endpoints, certificates from Let's Encrypt automatically.
+# The bot itself isn't reachable from the internet; only these two paths are passed to it.
+{
+	email octbotdiscord@gmail.com
+}
+
+api.octbot.xyz {
+	# top.gg vote webhook (docs/TOPGG.md) and the uptime check (docs/DEPLOY.md, Monitoring)
+	@bot path /topgg /health
+	handle @bot {
+		reverse_proxy bot:8093
+	}
+	handle {
+		respond 404
+	}
+	log {
+		output stdout
+		format console
+		level WARN
+	}
+}

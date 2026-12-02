@@ -6,7 +6,7 @@ Vote rewards are in BALANCE.md ("Votes"); code in `content/votes.ts`, `game/vote
 
 ## How votes reach the bot
 
-1. **Webhook (main path).** top.gg POSTs each vote to `http://34.0.43.199:8093/topgg`. The bot accepts both of top.gg's formats with the same secret (`TOPGG_WEBHOOK_AUTH`):
+1. **Webhook (main path).** top.gg POSTs each vote to `https://api.octbot.xyz/topgg`. The bot accepts both of top.gg's formats with the same secret (`TOPGG_WEBHOOK_AUTH`):
    - **v1** (`vote.create`): signed in the `x-topgg-signature` header (HMAC-SHA256 of the timestamp and the raw body; rejected after 5 minutes).
    - **Legacy v0**: the secret itself in the `Authorization` header.
 
@@ -19,12 +19,10 @@ Vote rewards are in BALANCE.md ("Votes"); code in `content/votes.ts`, `game/vote
 
 **On the VM (`.env`):** `TOPGG_WEBHOOK_AUTH` (the webhook secret) and `TOPGG_TOKEN` (the v1 API token from the project's **Integrations & API** settings; v1 tokens are sent as `Bearer`, legacy tokens don't work on v1). Without `TOPGG_WEBHOOK_AUTH`, the bot doesn't listen at all.
 
-**Transport:** port 8093 is open in the Google Cloud firewall (rule `allow-topgg-webhook`, VM tag `topgg-webhook`). The address `34.0.43.199` is the reserved static IP `octbot-ip`, so the URL doesn't change.
-
-A free Cloudflare Tunnel (https, no open port) was considered. A lasting tunnel needs a domain on Cloudflare, which OctBot doesn't have, and quick tunnels get a new URL on every restart, so the firewall rule is used instead. top.gg doesn't publish fixed IPs, so the port is open to all; the signature or secret and the rate limit protect it.
+**Transport:** https through Caddy (`deploy/Caddyfile`, Let's Encrypt certificates, renewed automatically): `https://api.octbot.xyz/topgg`, with `api.octbot.xyz` an A record at Namecheap pointing to the static IP `34.0.43.199` (`octbot-ip`). The Google Cloud firewall opens only ports 80 and 443 (rule `allow-web`, VM tag `web`); the bot's port 8093 is reachable only by Caddy, which passes it `/topgg` and `/health` and nothing else. Caddy sends the caller's address in `X-Forwarded-For`, which the rate limit uses.
 
 **top.gg dashboard** (the project's Webhooks / Integrations & API settings):
-1. **Webhook URL:** `http://34.0.43.199:8093/topgg`
+1. **Webhook URL:** `https://api.octbot.xyz/topgg`
 2. **Secret:**
    - **v1:** top.gg generates the secret; put it in `TOPGG_WEBHOOK_AUTH` on the VM.
    - **Legacy form:** enter the value of `TOPGG_WEBHOOK_AUTH`.
