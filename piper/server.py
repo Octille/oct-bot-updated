@@ -22,6 +22,10 @@ VOICE_DIR = os.environ.get("VOICE_DIR", "/voices")
 DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE", "en_US-ljspeech-medium")
 MAX_CHARS = 400
 MAX_BODY = 4096
+# Silence around each clip: Discord drops the first moment of audio after silence (the first word
+# got cut), and a short tail keeps the last word from being clipped too
+LEAD_SECONDS = 0.35
+TAIL_SECONDS = 0.25
 
 # Every voice baked into the image, loaded once at startup
 VOICES = {
@@ -29,6 +33,24 @@ VOICES = {
     for name in sorted(os.listdir(VOICE_DIR))
     if name.endswith(".onnx")
 }
+
+
+def padded_wav(voice, text):
+    raw = io.BytesIO()
+    with wave.open(raw, "wb") as wav:
+        voice.synthesize_wav(text, wav)
+    raw.seek(0)
+    with wave.open(raw, "rb") as wav:
+        params = wav.getparams()
+        frames = wav.readframes(wav.getnframes())
+    frame_bytes = params.sampwidth * params.nchannels
+    lead = b"\x00" * (int(params.framerate * LEAD_SECONDS) * frame_bytes)
+    tail = b"\x00" * (int(params.framerate * TAIL_SECONDS) * frame_bytes)
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setparams(params)
+        wav.writeframes(lead + frames + tail)
+    return out.getvalue()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -63,10 +85,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(400)
                 return
             voice = VOICES.get(str(data.get("voice"))) or VOICES[DEFAULT_VOICE]
-            out = io.BytesIO()
-            with wave.open(out, "wb") as wav:
-                voice.synthesize_wav(text, wav)
-            self.send(200, out.getvalue(), "audio/wav")
+            self.send(200, padded_wav(voice, text), "audio/wav")
         except Exception as err:  # never log the text
             sys.stderr.write(f"synthesis failed: {type(err).__name__}\n")
             self.send(500)
