@@ -272,7 +272,8 @@ export async function route(client: Client | null, path: string, body: unknown):
       for (const srv of servers as { id: string; status?: unknown }[]) {
         const g = client.guilds.cache.get(srv.id)!;
         const playing = nowPlayingSummary(g);
-        srv.status = playing ? { playing } : setupCounts(setupChecks(g, docs.get(srv.id) ?? new GuildSettings({ _id: srv.id }).toObject()));
+        // Always the checklist's counts and items; plus what's playing when music is on (the website picks the line)
+        srv.status = { ...setupCounts(setupChecks(g, docs.get(srv.id) ?? new GuildSettings({ _id: srv.id }).toObject())), ...(playing ? { playing } : {}) };
       }
       servers.sort((a, b) => a.name.localeCompare(b.name));
       const manageIds = new Set(servers.map((x) => x.id));

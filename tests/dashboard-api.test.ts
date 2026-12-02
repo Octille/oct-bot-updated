@@ -122,7 +122,7 @@ describe('dashboard API', () => {
     expect(code).toBe(200);
     expect(body).toEqual({
       // The status line: nothing playing, so the setup checklist's counts (nothing set up yet)
-      servers: [{ id: GUILD, name: 'Octopolis', icon: null, status: { problems: 0, toSetUp: 4 } }],
+      servers: [{ id: GUILD, name: 'Octopolis', icon: null, status: { problems: 0, toSetUp: 4, problemIds: [], todoIds: ['modlog', 'rewards', 'drops', 'events'] } }],
       // OctBot is in OTHER but the user can't manage it there: the music page only
       musicOnly: [{ id: OTHER, name: 'Elsewhere', icon: null }],
       addable: [],

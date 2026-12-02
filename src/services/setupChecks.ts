@@ -91,7 +91,13 @@ export function setupChecks(guild: Guild, s: Settings): SetupItem[] {
   return items;
 }
 
-/** For the server picker: how many problems, and how many things aren't set up. */
-export function setupCounts(items: SetupItem[]): { problems: number; toSetUp: number } {
-  return { problems: items.filter((i) => i.state === 'problem').length, toSetUp: items.filter((i) => i.state === 'todo').length };
+/**
+ * For the server picker's status line: the counts, and which items (the website words them). The
+ * music-player channels (one item per channel) are folded into one 'music-channel'.
+ */
+export function setupCounts(items: SetupItem[]): { problems: number; toSetUp: number; problemIds: string[]; todoIds: string[] } {
+  const ids = (state: SetupItem['state']) => [...new Set(items.filter((i) => i.state === state).map((i) => (i.id.startsWith('music-channel-') ? 'music-channel' : i.id)))];
+  const problemIds = ids('problem');
+  const todoIds = ids('todo');
+  return { problems: problemIds.length, toSetUp: todoIds.length, problemIds, todoIds };
 }

@@ -6,7 +6,7 @@ vi.mock('../src/services/auditLog', async (importOriginal) => ({ ...(await impor
 import { PermissionFlagsBits, PermissionsBitField, type Guild, type GuildMember } from 'discord.js';
 import { applyRewardRoles } from '../src/services/levelAnnounce';
 import { rewardBlocker } from '../src/services/roles';
-import { blockedRewards, setupChecks } from '../src/services/setupChecks';
+import { blockedRewards, setupChecks, setupCounts } from '../src/services/setupChecks';
 import type { LevelSettings } from '../src/services/levels';
 
 const perms = (...p: bigint[]) => new PermissionsBitField(p);
@@ -61,5 +61,16 @@ describe('setup checklist', () => {
       levels: { announce: 'channel', channelId: 'c1', rewards: [{ level: 1, roleId: ADMIN.id }] },
     }));
     expect(s).toMatchObject({ modlog: 'problem', auditlog: 'problem', levelups: 'problem', rewards: 'problem' });
+  });
+
+  it('the picker gets the item ids; music-player channels fold into one', () => {
+    const counts = setupCounts([
+      { id: 'music-channel-1', label: 'Music player channel', state: 'problem', section: 'music' },
+      { id: 'music-channel-2', label: 'Music player channel', state: 'problem', section: 'music' },
+      { id: 'rewards', label: 'Reward roles', state: 'problem', section: 'levels' },
+      { id: 'events', label: 'Weekly events', state: 'todo', section: 'events' },
+      { id: 'modlog', label: 'Mod log', state: 'ok', section: 'moderation' },
+    ]);
+    expect(counts).toEqual({ problems: 2, toSetUp: 1, problemIds: ['music-channel', 'rewards'], todoIds: ['events'] });
   });
 });
