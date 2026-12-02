@@ -13,3 +13,11 @@
 - Self-review money, exploit and migration risks; ask before spawning a reviewer subagent (it costs too many tokens).
 - Read only the section of `PLAN.md` / `BALANCE.md` you need, not the whole file.
 - Batch small fixes into one pass.
+
+## Production VM
+
+- Run VM commands from the laptop: `gcloud compute ssh sainigurkirat111@octbot --command "cd ~/oct-bot-updated && <command>"` (the SSH key passphrase is in the macOS keychain). Use `docker compose exec -T` (no TTY) for commands inside containers.
+- Allowed without asking: reading logs (`docker compose logs --since 30m bot`), `docker compose ps`, `sh deploy/update.sh` (always runs `main`), the global command deploy (`docker compose exec -T bot node dist/deploy-commands.js --global`), `docker compose up -d` after a pushed config change.
+- **Always ask first** before anything destructive: deleting volumes or backups, editing `.env`, restoring the database, `deploy/rollback.sh`, `docker compose down -v`, pruning volumes.
+- Never print or paste secrets from the VM (`.env`, the YouTube refresh token in Lavalink logs).
+
