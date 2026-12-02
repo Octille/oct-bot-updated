@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Track } from 'lavalink-client';
-import { pickMatch } from '../src/music/sources';
+import { coreTitle, pickMatch } from '../src/music/sources';
 import { choiceName, parseSuggestion, rerankByPopularity } from '../src/music/suggest';
 import { findSong, YTM, type Searcher } from '../src/music/resolve';
 import { resetYouTube } from '../src/music/youtube';
@@ -79,6 +79,21 @@ describe('"Lucky - Lucky Twice [3:25]" (our suggestion text, submitted as text)'
   });
 });
 
+describe('titles for matching', () => {
+  it('drop credits and release tags unless they were typed', () => {
+    expect(coreTitle('Fell In Luv (feat. Bryson Tiller)')).toBe('Fell In Luv');
+    expect(coreTitle('Fell In Love (with Ken Carson)')).toBe('Fell In Love');
+    expect(coreTitle('Lose Yourself [ft. Someone]')).toBe('Lose Yourself');
+    expect(coreTitle('Song ft. Other Artist')).toBe('Song');
+    expect(coreTitle('Bohemian Rhapsody - Remastered 2011')).toBe('Bohemian Rhapsody');
+    expect(coreTitle('Closer - Radio Edit')).toBe('Closer');
+    expect(coreTitle('Yellow (Live)')).toBe('Yellow');
+    expect(coreTitle('Fell In Love With a Girl')).toBe('Fell In Love With a Girl');
+    expect(coreTitle('Yellow (Live)', 'yellow live')).toBe('Yellow (Live)');
+    expect(coreTitle('Fell In Luv (feat. Bryson Tiller)', 'fell in luv bryson tiller')).toBe('Fell In Luv (feat. Bryson Tiller)');
+  });
+});
+
 describe('suggestions: popularity first among good matches', () => {
   const popularity = JSON.parse(fixture('spotify-popularity.json')) as Record<string, { spotify: Record<string, unknown>[]; deezer: { title: string; artist: string; rank: number }[] }>;
   const ranked = (q: string) => rerankByPopularity(popularity[q]!.spotify.map(asTrack), popularity[q]!.deezer, q).map((t) => `${t.info.title} - ${t.info.author}`);
@@ -88,6 +103,22 @@ describe('suggestions: popularity first among good matches', () => {
     expect(ranked('blinding')[0]).toBe('Blinding Lights - The Weeknd');
     expect(ranked('alone alan walker')[0]).toBe('Alone - Alan Walker');
     expect(ranked('alone alan walker').indexOf('Alone, Pt. II - Alan Walker')).toBeGreaterThan(0);
+  });
+
+  it('credits and release tags in a title don\'t lose to a bare title (live snapshots, 2026-12-02)', () => {
+    expect(ranked('fell in luv')[0]).toBe('Fell In Luv (feat. Bryson Tiller) - Playboi Carti');
+    expect(ranked('closer')[0]).toBe('Closer - The Chainsmokers');
+    // The most popular "Lucky" and "Alone" on Deezer
+    expect(ranked('lucky')[0]).toBe('Lucky - Jason Mraz');
+    expect(ranked('alone')[0]).toBe('Alone - Alan Walker');
+  });
+
+  it('near-equal popularity is a tie: Spotify\'s order decides', () => {
+    const t = (title: string, author: string) => asTrack({ title, author, duration: 200_000 });
+    const songs = [t('Lucky', 'B'), t('Lucky', 'A')];
+    const pop = (a: number, b: number) => [{ title: 'Lucky', artist: 'A', rank: a }, { title: 'Lucky', artist: 'B', rank: b }];
+    expect(rerankByPopularity(songs, pop(800_000, 790_000), 'lucky').map((x) => x.info.author)).toEqual(['B', 'A']);
+    expect(rerankByPopularity(songs, pop(800_000, 700_000), 'lucky').map((x) => x.info.author)).toEqual(['A', 'B']);
   });
 
   it("results that don't match the words come last, whatever their popularity", () => {

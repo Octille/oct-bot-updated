@@ -9,7 +9,7 @@ import { icon, titleIcon } from '../../lib/icons';
 import { escapeTitle, formatTime, linkedTitle } from '../../music/panel';
 import { lavalink, nodeReady, startPlayer, voiceCheck } from '../../music/manager';
 import { env } from '../../config/env';
-import { logError } from '../../lib/logger';
+import { logError, logInfo } from '../../lib/logger';
 import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isAudioAttachment, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type MatchQuality, type SongInfo } from '../../music/sources';
 import { parseSuggestion, spotifyEnabled, spotifySongs } from '../../music/suggest';
 import { fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from '../../music/spotifyEmbed';
@@ -70,7 +70,7 @@ async function topResult(player: Player, query: string, user: User): Promise<Fou
   if (parsed) return fromParsed(player, parsed, user);
   if (spotifyEnabled()) {
     // The same order as the suggestions: Spotify re-ranked by popularity
-    const song = (await spotifySongs(query, { deadlineMs: 6_000 }))[0];
+    const song = (await spotifySongs(query, { deadlineMs: 6_000, log: true }))[0];
     if (song) {
       const m = await findSong(searcher(player, user), song.info, spotifyLink(song));
       if (m === 'client') throw new UserError(MUSIC_DOWN);
@@ -79,6 +79,7 @@ async function topResult(player: Player, query: string, user: User): Promise<Fou
       return { tracks: [m.track], note: m.quality === 'exact' ? undefined : NOT_ORIGINAL };
     }
   }
+  if (spotifyEnabled()) logInfo('music ranking', `"${query.slice(0, 80)}": Spotify found nothing in time, searching YouTube Music / SoundCloud`);
   const top = await findText(searcher(player, user), query);
   if (top === 'client') throw new UserError(MUSIC_DOWN);
   if (top === 'source') throw new UserError(SEARCH_DOWN);

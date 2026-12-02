@@ -140,6 +140,26 @@ export function normalize(s: string): string {
     .replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Credits in a title: "(feat. X)", "[ft. X]", "(with X)", or a trailing "feat. X". */
+const CREDIT = /\s*[([](?:feat\.?|ft\.?|featuring|with)\s[^)\]]*[)\]]|\s+(?:feat\.?|ft\.?|featuring)\s.*$/gi;
+/** Release tags: "- Remastered 2011", "- Radio Edit", "(Live)", "[2015 Remaster]"… */
+const RELEASE_TAG = /\s+-\s+(?=[^-]*\b(?:remaster(?:ed)?|radio edit|live|single version|album version|mono|stereo)\b)[^-]*$|\s*[([][^)\]]*\b(?:remaster(?:ed)?|radio edit|live|single version|album version)\b[^)\]]*[)\]]/gi;
+
+/**
+ * A song's title for matching what someone typed: without credits ("Fell In Luv (feat. Bryson
+ * Tiller)" → "Fell In Luv") and release tags ("Closer - Live" → "Closer"), unless the query has
+ * those words (someone typing "closer live" wants the live one).
+ */
+export function coreTitle(title: string, query = ''): string {
+  const typed = new Set(normalize(query).split(' '));
+  const keep = (part: string) => {
+    const w = normalize(part).split(' ').filter((x) => x && !['with', 'feat', 'ft', 'featuring'].includes(x));
+    return w.length > 0 && w.every((x) => typed.has(x));
+  };
+  const out = title.replace(CREDIT, (m) => (keep(m) ? m : '')).replace(RELEASE_TAG, (m) => (keep(m) ? m : '')).trim();
+  return out || title;
+}
+
 const words = (s: string) => new Set(normalize(s).split(' ').filter((w) => w.length > 1 || /\d/.test(w)));
 
 /** Share of `a`'s words found in `b` (0–1). */
