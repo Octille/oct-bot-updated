@@ -5,6 +5,7 @@ import { ActivityType, type Client } from 'discord.js';
 import { logInfo } from '../lib/logger';
 import { startScheduler } from '../scheduler';
 import { jobs } from '../scheduler/jobs';
+import { postServerCount } from '../scheduler/topgg';
 import { loadIcons } from '../lib/icons';
 import { initLavalink } from '../music/manager';
 import { runRobSweep } from '../scheduler/robSweep';
@@ -27,6 +28,8 @@ export async function onReady(client: Client<true>): Promise<void> {
   }
   client.user.setPresence({ activities: [{ name: 'custom', type: ActivityType.Custom, state: '/menu' }], status: 'online' });
   startScheduler(client, jobs);
+  // top.gg server count now, then every 30 minutes (the real bot only)
+  void postServerCount(client);
   // Leaderboard values for profiles that don't have the current version yet
   backfillBoards().then((n) => n && logInfo('leaderboard', `Computed board values for ${n} profile(s)`)).catch((err) => logError('board backfill', err));
   // The original bot's emoji reaction roles keep working until servers move to /rolepanel

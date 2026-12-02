@@ -1,3 +1,4 @@
+import { topggStatsJob } from './topgg';
 import type { Job } from './index';
 import { voiceXpJob } from './voiceXp';
 import { robSweepJob } from './robSweep';
@@ -21,4 +22,4 @@ const legacyCleanupJob: Job = {
 };
 
 /** All scheduled jobs. Each feature phase adds its jobs here. */
-export const jobs: Job[] = [voiceXpJob, robSweepJob, remindersJob, eventsHourlyJob, eventsMinuteJob, supplySnapshotJob, legacyCleanupJob];
+export const jobs: Job[] = [voiceXpJob, robSweepJob, remindersJob, eventsHourlyJob, eventsMinuteJob, supplySnapshotJob, legacyCleanupJob, topggStatsJob];

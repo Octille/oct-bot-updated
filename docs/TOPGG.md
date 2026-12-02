@@ -44,7 +44,9 @@ gcloud compute firewall-rules create allow-topgg-webhook --network default --dir
 
 top.gg doesn't publish fixed IPs, so the port is open to all; the secret and the rate limit protect it.
 
-If the VM's external IP (`34.0.43.199`) is ephemeral, it changes when the VM is stopped. Reserve it as a static IP, or update the webhook URL after a stop.
+The VM's IP `34.0.43.199` is the reserved static address `octbot-ip`, so the webhook URL doesn't change. A free Cloudflare Tunnel (https, no open port) was considered: a lasting one needs a domain on Cloudflare, which OctBot doesn't have, and quick tunnels get a new URL on every restart, so it uses the firewall rule instead.
+
+**Server count:** the real bot posts its server count to top.gg at startup and every 30 minutes (`scheduler/topgg.ts`, with `TOPGG_TOKEN`). The test bot never posts.
 
 **top.gg dashboard** (top.gg → your bot → Edit → Webhooks):
 1. **Webhook URL:** `http://34.0.43.199:8093/topgg`
