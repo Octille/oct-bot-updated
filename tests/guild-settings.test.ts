@@ -6,6 +6,7 @@ const fx = vi.hoisted(() => ({
   drops: vi.fn(), voiceStatus: vi.fn(), clearNowPlaying: vi.fn(async () => {}), tts: vi.fn(), exitTts: vi.fn(async () => {}),
   idleLeave: vi.fn(), spawnWeekly: vi.fn(async () => {}), announceOpened: vi.fn(async () => {}), gambling: vi.fn(), levels: vi.fn(),
   player: null as unknown,
+  posts: [] as unknown[],
 }));
 vi.mock('../src/events/messageCreate', () => ({ invalidateDropSettings: fx.drops }));
 vi.mock('../src/music/voiceStatus', () => ({ invalidateVoiceStatusSetting: fx.voiceStatus, clearNowPlaying: fx.clearNowPlaying }));
@@ -20,7 +21,9 @@ vi.mock('../src/services/levels', () => ({ invalidateLevelSettings: fx.levels })
 import { ChannelType, PermissionFlagsBits, PermissionsBitField, type Guild, type GuildMember } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { GuildSettings } from '../src/models/GuildSettings';
-import { applyChange, changeSchema } from '../src/services/guildSettings';
+import { SettingsConflict, applyChange, changeSchema } from '../src/services/guildSettings';
+import { SettingsAudit, anonymiseSettingsHistory, deleteServerSettingsHistory } from '../src/models/SettingsAudit';
+import { nextCase } from '../src/services/moderation';
 import { MAX_REWARD_ROLES } from '../src/ui/settings';
 
 const G = '111111111111111111';
@@ -43,13 +46,13 @@ function fakeGuild(): { guild: Guild; actor: GuildMember } {
   const guild = {
     id: G,
     ownerId: 'owner',
-    client: { fake: true },
+    client: { channels: { fetch: async () => ({ isSendable: () => true, send: async (m: unknown) => void fx.posts.push(m) }) } },
     members: { me },
     channels: { cache: new Map([[TEXT, ch(TEXT, 'general', ChannelType.GuildText)], [VOICE, ch(VOICE, 'Voice', ChannelType.GuildVoice)],
       [CATEGORY, ch(CATEGORY, 'Chat', ChannelType.GuildCategory)], [MUTED, ch(MUTED, 'announcements', ChannelType.GuildText, false)]]) },
     roles: { cache: new Map([[ROLE_OK, role(ROLE_OK, 'Regular', 2)], [ROLE_HIGH, role(ROLE_HIGH, 'Staff', 20)], [ROLE_ADMIN, role(ROLE_ADMIN, 'Mods', 3, perms(PermissionFlagsBits.BanMembers))]]) },
   } as unknown as Guild;
-  const actor = { id: 'admin', permissions: perms(PermissionFlagsBits.ManageGuild), roles: { highest: { position: 5 } } } as unknown as GuildMember;
+  const actor = { id: 'admin', displayName: 'Admin', permissions: perms(PermissionFlagsBits.ManageGuild), roles: { highest: { position: 5 } } } as unknown as GuildMember;
   return { guild, actor };
 }
 
@@ -63,6 +66,7 @@ describe('server settings changes (one place for /settings, /levels and the dash
     ({ guild, actor } = fakeGuild());
     vi.clearAllMocks();
     fx.player = null;
+    fx.posts.length = 0;
   });
   const apply = (change: unknown) => applyChange(guild, actor, changeSchema.parse(change));
 
@@ -152,5 +156,47 @@ describe('server settings changes (one place for /settings, /levels and the dash
     expect(changeSchema.safeParse({ key: 'modCaseCounter', value: 0 }).success).toBe(false);
     expect(changeSchema.safeParse({ key: 'gamblingEnabled', value: 'yes' }).success).toBe(false);
     expect(changeSchema.safeParse({ key: 'events.channelId', value: 'general' }).success).toBe(false);
+  });
+
+  it('every change is recorded (Discord by default) and posted to the mod log; a no-op isn\'t', async () => {
+    await apply({ key: 'modLogChannelId', value: TEXT });
+    await apply({ key: 'gamblingEnabled', value: false });
+    await apply({ key: 'gamblingEnabled', value: false }); // already off: nothing to record
+    const rows = await SettingsAudit.find({ guildId: G }).sort({ at: 1 }).lean();
+    expect(rows.map((r) => [r.key, r.before, r.after, r.source, r.userName])).toEqual([
+      ['modLogChannelId', null, TEXT, 'discord', 'Admin'],
+      ['gamblingEnabled', true, false, 'discord', 'Admin'],
+    ]);
+    expect(fx.posts).toHaveLength(2); // both went to the (new) mod-log channel
+    expect(JSON.stringify(fx.posts[1])).toContain('changed **Gambling** from on to off');
+  });
+
+  it('a defaults-only server records true before/after values (voice XP starts on)', async () => {
+    await apply({ key: 'levels.voiceXp', value: false });
+    const row = await SettingsAudit.findOne({ guildId: G, key: 'levels.voiceXp' }).lean();
+    expect([row?.before, row?.after]).toEqual([true, false]);
+  });
+
+  it('settingsRev: bumped by settings changes only; a stale rev is refused and saves nothing', async () => {
+    await applyChange(guild, actor, changeSchema.parse({ key: 'gamblingEnabled', value: false }), { source: 'web', expectedRev: 0 });
+    expect((await saved())?.settingsRev).toBe(1);
+    await nextCase(G); // moderation writes the same document
+    expect((await saved())?.settingsRev).toBe(1);
+    await expect(applyChange(guild, actor, changeSchema.parse({ key: 'gamblingEnabled', value: true }), { source: 'web', expectedRev: 0 })).rejects.toBeInstanceOf(SettingsConflict);
+    expect((await saved())?.gamblingEnabled).toBe(false);
+    await applyChange(guild, actor, changeSchema.parse({ key: 'gamblingEnabled', value: true }), { source: 'web', expectedRev: 1 });
+    expect((await saved())?.settingsRev).toBe(2);
+    expect(await SettingsAudit.countDocuments({ guildId: G, source: 'web' })).toBe(2);
+  });
+
+  it('data requests: a user\'s rows are anonymised (kept), a server\'s rows are deleted', async () => {
+    await apply({ key: 'gamblingEnabled', value: false });
+    await apply({ key: 'gamblingEnabled', value: true });
+    expect(await anonymiseSettingsHistory('admin')).toBe(2);
+    const rows = await SettingsAudit.find({ guildId: G }).sort({ at: 1, _id: 1 }).lean();
+    expect(rows.map((r) => [r.userId, r.userName])).toEqual([['deleted', 'Deleted user'], ['deleted', 'Deleted user']]);
+    expect(rows[0]?.before).toBe(true); // what changed is kept
+    expect(await deleteServerSettingsHistory(G)).toBe(2);
+    expect(await SettingsAudit.countDocuments({ guildId: G })).toBe(0);
   });
 });

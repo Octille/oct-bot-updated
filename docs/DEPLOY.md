@@ -354,6 +354,15 @@ DASHBOARD_ALLOWED_USERS=460509056487129090
 - **After changing either file:** run `docker compose up -d`, never `restart`.
 - **Check the API is private:** `curl -m 5 http://34.0.43.199:8094` from a laptop must fail.
 
+## Data requests
+
+The Privacy Policy promises these within 30 days of an email to support@octbot.xyz.
+
+- **A user asks for deletion:** delete their profile, logs and server levels, as before. Also anonymise their settings-history rows; servers keep the change, but the name becomes "Deleted user":
+  `docker compose exec -T bot node dist/tools/settings-history.js user <user id>`
+- **A server owner asks for deletion:** delete the server's settings and records, as before. Also delete its settings history:
+  `docker compose exec -T bot node dist/tools/settings-history.js server <server id>`
+
 ## Memory
 
 The VM has 4 GB, so a few limits keep one container's spike from taking the bot down:

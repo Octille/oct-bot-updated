@@ -17,6 +17,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **About servers that use OctBot:**
 - Server settings chosen by the server's admins: channels, level-reward roles and similar.
+- **Settings history:** each time someone changes those settings (in Discord with `/settings` or `/levels`, or on the web dashboard), OctBot records who made the change (Discord ID and the name shown at the time), which setting, the old and new value, when, and whether it was in Discord or on the web. The server's admins can see this history on the dashboard, and if the server has a mod-log channel, each change is also posted there. It's deleted after 180 days.
 - Moderation records made by that server's moderators with OctBot: warnings (the reason they typed, who gave it and when) and case numbers.
 - **Mod log (optional):** if a server's admins pick a mod-log channel, OctBot also posts actions from the server's audit log there (moderation and changes to the server, such as bans, voice disconnects, role or channel edits and invites): who did what, to whom or what, the reason given, and when. For deleted messages, that's who deleted whose messages and how many, never the text. These entries are only posted to that channel; OctBot doesn't store them.
 - Role panels and the role each button gives.
@@ -53,12 +54,13 @@ The original OctBot's data was kept when the bot came back:
 - Your profile and logs are kept while OctBot runs, so your progress isn't lost.
 - Server settings stay if the bot is removed from a server, so they're still there if it's added back.
 - Dashboard sessions are deleted 7 days after you sign in at the latest (above).
+- The settings history is deleted 180 days after each change.
 - You can ask for deletion at any time (below).
 
 ## Your choices
 
-- **Delete your data:** email [support@octbot.xyz](mailto:support@octbot.xyz) with your Discord user ID. Your profile, logs and server levels will be deleted within 30 days. Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff.
-- **Server data:** a server owner can email [support@octbot.xyz](mailto:support@octbot.xyz) to have their server's settings and records deleted.
+- **Delete your data:** email [support@octbot.xyz](mailto:support@octbot.xyz) with your Discord user ID. Your profile, logs and server levels will be deleted within 30 days. Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff. In servers' settings histories, the changes you made are kept for those servers, but your ID and name are replaced with "Deleted user".
+- **Server data:** a server owner can email [support@octbot.xyz](mailto:support@octbot.xyz) to have their server's settings and records deleted, including its settings history.
 - **Questions:** [support@octbot.xyz](mailto:support@octbot.xyz).
 
 OctBot isn't meant for anyone under the minimum age to use Discord in their country.

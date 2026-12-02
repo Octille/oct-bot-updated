@@ -65,6 +65,13 @@ const guildSettingsSchema = new Schema(
       badWordFilter: { type: Boolean, default: false },
     },
 
+    /**
+     * Bumped by every settings change (services/guildSettings.ts) and nothing else, so the web
+     * dashboard can tell when someone changed the settings since it loaded them (moderation's case
+     * counter and other bookkeeping in this document don't count).
+     */
+    settingsRev: { type: Number, default: 0 },
+
     /** One-time notice to admins about moving old reaction roles to /rolepanel. */
     legacyReactionRoleNoticeSent: { type: Boolean, default: false },
   },

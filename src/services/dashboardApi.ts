@@ -1,14 +1,19 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes, type Client, type Guild } from 'discord.js';
+import { ChannelType, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes, type Client, type Guild, type GuildMember } from 'discord.js';
 import { z } from 'zod';
 import { env } from '../config/env';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
+import { ttsRules } from '../content/tts';
+import { UserError } from '../lib/errors';
 import { logError, logInfo } from '../lib/logger';
 import { DashboardSession } from '../models/DashboardSession';
 import { GuildSettings } from '../models/GuildSettings';
-import type { Settings } from '../ui/settings';
+import { SettingsAudit } from '../models/SettingsAudit';
+import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL, type Settings } from '../ui/settings';
+import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
+import { roleBlocker } from './roles';
 import { MODLOG_CATEGORIES, MODLOG_KEYS, canViewAuditLog, modLogCategories } from './auditLog';
 import { RateLimiter } from './votes';
 
@@ -22,7 +27,8 @@ import { RateLimiter } from './votes';
  *   the website can't ask on someone else's behalf.
  * - Every guild call re-checks live that the bot is in the server and the user has Manage Server
  *   (fetched from Discord, not from a cache), before reading anything.
- * - Read-only (phase 2): nothing here changes a server's settings.
+ * - Changes (phase 3) go through services/guildSettings.ts like /settings: same checks, one change per
+ *   request, refused with 409 when the settings moved on since the page loaded them (settingsRev).
  */
 
 const MAX_AGE_MS = 60_000;
@@ -57,6 +63,7 @@ const schemas = {
   remove: z.object({ id: sessionId, everywhere: z.boolean().optional() }),
   guilds: z.object({ session: sessionId }),
   settings: z.object({ session: sessionId, guildId: snowflake }),
+  change: z.object({ session: sessionId, guildId: snowflake, rev: z.number().int().min(0), change: changeSchema }),
 };
 
 export class HttpError extends Error {
@@ -80,12 +87,12 @@ async function liveSession(id: string, now = new Date()) {
 export type Access = 'ok' | 'no-bot' | 'forbidden';
 
 /** Whether this user may manage this server right now: the bot is in it, and Discord says they have Manage Server (owner and Administrator included). */
-export async function access(client: Client, guildId: string, userId: string): Promise<{ result: Access; guild?: Guild }> {
+export async function access(client: Client, guildId: string, userId: string): Promise<{ result: Access; guild?: Guild; member?: GuildMember }> {
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return { result: 'no-bot' };
   try {
     const member = await guild.members.fetch({ user: userId, force: true });
-    return { result: member.permissions.has(PermissionFlagsBits.ManageGuild) ? 'ok' : 'forbidden', guild };
+    return { result: member.permissions.has(PermissionFlagsBits.ManageGuild) ? 'ok' : 'forbidden', guild, member };
   } catch (err) {
     if (err instanceof DiscordAPIError && (err.code === RESTJSONErrorCodes.UnknownMember || err.code === RESTJSONErrorCodes.UnknownUser)) return { result: 'forbidden', guild };
     throw err;
@@ -146,6 +153,50 @@ export function settingsView(guild: GuildFacts, s: Settings, auditLog: boolean |
   };
 }
 
+/** Discord markdown and mentions as plain text for the web: <#id> → #name, <@&id> → @name, ** and ` dropped. */
+export function plain(guild: Pick<Guild, 'channels' | 'roles'>, text: string): string {
+  return text
+    .replace(/<#(\d+)>/g, (_, id: string) => `#${guild.channels.cache.get(id)?.name ?? 'deleted-channel'}`)
+    .replace(/<@&(\d+)>/g, (_, id: string) => `@${guild.roles.cache.get(id)?.name ?? 'deleted-role'}`)
+    .replace(/\*\*|`/g, '');
+}
+
+const CHANNEL_KIND: Partial<Record<ChannelType, string>> = {
+  [ChannelType.GuildText]: 'text', [ChannelType.GuildAnnouncement]: 'announcement', [ChannelType.GuildVoice]: 'voice',
+  [ChannelType.GuildStageVoice]: 'stage', [ChannelType.GuildCategory]: 'category', [ChannelType.GuildForum]: 'forum',
+};
+
+/** The settings plus what the edit forms need: the rev, the channels and roles to pick from (with why a role can't be used), the limits and the recent changes. */
+async function fullView(guild: Guild, member: GuildMember) {
+  // Read without creating: a server that never opened /settings just has the defaults
+  const saved = (await GuildSettings.findById(guild.id).lean()) ?? new GuildSettings({ _id: guild.id }).toObject();
+  const channels = [...guild.channels.cache.values()]
+    .filter((c) => CHANNEL_KIND[c.type])
+    .sort((a, b) => ('rawPosition' in a ? a.rawPosition : 0) - ('rawPosition' in b ? b.rawPosition : 0))
+    .map((c) => ({ id: c.id, name: c.name, kind: CHANNEL_KIND[c.type]!, canPost: !postingWarning(guild, [c.id]) }));
+  const me = guild.members.me;
+  const roles = [...guild.roles.cache.values()]
+    .filter((r) => r.id !== guild.id && !r.managed)
+    .sort((a, b) => b.position - a.position)
+    .map((r) => ({ id: r.id, name: r.name, color: r.colors.primaryColor, blocked: me ? roleBlocker(r, guild, me, member) : 'OctBot isn\'t ready yet.' }));
+  const recent = await SettingsAudit.find({ guildId: guild.id }).sort({ at: -1 }).limit(50).lean();
+  return {
+    ...settingsView(guild, saved, canViewAuditLog(guild)),
+    settingsRev: saved.settingsRev ?? 0,
+    options: {
+      channels,
+      roles: roles.map((r) => ({ ...r, blocked: r.blocked ? plain(guild, r.blocked) : null })),
+      limits: { maxRewardRoles: MAX_REWARD_ROLES, maxServerLevel: MAX_SERVER_LEVEL, maxNoXpChannels: MAX_NO_XP_CHANNELS, maxDropChannels: MAX_DROP_CHANNELS, maxDropsPerHour: dropRules.maxPerHour, maxTtsChannels: ttsRules.maxChannels },
+    },
+    recent: recent.map((a) => ({
+      at: a.at.toISOString(),
+      userName: a.userName,
+      source: a.source,
+      text: `${CHANGE_LABELS[a.key as keyof typeof CHANGE_LABELS] ?? a.key}${a.level !== null && a.level !== undefined ? ` (level ${a.level})` : ''}: ${plain(guild, describe(a.key, a.before))} → ${plain(guild, describe(a.key, a.after))}`,
+    })),
+  };
+}
+
 /** Answers one (already signature-checked) request: [status, JSON body]. Exported for the tests. */
 export async function route(client: Client | null, path: string, body: unknown): Promise<[number, unknown?]> {
   switch (path) {
@@ -178,12 +229,26 @@ export async function route(client: Client | null, path: string, body: unknown):
       const { session, guildId } = schemas.settings.parse(body);
       const s = await liveSession(session);
       if (!client?.isReady()) throw new HttpError(503);
-      const { result, guild } = await access(client, guildId, s.userId);
+      const { result, guild, member } = await access(client, guildId, s.userId);
       if (result === 'no-bot') throw new HttpError(404);
-      if (result === 'forbidden' || !guild) throw new HttpError(403);
-      // Read without creating: a server that never opened /settings just has the defaults
-      const saved = (await GuildSettings.findById(guildId).lean()) ?? new GuildSettings({ _id: guildId }).toObject();
-      return [200, settingsView(guild, saved, canViewAuditLog(guild))];
+      if (result === 'forbidden' || !guild || !member) throw new HttpError(403);
+      return [200, await fullView(guild, member!)];
+    }
+    case '/internal/guilds/settings/change': {
+      const { session, guildId, rev, change } = schemas.change.parse(body);
+      const s = await liveSession(session);
+      if (!client?.isReady()) throw new HttpError(503);
+      const { result, guild, member } = await access(client, guildId, s.userId);
+      if (result === 'no-bot') throw new HttpError(404);
+      if (result === 'forbidden' || !guild || !member) throw new HttpError(403);
+      try {
+        const done = await applyChange(guild, member, change, { source: 'web', expectedRev: rev });
+        return [200, { message: plain(guild, done.message), warning: done.warning ? plain(guild, done.warning) : null, view: await fullView(guild, member) }];
+      } catch (err) {
+        if (err instanceof UserError) return [400, { error: plain(guild, err.message) }];
+        if (err instanceof SettingsConflict) return [409, { error: 'Someone changed these settings meanwhile. Here they are now: check and save again.', view: await fullView(guild, member) }];
+        throw err;
+      }
     }
     default:
       throw new HttpError(404);

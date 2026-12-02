@@ -3,8 +3,12 @@ import { z } from 'zod';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
+import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
+import { titleIcon } from '../lib/icons';
+import { logError } from '../lib/logger';
 import { GuildSettings } from '../models/GuildSettings';
+import { SettingsAudit } from '../models/SettingsAudit';
 import { invalidateDropSettings } from '../events/messageCreate';
 import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceStatus';
 import { lavalink, scheduleIdleLeave } from '../music/manager';
@@ -12,7 +16,7 @@ import { exitTts, invalidateTtsSettings } from '../tts/mode';
 import { modeOf } from '../tts/state';
 import { announceOpened } from '../scheduler/events';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL } from '../ui/settings';
-import { MODLOG_KEYS, type ModLogCategory } from './auditLog';
+import { MODLOG_CATEGORIES, MODLOG_KEYS, modLogCategories, type ModLogCategory } from './auditLog';
 import { invalidateGambling } from './gambling';
 import { invalidateLevelSettings } from './levels';
 import { spawnWeekly } from './raids';
@@ -97,14 +101,60 @@ export function postingWarning(guild: Guild, ids: readonly (string | null | unde
 
 const onOff = (on: boolean) => (on ? 'on' : 'off');
 
+type Saved = Awaited<ReturnType<typeof readSettings>>;
+type Save = (u: Record<string, unknown> | Record<string, unknown>[]) => Promise<unknown>;
+/** The saved settings, or the defaults for a server that never changed any (so before/after compare like for like). */
+const readSettings = async (id: string) => (await GuildSettings.findById(id).lean()) ?? new GuildSettings({ _id: id }).toObject();
+
+/** The settings changed since the web page loaded them (another admin, or /settings). */
+export class SettingsConflict extends Error {
+  constructor() {
+    super('These settings were changed meanwhile.');
+  }
+}
+
+export interface ChangeOptions {
+  /** Where the change came from, for the audit log and the mod-log post. */
+  source?: 'web' | 'discord';
+  /** The web's settingsRev when it loaded the page: if it has moved on, nothing is saved (SettingsConflict). */
+  expectedRev?: number;
+}
+
 /**
  * Applies one change for `actor` (who must have Manage Server: the callers check). Throws UserError
- * with a message for the person when the change isn't allowed; nothing is saved then.
+ * with a message for the person when the change isn't allowed, or SettingsConflict; nothing is
+ * saved then. A saved change bumps settingsRev, is recorded in the audit log and posted to the
+ * server's mod-log channel.
  */
-export async function applyChange(guild: Guild, actor: GuildMember, change: Change): Promise<ChangeResult> {
+export async function applyChange(guild: Guild, actor: GuildMember, change: Change, opts: ChangeOptions = {}): Promise<ChangeResult> {
   const id = guild.id;
-  const save = (u: Record<string, unknown> | Record<string, unknown>[]) => GuildSettings.updateOne({ _id: id }, u, { upsert: true });
-  const current = await GuildSettings.findById(id).lean();
+  const before = await readSettings(id);
+  const rev = opts.expectedRev;
+  // Only matches while settingsRev is still what the page saw (a document from before settingsRev existed counts as 0)
+  const filter = rev === undefined ? { _id: id } : rev === 0 ? { _id: id, $or: [{ settingsRev: 0 }, { settingsRev: { $exists: false } }] } : { _id: id, settingsRev: rev };
+  let saved = false;
+  const save: Save = async (u) => {
+    const bump = Array.isArray(u)
+      ? [...u, { $set: { settingsRev: { $add: [{ $ifNull: ['$settingsRev', 0] }, 1] } } }]
+      : { ...u, $inc: { settingsRev: 1 } };
+    if (rev === undefined) {
+      await GuildSettings.updateOne(filter, bump, { upsert: true });
+    } else {
+      // Checked save (the web): never an upsert, so a stale rev can't fall through to an insert or retry.
+      // A server that never had settings gets its (default) document first.
+      await GuildSettings.updateOne({ _id: id }, { $setOnInsert: { _id: id } }, { upsert: true });
+      const res = await GuildSettings.updateOne(filter, bump);
+      if (res.matchedCount === 0) throw new SettingsConflict();
+    }
+    saved = true;
+  };
+  const result = await applyInner(guild, change, before, save, actor);
+  if (saved) await record(guild, actor, change, before, await readSettings(id), opts.source ?? 'discord');
+  return result;
+}
+
+async function applyInner(guild: Guild, change: Change, current: Saved, save: Save, actor: GuildMember): Promise<ChangeResult> {
+  const id = guild.id;
 
   switch (change.key) {
     case 'gamblingEnabled':
@@ -252,5 +302,104 @@ export async function applyChange(guild: Guild, actor: GuildMember, change: Chan
           : 'Nothing from the audit log is logged (OctBot\'s own commands still are).',
       };
     }
+  }
+}
+
+// ── The audit log and the mod-log post ─────────────────────────────────────────────────────
+
+/** What each change is called in the audit log, the mod log and on the dashboard. */
+export const CHANGE_LABELS: Record<Change['key'], string> = {
+  gamblingEnabled: 'Gambling',
+  'music.voiceStatus': 'Song in the voice channel status',
+  'tts.enabled': 'TTS',
+  'tts.badWordFilter': 'TTS bad-word filter',
+  'tts.channelIds': 'TTS channels',
+  'levels.announce': 'Level-up messages',
+  'levels.channelId': 'Level-up channel',
+  'levels.voiceXp': 'Voice XP',
+  'levels.weekendDoubleXp': 'Weekend double XP',
+  'levels.stackRewards': 'Keep all reward roles',
+  'levels.rewards.add': 'Reward role',
+  'levels.rewards.remove': 'Reward role',
+  'levels.noXpChannelIds': 'No-XP channels',
+  'drops.channelIds': 'Drop channels',
+  'drops.perHour': 'Drops per hour',
+  'drops.enabled': 'Drops',
+  'events.channelId': 'Events channel',
+  modLogChannelId: 'Mod-log channel',
+  modLogEvents: 'Audit-log kinds logged',
+};
+
+/** The value a change touches, as stored (with the defaults filled in). */
+export function valueOf(doc: Saved, change: Change): unknown {
+  const l = doc?.levels;
+  switch (change.key) {
+    case 'gamblingEnabled': return doc?.gamblingEnabled !== false;
+    case 'music.voiceStatus': return doc?.music?.voiceStatus !== false;
+    case 'tts.enabled': return doc?.tts?.enabled !== false;
+    case 'tts.badWordFilter': return !!doc?.tts?.badWordFilter;
+    case 'tts.channelIds': return [...(doc?.tts?.channelIds ?? [])];
+    case 'levels.announce': return l?.announce ?? 'same';
+    case 'levels.channelId': return l?.channelId ?? null;
+    case 'levels.voiceXp': return l?.voiceXp !== false;
+    case 'levels.weekendDoubleXp': return !!l?.weekendDoubleXp;
+    case 'levels.stackRewards': return !!l?.stackRewards;
+    case 'levels.rewards.add':
+    case 'levels.rewards.remove': return l?.rewards?.find((r) => r.level === change.value.level)?.roleId ?? null;
+    case 'levels.noXpChannelIds': return [...(l?.noXpChannelIds ?? [])];
+    case 'drops.channelIds': return [...(doc?.drops?.channelIds ?? [])];
+    case 'drops.perHour': return doc?.drops?.perHour ?? 2;
+    case 'drops.enabled': return !!doc?.drops?.enabled;
+    case 'events.channelId': return doc?.events?.channelId ?? null;
+    case 'modLogChannelId': return doc?.modLogChannelId ?? null;
+    case 'modLogEvents': {
+      const on = modLogCategories(doc?.modLogEvents);
+      return MODLOG_KEYS.filter((k) => on[k]);
+    }
+  }
+}
+
+const CHANNEL_KEYS = new Set(['tts.channelIds', 'levels.channelId', 'levels.noXpChannelIds', 'drops.channelIds', 'events.channelId', 'modLogChannelId']);
+
+/** A stored value as text, with Discord mentions (<#id>, <@&id>); the dashboard turns them into names. */
+export function describe(key: string, value: unknown): string {
+  if (value === null || value === undefined) return key.startsWith('levels.rewards') ? 'none' : 'not set';
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (key === 'levels.announce') return ({ same: 'the chat channel', channel: 'a set channel', dm: 'direct message', off: 'off' } as Record<string, string>)[String(value)] ?? String(value);
+  if (key === 'modLogEvents' && Array.isArray(value)) {
+    return value.length === MODLOG_KEYS.length ? 'everything' : value.length ? value.map((k) => MODLOG_CATEGORIES[k as ModLogCategory]?.label ?? k).join(', ') : 'nothing';
+  }
+  if (key.startsWith('levels.rewards')) return `<@&${String(value)}>`;
+  if (Array.isArray(value)) return value.length ? value.map((v) => (CHANNEL_KEYS.has(key) ? `<#${v}>` : String(v))).join(' ') : 'none';
+  if (CHANNEL_KEYS.has(key)) return `<#${String(value)}>`;
+  return String(value);
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Saves the audit row and posts to the mod log. Never throws: the change itself already succeeded. */
+async function record(guild: Guild, actor: GuildMember, change: Change, before: Saved, after: Saved, source: 'web' | 'discord'): Promise<void> {
+  const from = valueOf(before, change);
+  const to = valueOf(after, change);
+  if (same(from, to)) return; // nothing actually changed
+  const level = change.key === 'levels.rewards.add' || change.key === 'levels.rewards.remove' ? change.value.level : null;
+  try {
+    await SettingsAudit.create({ guildId: guild.id, userId: actor.id, userName: actor.displayName ?? actor.user?.username ?? actor.id, source, key: change.key, level, before: from, after: to, at: new Date() });
+  } catch (err) {
+    logError('settings audit', err);
+  }
+  const channelId = after?.modLogChannelId;
+  if (!channelId) return;
+  try {
+    const channel = await guild.client.channels.fetch(channelId).catch(() => null);
+    if (!channel?.isSendable()) return;
+    const label = `${CHANGE_LABELS[change.key]}${level !== null ? ` (level ${level})` : ''}`;
+    const e = embed('moderation').setTitle(`${titleIcon('settings')} Settings changed`)
+      .setDescription(`<@${actor.id}> changed **${label}** from ${describe(change.key, from)} to ${describe(change.key, to)}.`)
+      .setFooter({ text: source === 'web' ? 'On the web dashboard (octbot.xyz)' : 'With /settings or /levels' })
+      .setTimestamp();
+    await channel.send({ embeds: [e], allowedMentions: { parse: [] } });
+  } catch (err) {
+    logError('settings mod log', err);
   }
 }

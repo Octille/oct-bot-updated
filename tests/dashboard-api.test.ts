@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
 
 import { createHash } from 'node:crypto';
-import { DiscordAPIError, type Client } from 'discord.js';
+import { ChannelType, DiscordAPIError, PermissionFlagsBits, PermissionsBitField, type Client } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { DashboardSession } from '../src/models/DashboardSession';
 import { GuildSettings } from '../src/models/GuildSettings';
+import { SettingsAudit } from '../src/models/SettingsAudit';
 import { HttpError, route, settingsView, signature, signedRequest } from '../src/services/dashboardApi';
 
 const SECRET = 'x'.repeat(40);
@@ -40,25 +41,40 @@ describe('request signatures', () => {
 });
 
 /** A stand-in client: GUILD (user has Manage Server), OTHER (user doesn't), NO_BOT isn't in the cache. */
+const posted: unknown[] = [];
 function fakeClient(opts: { ready?: boolean; manage?: Record<string, boolean | 'not-member'> } = {}): Client {
   const manage = opts.manage ?? { [GUILD]: true, [OTHER]: false };
+  const perms = (...p: bigint[]) => new PermissionsBitField(p);
+  const canPost = perms(PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.EmbedLinks);
+  const client = {
+    isReady: () => opts.ready ?? true,
+    guilds: { cache: new Map() },
+    channels: { fetch: async () => ({ isSendable: () => true, send: async (m: unknown) => void posted.push(m) }) },
+  };
   const guild = (id: string, name: string) => ({
     id,
     name,
     icon: null,
-    channels: { cache: new Map([['555555555555555555', { name: 'level-ups' }]]) },
-    roles: { cache: new Map([['666666666666666666', { name: 'Regular', colors: { primaryColor: 0x6066ae } }]]) },
+    ownerId: 'owner',
+    client,
+    channels: { cache: new Map([['555555555555555555', { id: '555555555555555555', name: 'level-ups', type: ChannelType.GuildText, rawPosition: 1, permissionsFor: () => canPost }]]) },
+    roles: { cache: new Map([
+      [id, { id, name: '@everyone', position: 0, managed: false, permissions: perms(), colors: { primaryColor: 0 } }],
+      ['666666666666666666', { id: '666666666666666666', name: 'Regular', position: 1, managed: false, permissions: perms(), colors: { primaryColor: 0x6066ae } }],
+      ['777777777777777777', { id: '777777777777777777', name: 'Staff', position: 9, managed: false, permissions: perms(), colors: { primaryColor: 0 } }],
+    ]) },
     members: {
-      me: { permissions: { has: () => true } },
+      me: { id: 'bot', permissions: perms(PermissionFlagsBits.ManageRoles, PermissionFlagsBits.ViewAuditLog), roles: { highest: { position: 5 } } },
       fetch: vi.fn(async ({ force }: { force: boolean }) => {
         expect(force).toBe(true); // always asks Discord, never a cached member
         if (manage[id] === 'not-member') throw Object.assign(Object.create(DiscordAPIError.prototype), { code: 10007 });
-        return { permissions: { has: () => manage[id] === true } };
+        return { id: USER, displayName: 'oct', permissions: { has: () => manage[id] === true }, roles: { highest: { position: 3 } } };
       }),
     },
   });
-  const guilds = new Map([[GUILD, guild(GUILD, 'Octopolis')], [OTHER, guild(OTHER, 'Elsewhere')]]);
-  return { isReady: () => opts.ready ?? true, guilds: { cache: guilds } } as unknown as Client;
+  client.guilds.cache.set(GUILD, guild(GUILD, 'Octopolis'));
+  client.guilds.cache.set(OTHER, guild(OTHER, 'Elsewhere'));
+  return client as unknown as Client;
 }
 
 async function signIn(token = 't'.repeat(43), guildIds = [GUILD, OTHER, NO_BOT]) {
@@ -141,5 +157,45 @@ describe('dashboard API', () => {
     expect(await status(route(null, '/internal/sessions', { id: 'short', userId: USER }))).toBe('ZodError');
     expect(await status(route(null, '/internal/guilds/settings', { session: sid('x'), guildId: 'not-a-snowflake' }))).toBe('ZodError');
     expect(await status(route(null, '/internal/nope', {}))).toBe(404);
+  });
+
+  it('change: saves through the same rules as /settings, records it, and returns the new view', async () => {
+    const id = await signIn();
+    const [code, body] = (await route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: GUILD, rev: 0, change: { key: 'gamblingEnabled', value: false } })) as [number, { message: string; view: { settingsRev: number; settings: { gamblingEnabled: boolean }; recent: { text: string; userName: string; source: string }[] } }];
+    expect(code).toBe(200);
+    expect(body.message).toBe('Gambling is off.');
+    expect(body.view.settings.gamblingEnabled).toBe(false);
+    expect(body.view.settingsRev).toBe(1);
+    expect(body.view.recent[0]).toMatchObject({ text: 'Gambling: on → off', userName: 'oct', source: 'web' });
+    expect(await SettingsAudit.countDocuments({ guildId: GUILD, userId: USER, source: 'web' })).toBe(1);
+  });
+
+  it('change: a stale rev is 409 with the current settings, and nothing is saved', async () => {
+    const id = await signIn();
+    await route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: GUILD, rev: 0, change: { key: 'gamblingEnabled', value: false } });
+    const [code, body] = (await route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: GUILD, rev: 0, change: { key: 'levels.weekendDoubleXp', value: true } })) as [number, { view: { settingsRev: number } }];
+    expect(code).toBe(409);
+    expect(body.view.settingsRev).toBe(1);
+    expect((await GuildSettings.findById(GUILD).lean())?.levels?.weekendDoubleXp).toBe(false);
+  });
+
+  it('change: a rule broken is 400 with the reason; no Manage Server is 403; another server is untouched', async () => {
+    const id = await signIn();
+    const [code, body] = (await route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: GUILD, rev: 0, change: { key: 'levels.rewards.add', value: { level: 5, roleId: '777777777777777777' } } })) as [number, { error: string }];
+    expect(code).toBe(400);
+    expect(body.error).toMatch(/Staff/);
+    expect(await status(route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: OTHER, rev: 0, change: { key: 'gamblingEnabled', value: false } }))).toBe(403);
+    expect(await GuildSettings.countDocuments({ _id: OTHER })).toBe(0);
+    expect(await status(route(fakeClient(), '/internal/guilds/settings/change', { session: id, guildId: GUILD, rev: 0, change: { key: 'modCaseCounter', value: 0 } }))).toBe('ZodError');
+  });
+
+  it('the edit view lists channels, roles (with why one can\'t be used) and the limits', async () => {
+    const id = await signIn();
+    const [, view] = (await route(fakeClient(), '/internal/guilds/settings', { session: id, guildId: GUILD })) as [number, { options: { channels: { name: string; canPost: boolean }[]; roles: { name: string; blocked: string | null }[]; limits: { maxRewardRoles: number } } }];
+    expect(view.options.channels).toEqual([{ id: '555555555555555555', name: 'level-ups', kind: 'text', canPost: true }]);
+    expect(view.options.roles.map((r) => r.name)).toEqual(['Staff', 'Regular']); // no @everyone
+    expect(view.options.roles[0]!.blocked).toMatch(/Move my role above Staff/);
+    expect(view.options.roles[1]!.blocked).toBeNull();
+    expect(view.options.limits.maxRewardRoles).toBe(25);
   });
 });
