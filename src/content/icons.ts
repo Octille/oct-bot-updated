@@ -142,7 +142,6 @@ export const iconDefs = {
   settings: { tabler: 'settings', fallback: '⚙️' },
   afk: { tabler: 'zzz', fallback: '💤' },
   info: { tabler: 'info-circle', fallback: 'ℹ️' },
-  poll: { tabler: 'chart-histogram', fallback: '📊' },
   avatar: { tabler: 'photo', fallback: '🖼️' },
   // Veteran badges (exclusive, see content/veteran.ts)
   badge_veteran: { tabler: 'shield', fallback: '🛡️', color: '#7f83be' },

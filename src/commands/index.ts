@@ -65,7 +65,6 @@ import afk from './utility/afk';
 import avatar from './utility/avatar';
 import userinfo from './utility/userinfo';
 import serverinfo from './utility/serverinfo';
-import poll from './utility/poll';
 import rob from './social/rob';
 import heist from './social/heist';
 import duel from './social/duel';
@@ -75,7 +74,7 @@ import gift from './social/gift';
 
 /** Every slash command. Add new commands here. */
 export const commands: SlashCommand[] = [
-  menu, help, ping, afk, avatar, userinfo, serverinfo, poll,
+  menu, help, ping, afk, avatar, userinfo, serverinfo,
   balance, bank, daily, weekly, streak,
   work, job, mine, fish, fishdex, tools, beg, search,
   hunt, dig, crime, bail,

@@ -60,7 +60,7 @@ Paste into top.gg → Edit → Long description (Markdown):
 
 ## 🛡️ Server tools
 - Moderation (ban, kick, timeout, warnings, purge) with a **mod log** of the audit log
-- **Role panels** with buttons or menus, polls, AFK, weekly **boss raids** and **community goals**, coin drops in chat
+- **Role panels** with buttons or menus, AFK, weekly **boss raids** and **community goals**, coin drops in chat
 - One `/settings` dashboard for admins
 
 ## ⭐ Vote rewards

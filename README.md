@@ -6,7 +6,7 @@ A Discord economy and music bot, built on slash commands. Type `/menu` in any se
 - **Levels:** chat and voice XP, rank and profile cards, achievements, prestige, server reward roles, seasons and leaderboards.
 - **Games and events:** casino games, chat drops, weekly boss raids and community goals.
 - **Music:** search as you type, Spotify and Apple Music links, SoundCloud, Bandcamp and audio files, with a now-playing panel.
-- **Server tools:** moderation with a mod log, role panels, polls, AFK, `/settings` for admins.
+- **Server tools:** moderation with a mod log, role panels, AFK, `/settings` for admins.
 
 OctBot asks Discord for no privileged intents: it never reads message text or downloads member lists.
 

@@ -27,7 +27,6 @@ const EXAMPLES: Record<string, string> = {
   balance: '/balance user:@friend',
   inventory: '/inventory user:@friend',
   fishdex: '/fishdex user:@friend',
-  poll: '/poll question:Movie night? answers:Friday | Saturday hours:24',
   afk: '/afk reason:dinner',
   avatar: '/avatar user:@friend',
   userinfo: '/userinfo user:@friend',

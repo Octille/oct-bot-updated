@@ -1,3 +1,4 @@
+// ⏰ Remove on 2027-01-15 (PLAN.md §13.6): this file, its listeners in index.ts, the startup load in events/ready.ts and the owner DM.
 import mongoose from 'mongoose';
 import type { Client, Guild, MessageReaction, PartialMessageReaction, PartialUser, User } from 'discord.js';
 import { GuildSettings } from '../models/GuildSettings';

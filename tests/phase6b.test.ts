@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { PermissionFlagsBits, PermissionsBitField } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { parsePanelEmoji, renderRolePanel, roleBlocker, toggleRoles } from '../src/services/roles';
-import { parseAnswers } from '../src/commands/utility/poll';
 import { cleanReason } from '../src/services/afk';
 import { SECTIONS, settingsScreen, type Section, type Settings } from '../src/ui/settings';
 import { getCommandList } from '../src/framework/commandList';
@@ -72,8 +71,7 @@ describe('role panels', () => {
 });
 
 describe('misc', () => {
-  it('poll answers and AFK reasons', () => {
-    expect(parseAnswers(' Pizza | Tacos |  | Pizza\nSushi ')).toEqual(['Pizza', 'Tacos', 'Sushi']);
+  it('AFK reasons', () => {
     expect(cleanReason('  lunch   @everyone [x](y) ')).toBe('lunch @​everyone xy');
     expect(cleanReason('')).toBeNull();
   });
@@ -83,7 +81,7 @@ describe('misc', () => {
     expect(canSee(json('rolepanel'), '0')).toBe(false);
     expect(canSee(json('rolepanel'), String(PermissionFlagsBits.ManageRoles))).toBe(true);
     expect(canSee(json('settings'), String(PermissionFlagsBits.ManageRoles))).toBe(false);
-    expect(canSee(json('poll'), '0')).toBe(true);
+    expect(canSee(json('avatar'), '0')).toBe(true);
   });
 });
 
