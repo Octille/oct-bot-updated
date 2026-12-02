@@ -84,9 +84,13 @@ async function prefsOf(userId: string): Promise<Prefs> {
   return p;
 }
 
-/** Where TTS reads from: the chosen channels, or the voice channel's own chat. */
-export function readsFrom(settings: Pick<TtsSettings, 'channelIds'>, voiceChannelId: string): string[] {
-  return settings.channelIds.length ? settings.channelIds : [voiceChannelId];
+/**
+ * Where TTS reads from: the channels an admin chose, or else the voice channel's own chat and the
+ * channel TTS mode was started from (/join, /tts on), so it works straight away without /settings.
+ */
+export function readsFrom(settings: Pick<TtsSettings, 'channelIds'>, voiceChannelId: string, startedIn?: string | null): string[] {
+  if (settings.channelIds.length) return settings.channelIds;
+  return startedIn && startedIn !== voiceChannelId ? [voiceChannelId, startedIn] : [voiceChannelId];
 }
 
 /** Title of the TTS panel and the /tts replies. */
@@ -97,7 +101,7 @@ export function ttsTitle(): string {
 /* ── Panel and status ───────────────────────────────────────────────────────────────────── */
 
 function panelView(player: Player, settings: TtsSettings, ended?: string): BaseMessageOptions {
-  const where = readsFrom(settings, player.voiceChannelId ?? '').map((c) => `<#${c}>`).join(' ');
+  const where = readsFrom(settings, player.voiceChannelId ?? '', player.textChannelId).map((c) => `<#${c}>`).join(' and ');
   const lines = ended ? [`-# ${ended}`] : [
     messageContent
       ? `Reading messages from people in <#${player.voiceChannelId}>, typed in ${where}.`
@@ -133,8 +137,12 @@ export function isTtsPanel(guildId: string, messageId: string): boolean {
 
 /* ── Switching modes ────────────────────────────────────────────────────────────────────── */
 
-/** Into TTS mode: music stops (if any), the bot stays; panel and voice status say so. `by` started this mode. */
-export async function enterTts(client: Client, player: Player, by: string): Promise<void> {
+/**
+ * Into TTS mode: music stops (if any), the bot stays; panel and voice status say so. `by` started this
+ * mode from `channelId`, which is read too (and gets the panel).
+ */
+export async function enterTts(client: Client, player: Player, by: string, channelId?: string): Promise<void> {
+  if (channelId) player.textChannelId = channelId;
   const wasMusic = modeOf(player) === 'music' && !!(player.queue.current || player.queue.tracks.length);
   setMode(player, 'tts');
   player.setData('startedBy', by);
@@ -265,7 +273,7 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
   if (message.guild.voiceStates.cache.get(message.author.id)?.channelId !== player.voiceChannelId) return;
   if (!message.content || shouldSkip(message.content)) return;
   const settings = await ttsSettings(message.guildId);
-  if (!settings.enabled || !readsFrom(settings, player.voiceChannelId).includes(message.channelId)) return;
+  if (!settings.enabled || !readsFrom(settings, player.voiceChannelId, player.textChannelId).includes(message.channelId)) return;
   const prefs = await prefsOf(message.author.id);
   if (prefs.optOut || !limiter.allow(`${message.guildId}:${message.author.id}`)) return;
   const text = cleanText(message.content, namesIn(message), { filter: settings.badWordFilter });

@@ -60,7 +60,7 @@ export default defineCommand({
         if (blocked) throw new UserError(blocked);
       }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-      if (player?.connected) await enterTts(client, player, interaction.user.id);
+      if (player?.connected) await enterTts(client, player, interaction.user.id, interaction.channelId);
       else await joinForTts(client, interaction);
       return reply(`${icon('success')} TTS mode is on.${waiting}`);
     }

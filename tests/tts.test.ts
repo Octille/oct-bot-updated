@@ -184,7 +184,10 @@ describe('modes and the /leave rule', () => {
 
   it('reads from the voice channel\'s chat unless admins picked channels', () => {
     expect(readsFrom({ channelIds: [] }, 'vc')).toEqual(['vc']);
-    expect(readsFrom({ channelIds: ['c1', 'c2'] }, 'vc')).toEqual(['c1', 'c2']);
+    // The channel /join was used in is read too, without any /settings
+    expect(readsFrom({ channelIds: [] }, 'vc', 'general')).toEqual(['vc', 'general']);
+    expect(readsFrom({ channelIds: [] }, 'vc', 'vc')).toEqual(['vc']);
+    expect(readsFrom({ channelIds: ['c1', 'c2'] }, 'vc', 'general')).toEqual(['c1', 'c2']);
   });
 });
 
@@ -235,6 +238,10 @@ describe('automatic TTS only reads what it should', () => {
     expect(await read(msg('hello'))).toEqual([]);
     world.player = undefined;
     expect(await read(msg('hello'))).toEqual([]);
+  });
+
+  it('reads the channel /join was used in, as well as the voice chat', async () => {
+    expect(await read(msg('hello', { channelId: 't', author: 'joiner' }))).toEqual(['Oct said, hello']);
   });
 
   it('ignores people not in the bot\'s voice channel, bots, and other channels', async () => {

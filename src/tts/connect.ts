@@ -21,6 +21,6 @@ export async function joinForTts(client: Client, interaction: ChatInputCommandIn
   if (!perms?.has(PermissionFlagsBits.Connect) || !perms.has(PermissionFlagsBits.Speak)) throw new UserError(`I need permission to connect and speak in <#${channel.id}>.`);
   const player = existing ?? startPlayer(manager, interaction.guildId!, channel.id, interaction.channelId, interaction.user.id);
   if (!player.connected) await player.connect();
-  await enterTts(client, player, interaction.user.id);
+  await enterTts(client, player, interaction.user.id, interaction.channelId);
   return player;
 }

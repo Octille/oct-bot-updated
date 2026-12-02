@@ -19,7 +19,7 @@ export const ttsRules = {
   synthTimeoutMs: 10_000,
   /** At most one "TTS unavailable" note per server this often. */
   downNoteMs: 10 * 60_000,
-  /** Channels an admin can pick for TTS (besides the voice channel's own chat). */
+  /** Channels an admin can pick for TTS (instead of the default: the voice chat and the /join channel). */
   maxChannels: 5,
 } as const;
 

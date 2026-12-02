@@ -68,7 +68,7 @@ function summary(section: Section, s: Settings): string {
   switch (section) {
     case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
     case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)}`;
-    case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : "the voice channel's chat"}`;
+    case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : 'where /join is used'}`;
     case 'levels': return `Level-ups: ${s.levels?.announce === 'channel' ? ch(s.levels.channelId) : s.levels?.announce ?? 'same'} · voice XP ${onOff(s.levels?.voiceXp)}`;
     case 'rewards': return `${s.levels?.rewards?.length ?? 0} reward roles · ${s.levels?.noXpChannelIds?.length ?? 0} no-XP channels`;
     case 'drops': return s.drops?.enabled && s.drops.channelIds?.length ? `${s.drops.channelIds.length} channels · up to ${s.drops.perHour}/hour` : 'Off';
@@ -114,12 +114,12 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       const on = t?.enabled !== false;
       lines.push(
         `**TTS:** ${onOff(on)}`,
-        `**Reads messages typed in:** ${t?.channelIds?.length ? t.channelIds.map((c) => `<#${c}>`).join(' ') : "the voice channel's own chat"}`,
+        `**Reads messages typed in:** ${t?.channelIds?.length ? t.channelIds.map((c) => `<#${c}>`).join(' ') : "the voice channel's chat and the channel `/join` was used in"}`,
         `**Bad-word filter:** ${onOff(t?.badWordFilter)}`,
         "-# `/join` starts TTS mode: I read messages from people in my voice channel. Members can opt out with `/tts me off`. Messages are never saved.",
       );
       components.push(
-        rowOf(channelSelect(id(section, 'ttsch'), "Read from (clear = the voice channel's chat)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
+        rowOf(channelSelect(id(section, 'ttsch'), "Only read from… (clear = where /join was used)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
           [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice])),
         rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
       );

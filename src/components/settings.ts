@@ -196,7 +196,7 @@ export const settingsHandler = defineComponent({
       case 'tts:ttsch': {
         await save({ $set: { 'tts.channelIds': values } });
         invalidateTtsSettings(guild.id);
-        return done(values.length ? `TTS reads messages typed in ${values.map((c) => `<#${c}>`).join(' ')}.` : "TTS reads the voice channel's own chat.");
+        return done(values.length ? `TTS reads messages typed in ${values.map((c) => `<#${c}>`).join(' ')}.` : "TTS reads the voice channel's chat and the channel `/join` was used in.");
       }
 
       case 'moderation:modlog': {

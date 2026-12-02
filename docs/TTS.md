@@ -32,7 +32,7 @@ The server's single voice connection (one Lavalink player) is in one of two mode
 A message is read aloud only if **all** of these hold. Otherwise its content is ignored at once, never logged and never passed to `logError`.
 
 1. TTS is on for the server, the bot is connected, and it's in TTS mode.
-2. The message is in an allowed channel: by default the bot's voice channel's own text chat, or the channels an admin set in `/settings`.
+2. The message is in an allowed channel: by default the bot's voice channel's own text chat and the channel `/join` (or `/tts on`) was used in; or only the channels an admin set in `/settings`.
 3. The author is in the bot's voice channel, isn't a bot, and hasn't opted out.
 4. The message isn't skipped. Skipped:
    - messages starting with `//`, or with a common bot prefix (`! $ ; % ? .`) directly followed by a letter
@@ -73,7 +73,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 - `/tts say <text>` reads the text through the same cleaning and limits. If the bot isn't connected, it joins in TTS mode. In music mode it's refused with "use `/tts on`", so it never interrupts music.
 - **`/settings` → TTS** (new `GuildSettings.tts`):
   - `enabled` (on by default)
-  - `channelIds`: empty means the voice channel's own chat
+  - `channelIds`: empty means the voice channel's own chat plus the channel `/join` or `/tts on` was used in (so `/join` works without `/settings`)
   - `badWordFilter` (off by default)
 
 ## 4. Message Content intent
