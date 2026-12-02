@@ -14,6 +14,7 @@ import { suggestedActivity } from '../suggest';
 import { questDone, questSet } from '../../services/quests';
 import { unlockLevel, unlocksBetween } from '../../services/progression';
 import type { ScreenModule } from './types';
+import { voteButton } from '../vote';
 import { levelFromXp, prestigeIncomeBonus } from '../../content/levels';
 
 /** Seconds since epoch in base 36, stamped on hub activity buttons to detect stale hubs. */
@@ -121,8 +122,8 @@ export const hub: ScreenModule = {
       const cost = bailCost(p.jailUntil!);
       buttons.unshift(btn(ids.act(ctx.owner, 'h', 'hub', 'bail'), p.wallet >= cost ? `Pay bail · ${coins(cost)}` : `Need ${coins(cost - p.wallet)} more`, MAIN, { disabled: p.wallet < cost }));
     }
-    // Refresh goes at the end of the last activity row (a new row only if that one is full)
-    buttons.push(btn(ids.nav(ctx.owner, 'h', 'hub'), 'Refresh', NAV));
+    // top.gg vote (a link; a countdown after voting), then Refresh at the end of the last row
+    buttons.push(voteButton(p.vote, now), btn(ids.nav(ctx.owner, 'h', 'hub'), 'Refresh', NAV));
     const rows = [];
     for (let k = 0; k < buttons.length; k += 5) rows.push(row(...buttons.slice(k, k + 5)));
 

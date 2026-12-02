@@ -31,6 +31,9 @@ services:
       tts-engine: { condition: service_started }
       mongo: { condition: service_healthy, required: false }
     networks: [default, tts]
+    # top.gg vote webhook (docs/TOPGG.md): the only port open to the internet; the bot checks the
+    # Authorization secret (TOPGG_WEBHOOK_AUTH in .env) and rate-limits. Without the secret it doesn't listen.
+    ports: ["8093:8093"]
     logging: *logging
 
   # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet

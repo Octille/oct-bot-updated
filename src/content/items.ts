@@ -88,6 +88,7 @@ const crateItems: Item[] = [
   { id: 'crate_common', name: 'Common Crate', emoji: '📦', rarity: 'common', type: 'crate', sellPrice: buyback('crate_common', 5_000), tradable: true, description: 'Two rolls of coins and goodies.' },
   { id: 'crate_rare', name: 'Rare Crate', emoji: '🎁', rarity: 'rare', type: 'crate', sellPrice: 9_000, tradable: true, description: 'Three rolls, with a chance at an Epic Crate.' },
   { id: 'crate_epic', name: 'Epic Crate', emoji: '💜', rarity: 'epic', type: 'crate', sellPrice: 36_000, tradable: true, description: 'Four rolls, with a chance at a Legendary Crate.' },
+  { id: 'crate_vote', name: 'Vote Crate', emoji: '🗳️', rarity: 'uncommon', type: 'crate', sellPrice: 0, tradable: false, description: 'A thank-you for voting on top.gg. Coins grow with your level. Can\'t be traded, gifted or sold.' },
   { id: 'crate_legendary', name: 'Legendary Crate', emoji: '🌟', rarity: 'legendary', type: 'crate', sellPrice: 160_000, tradable: true, description: 'Five big rolls.' },
 ];
 

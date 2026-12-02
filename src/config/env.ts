@@ -39,6 +39,11 @@ const schema = z.object({
   LAVALINK_PORT: z.coerce.number().int().default(2333),
   LAVALINK_PASSWORD: z.string().default('youshallnotpass'),
 
+  /** top.gg votes (docs/TOPGG.md): the API token (for "Check vote"), the webhook's Authorization secret and port. */
+  TOPGG_TOKEN: z.string().optional(),
+  TOPGG_WEBHOOK_AUTH: z.string().optional(),
+  TOPGG_WEBHOOK_PORT: z.coerce.number().int().default(8093),
+
   /** TTS (docs/TTS.md): the speech container (tts-engine/), and where Lavalink fetches clips from the bot's audio server. */
   // Local default 5055: port 5000 is AirPlay on macOS (compose sets the production URL)
   TTS_ENGINE_URL: z.string().default('http://localhost:5055'),

@@ -13,6 +13,9 @@ import { onGuildCreate, onGuildDelete } from './events/guilds';
 import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
 import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
 import { startAudioServer, stopAudioServer } from './tts/engine';
+import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
+import { describeVote, thanksMessage } from './ui/vote';
+import { embed } from './lib/embeds';
 import { onAuditLogEntry } from './services/auditLog';
 
 /**
@@ -56,12 +59,23 @@ async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}, shutting down...`);
   stopScheduler();
   stopAudioServer();
+  stopVoteWebhook();
   await client?.destroy();
   await mongoose.disconnect();
   process.exit(0);
 }
 process.once('SIGINT', () => void shutdown('SIGINT'));
 process.once('SIGTERM', () => void shutdown('SIGTERM'));
+
+/** The instant thank-you after a webhook vote (DMs closed: nothing to do, the rewards are in place). */
+async function thankVoter(userId: string, result: CreditResult): Promise<void> {
+  if (!result.ok && result.reason === 'counted') return;
+  const user = await client.users.fetch(userId).catch(() => null);
+  const message = result.ok
+    ? thanksMessage(userId, describeVote(result.outcome))
+    : { embeds: [embed('economy').setTitle('Thanks for voting!').setDescription(`${result.message ?? ''}\n-# Voting only ever adds bonuses: nothing is locked without it.`)] };
+  await user?.send(message).catch(() => undefined);
+}
 
 /** Logs in with the intents the app's flags allow. */
 async function start(flags: number | null): Promise<void> {
@@ -112,6 +126,8 @@ connectDatabase()
   .then(async () => {
     startAudioServer();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
+    // top.gg votes (only when TOPGG_WEBHOOK_AUTH is set); the thank-you goes by DM
+    startVoteWebhook(() => client, thankVoter);
   })
   .catch((err) => {
     console.error('❌ Startup failed:', err instanceof Error ? err.message : err);

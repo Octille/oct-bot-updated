@@ -160,17 +160,19 @@ An engaged player's day: 1.5 active hours of activities, all quests, 3 drops, on
 
 | Source (per day) | Lv 0 | Lv 5 | Lv 15 | Lv 35 |
 |---|---|---|---|---|
-| activities | ₪22,780 (50%) | ₪44,667 (61%) | ₪88,747 (70%) | ₪164,939 (68%) |
-| quests | ₪8,895 (19%) | ₪10,770 (15%) | ₪14,520 (11%) | ₪30,710 (13%) |
-| drops | ₪3,766 (8%) | ₪3,766 (5%) | ₪3,766 (3%) | ₪3,766 (2%) |
-| raid | ₪5,108 (11%) | ₪5,108 (7%) | ₪5,108 (4%) | ₪5,108 (2%) |
-| goal | ₪4,193 (9%) | ₪4,193 (6%) | ₪4,193 (3%) | ₪4,193 (2%) |
-| business | ₪0 (0%) | ₪4,176 (6%) | ₪8,352 (7%) | ₪25,272 (10%) |
+| activities | ₪22,780 (46%) | ₪44,667 (57%) | ₪88,747 (65%) | ₪164,939 (64%) |
+| quests | ₪8,895 (18%) | ₪10,770 (14%) | ₪14,520 (11%) | ₪30,710 (12%) |
+| drops | ₪3,766 (8%) | ₪3,766 (5%) | ₪3,766 (3%) | ₪3,766 (1%) |
+| raid | ₪5,108 (10%) | ₪5,108 (7%) | ₪5,108 (4%) | ₪5,108 (2%) |
+| goal | ₪4,193 (9%) | ₪4,193 (5%) | ₪4,193 (3%) | ₪4,193 (2%) |
+| business | ₪0 (0%) | ₪4,176 (5%) | ₪8,352 (6%) | ₪25,272 (10%) |
 | pet | ₪0 (0%) | ₪-777 (-1%) | ₪1,219 (1%) | ₪7,247 (3%) |
 | season | ₪1,045 (2%) | ₪1,045 (1%) | ₪1,045 (1%) | ₪1,045 (0%) |
-| **Total** | **₪45,788** | **₪72,949** | **₪126,950** | **₪242,281** |
+| vote | ₪3,489 (7%) | ₪5,289 (7%) | ₪8,889 (7%) | ₪16,089 (6%) |
+| **Total** | **₪49,277** | **₪78,238** | **₪135,839** | **₪258,370** |
 | 2a baseline (1.5 h) | ₪22,950 | ₪46,950 | ₪103,350 | ₪194,850 |
-| vs 2a | +100% ⚠️ | +55% ⚠️ | +23% ⚠️ | +24% ⚠️ |
+| vs 2a (without votes) | +100% ⚠️ | +55% ⚠️ | +23% ⚠️ | +24% ⚠️ |
+| vote streak crates, first month only | ₪3,451 | ₪3,451 | ₪3,451 | ₪3,451 |
 
 | Sink at level 35 (per day) | ₪/day | Share of gross income | Assumption |
 |---|---|---|---|
@@ -187,6 +189,16 @@ An engaged player's day: 1.5 active hours of activities, all quests, 3 drops, on
 **Decisions (2026-11-25):** early game (levels 0–5) is high **on purpose**: raid and goal rewards stay flat so new players join events on equal terms. Business income per worker was cut 35% (₪45/90/130/180 → ₪29/58/85/117) so the late game lands at +23–24%. A test keeps levels 15 and 35 under +25%. The drop cap stays at 10.
 
 **Sinks:** tool wear (already netted out of activity income) and the prestige wipe are the big ones at level 35; together with the smaller ones they remove about a third of gross income, under the assumptions shown.
+
+## Votes (top.gg)
+
+A thank-you for voting, never a requirement (top.gg's rules: votes only add bonuses). Code: `content/votes.ts`, `game/votes.ts`, `services/votes.ts`; setup in `docs/TOPGG.md`.
+
+- **Every vote (every 12h):** a **Vote Crate**, two on top.gg's weekend (Friday–Sunday). Untradable, can't be gifted or sold. 2 rolls: coins (₪350–650 × (1 + 0.15 × level)) 80%, scratch card 12%, rubber ducks 6%, streak freeze 2%. Opened value: ₪1,163 (Lv 0), ₪1,763 (Lv 5), ₪2,963 (Lv 15), ₪5,363 (Lv 35).
+- **Vote streak** (days in a row, UTC; streak freezes cover missed days like the daily streak): Rare Crate at 7 days, **Loyal Voter** title at 14, Epic Crate + **Ballot Blue** card background at 30. Once per streak.
+- **Monthly badge:** vote on 20+ days in a calendar month (UTC) for "Voter · <month>"; never available again.
+- **Server vote party:** a vote counts for every server the voter was active in this week; at max(10, 3 × active players) votes, everyone active there (anti-alt rules) gets a Vote Crate, once per player per week across servers.
+- **Per day** for someone voting every 12 hours: 2 × (4 + 3 × 2) / 7 + 1/7 party ≈ **3 Vote Crates**: **6–7% of daily income** at every stage (test: 5–10%). The streak crates add ₪3,451/day in the first month only. Votes are left out of the "vs 2a" comparison (an optional bonus, not play income).
 
 ## Migration ceiling (Phase 7)
 

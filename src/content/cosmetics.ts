@@ -1,3 +1,5 @@
+import { monthBadges } from './votes';
+
 /**
  * Titles, embed colour themes and badges — coin sinks and status symbols.
  * (Profile backgrounds arrive with profile cards in Phase 3.)
@@ -21,8 +23,9 @@ export interface Cosmetic {
    *   achievement — the reward for an achievement
    *   prestige    — bought with prestige tokens
    *   creator     — the bot's creator only (OWNER_ID); never sold, earned or given to anyone else
+   *   vote        — top.gg vote rewards (vote streak, monthly badges; content/votes.ts)
    */
-  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator';
+  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote';
   /** Prestige needed before it shows up in the prestige shop. */
   minPrestige?: number;
 }
@@ -78,6 +81,11 @@ export const cosmetics: readonly Cosmetic[] = [
   { id: 'badge_season_champion', kind: 'badge', name: 'Season Champion', value: 'season_gold', price: 0, exclusive: 'season' },
   { id: 'badge_season_top10', kind: 'badge', name: 'Season Top 10', value: 'season_top10', price: 0, exclusive: 'season' },
   { id: 'badge_season_top100', kind: 'badge', name: 'Season Top 100', value: 'season_top100', price: 0, exclusive: 'season' },
+
+  // Vote rewards (content/votes.ts): a 14-day and 30-day vote streak, and a badge per month (20+ voting days)
+  { id: 'title_loyal_voter', kind: 'title', name: 'Loyal Voter', value: 'Loyal Voter', price: 0, exclusive: 'vote' },
+  { id: 'bg_loyal_voter', kind: 'background', name: 'Ballot Blue', value: '#5865f2,#141938', price: 0, exclusive: 'vote' },
+  ...monthBadges().map((b): Cosmetic => ({ id: b.id, kind: 'badge', name: b.name, value: 'badge_vote', price: 0, exclusive: 'vote' })),
 
   // Veteran set — players from the original bot. See content/veteran.ts.
   { id: 'title_veteran', kind: 'title', name: 'Veteran', value: 'Veteran', price: 0, exclusive: 'veteran' },

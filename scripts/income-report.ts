@@ -5,18 +5,19 @@
 import { hourly, scenarios } from '../src/game/balance';
 import { businessRules, businessTiers } from '../src/content/business';
 import { petRules } from '../src/content/pets';
-import { bizHours, HOURS, rows } from '../src/game/income';
+import { bizHours, HOURS, rows, voteStreakFirstMonth } from '../src/game/income';
 
 const table = rows();
 const fmt = (n: number) => `₪${Math.round(n).toLocaleString('en-US')}`;
 const pct = (n: number, t: number) => `${((n / t) * 100).toFixed(0)}%`;
-const keys = ['activities', 'quests', 'drops', 'raid', 'goal', 'business', 'pet', 'season'] as const;
+const keys = ['activities', 'quests', 'drops', 'raid', 'goal', 'business', 'pet', 'season', 'vote'] as const;
 console.log(`| Source (per day) | ${table.map((r) => `Lv ${r.level}`).join(' | ')} |`);
 console.log(`|---|${table.map(() => '---').join('|')}|`);
 for (const k of keys) console.log(`| ${k} | ${table.map((r) => `${fmt(r.sources[k])} (${pct(r.sources[k], r.total)})`).join(' | ')} |`);
 console.log(`| **Total** | ${table.map((r) => `**${fmt(r.total)}**`).join(' | ')} |`);
 console.log(`| 2a baseline (1.5 h) | ${table.map((r) => fmt(r.base)).join(' | ')} |`);
-console.log(`| vs 2a | ${table.map((r) => `${r.over >= 0 ? '+' : ''}${(r.over * 100).toFixed(0)}%${r.over > 0.2 ? ' ⚠️' : ''}`).join(' | ')} |`);
+console.log(`| vs 2a (without votes) | ${table.map((r) => `${r.over >= 0 ? '+' : ''}${(r.over * 100).toFixed(0)}%${r.over > 0.2 ? ' ⚠️' : ''}`).join(' | ')} |`);
+console.log(`| vote streak crates, first month only | ${table.map(() => fmt(voteStreakFirstMonth())).join(' | ')} |`);
 
 /* ── Coin sinks for the same engaged player at level 35 (per day) ─────────────────────────── */
 const late = table.at(-1)!;

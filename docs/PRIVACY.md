@@ -10,6 +10,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **About you, once you use OctBot:**
 - Your **game profile**: coins, bank, items, levels and XP, quests, achievements, pets, businesses, cosmetics, cooldowns, stats, and when you were last active.
+- **Votes on top.gg:** when you vote for OctBot, top.gg tells OctBot your Discord ID (and nothing else). OctBot saves when you last voted, your vote streak, how many days you voted this month and your total votes, to give the vote rewards.
 - A **log of coin and item changes** (for example "+500 coins from /work"). It's used to fix bugs, undo exploits and keep the economy fair.
 - Your **level in each server** you chat in.
 - An **AFK note** you set yourself with /afk, until you come back.

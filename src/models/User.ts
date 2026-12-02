@@ -240,6 +240,24 @@ const userSchema = new Schema(
       streakFreezesUsed: { type: Number, default: 0 },
     },
 
+    /** top.gg votes (content/votes.ts, services/votes.ts). */
+    vote: {
+      /** When the last counted vote was (one per 12h). */
+      lastAt: { type: Date, default: null },
+      /** Vote streak: days in a row (UTC) with a vote; lastDay is the day number of the last vote. */
+      streak: { type: Number, default: 0 },
+      best: { type: Number, default: 0 },
+      lastDay: { type: Number, default: -1 },
+      total: { type: Number, default: 0 },
+      /** This month's voting days (for the monthly badge). */
+      month: { type: String, default: null },
+      monthDays: { type: [Number], default: [] },
+      /** Week number of the last server vote party crate (one a week across servers). */
+      partyWeek: { type: Number, default: -1 },
+      /** The vote a "you can vote again" DM was sent for (so it's sent once). */
+      remindedFor: { type: Date, default: null },
+    },
+
     jailUntil: { type: Date, default: null },
     lastActiveAt: { type: Date, default: () => new Date() },
 
@@ -247,6 +265,8 @@ const userSchema = new Schema(
       dmReminders: { type: Boolean, default: false },
       /** UTC hour (0–23) to send reminders; null = the hour they usually claim their daily. */
       remindHour: { type: Number, default: null, min: 0, max: 23 },
+      /** DM when they can vote on top.gg again. */
+      voteReminders: { type: Boolean, default: false },
       /** TTS: never read this player's messages aloud. */
       ttsOptOut: { type: Boolean, default: false },
       /** TTS voice (content/tts.ts TTS_VOICES key); null = the default. */

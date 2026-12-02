@@ -1,7 +1,8 @@
 import { guardDogDays, maxGuardDogDays } from '../content/social';
 import { boosts, consumableUses } from '../content/consumables';
 import { economyConfig } from '../content/economy';
-import { getCrate } from '../content/crates';
+import { getCrate, voteCrate } from '../content/crates';
+import { voteCoinMult } from '../content/votes';
 import { getItem, items, itemLabel, type ItemType } from '../content/items';
 import { rarities, type Rarity } from '../content/rarity';
 import { EconomyError, UserError } from '../lib/errors';
@@ -92,7 +93,8 @@ export async function useItem(userId: string, itemId: string, qty: number): Prom
       const crate = getCrate(itemId)!;
       const loot: CrateLoot = { coins: 0, items: {} };
       for (let i = 0; i < qty; i++) {
-        const one = openCrate(crate);
+        // The Vote Crate's coins grow with level
+        const one = openCrate(crate, undefined, itemId === voteCrate.itemId ? voteCoinMult(profile.account?.level ?? 0) : 1);
         loot.coins += one.coins;
         for (const [id, n] of Object.entries(one.items)) loot.items[id] = (loot.items[id] ?? 0) + n;
       }

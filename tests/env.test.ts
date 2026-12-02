@@ -16,6 +16,7 @@ const base: Env = {
   TTS_AUDIO_URL: 'http://localhost:8091',
   TTS_AUDIO_HOST: '127.0.0.1',
   TTS_AUDIO_PORT: 8091,
+  TOPGG_WEBHOOK_PORT: 8093,
 };
 
 describe('test bot detection', () => {

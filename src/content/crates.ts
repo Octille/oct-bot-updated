@@ -62,8 +62,22 @@ export const crates: readonly Crate[] = [
   },
 ];
 
+/**
+ * The Vote Crate (content/votes.ts): mostly coins, which are multiplied by voteCoinMult(level) when
+ * it's opened. Not sold in the shop, can't be traded or sold.
+ */
+export const voteCrate: Crate = {
+  itemId: 'crate_vote', rarity: 'uncommon', rolls: 2,
+  loot: [
+    { weight: 80, coins: [350, 650] },
+    { weight: 12, item: 'scratch_card', qty: [1, 1] },
+    { weight: 6, item: 'rubber_duck', qty: [1, 2] },
+    { weight: 2, item: 'streak_freeze', qty: [1, 1] },
+  ],
+};
+
 export function getCrate(itemId: string): Crate | undefined {
-  return crates.find((c) => c.itemId === itemId);
+  return itemId === voteCrate.itemId ? voteCrate : crates.find((c) => c.itemId === itemId);
 }
 
 /** Crates granted at account levels (every 5th level) and daily streak milestones. */

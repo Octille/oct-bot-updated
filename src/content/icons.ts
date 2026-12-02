@@ -110,6 +110,8 @@ export const iconDefs = {
   season_gold: { tabler: 'trophy', fallback: '🏆', color: '#af810e' },
   season_top10: { tabler: 'medal', fallback: '🥈', color: '#7f83be' },
   season_top100: { tabler: 'award', fallback: '🎖️', color: '#7f83be' },
+  // Monthly top.gg vote badge (content/votes.ts)
+  badge_vote: { tabler: 'thumb-up', fallback: '🗳️', color: '#5865f2' },
   music: { tabler: 'music', fallback: '🎵' },
   tts: { tabler: 'microphone', fallback: '🎙️' },
   // Music panel transport buttons (grey icons on grey buttons, white on blue)

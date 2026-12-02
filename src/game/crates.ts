@@ -8,25 +8,26 @@ export interface CrateLoot {
   items: Record<string, number>;
 }
 
-export function openCrate(crate: Crate, rng: Rng = defaultRng): CrateLoot {
+/** `coinMult` scales the coin rolls (the Vote Crate grows with level). */
+export function openCrate(crate: Crate, rng: Rng = defaultRng, coinMult = 1): CrateLoot {
   const loot: CrateLoot = { coins: 0, items: {} };
   for (let i = 0; i < crate.rolls; i++) {
     const entry = weighted(crate.loot, (e) => e.weight, rng);
-    if ('coins' in entry) loot.coins += randInt(entry.coins[0], entry.coins[1], rng);
+    if ('coins' in entry) loot.coins += Math.round(randInt(entry.coins[0], entry.coins[1], rng) * coinMult);
     else loot.items[entry.item] = (loot.items[entry.item] ?? 0) + randInt(entry.qty[0], entry.qty[1], rng);
   }
   return loot;
 }
 
-function entryValue(e: LootEntry): number {
-  if ('coins' in e) return (e.coins[0] + e.coins[1]) / 2;
+function entryValue(e: LootEntry, coinMult = 1): number {
+  if ('coins' in e) return ((e.coins[0] + e.coins[1]) / 2) * coinMult;
   return ((e.qty[0] + e.qty[1]) / 2) * (getItem(e.item)?.sellPrice ?? 0);
 }
 
 /** Average value of a crate, counting items at their sell price. */
-export function expectedCrateValue(crate: Crate): number {
+export function expectedCrateValue(crate: Crate, coinMult = 1): number {
   const total = crate.loot.reduce((s, e) => s + e.weight, 0);
-  return crate.rolls * crate.loot.reduce((s, e) => s + (e.weight / total) * entryValue(e), 0);
+  return crate.rolls * crate.loot.reduce((s, e) => s + (e.weight / total) * entryValue(e, coinMult), 0);
 }
 
 export function scratch(rng: Rng = defaultRng): number {
