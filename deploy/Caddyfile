@@ -1,5 +1,6 @@
 # Caddy (docker-compose.yml): https for the public endpoints, certificates from Let's Encrypt automatically.
-# The bot itself isn't reachable from the internet; only these two paths are passed to it.
+# The bot itself isn't reachable from the internet; only /topgg and /health are passed to it.
+# octbot.xyz is the website container (github.com/Octille/octbot-website); www redirects to it.
 {
 	email octbotdiscord@gmail.com
 }
@@ -18,4 +19,22 @@ api.octbot.xyz {
 		format console
 		level WARN
 	}
+}
+
+octbot.xyz {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy website:3000
+	log {
+		output stdout
+		format console
+		level WARN
+	}
+}
+
+www.octbot.xyz {
+	redir https://octbot.xyz{uri} permanent
 }

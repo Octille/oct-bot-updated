@@ -27,5 +27,5 @@
 
 ## Legal pages
 
-- `docs/TERMS.md` and `docs/PRIVACY.md` are the source. Whenever either changes, update the public copy in `../oct-bot-legal` (github.com/Octille/oct-bot-legal, GitHub Pages from `main`): copy them to `TERMS_OF_SERVICE.md` / `PRIVACY_POLICY.md`, keep the Terms' link pointing at `PRIVACY_POLICY.md`, commit and push. Live at https://octille.github.io/oct-bot-legal/.
+- `docs/TERMS.md` and `docs/PRIVACY.md` are the source. Whenever either changes, update the public copy in `../oct-bot-legal` (github.com/Octille/oct-bot-legal, GitHub Pages from `main`): copy them to `TERMS_OF_SERVICE.md` / `PRIVACY_POLICY.md`, keep the Terms' link pointing at `PRIVACY_POLICY.md`, commit and push. Live at https://octille.github.io/oct-bot-legal/. Then run `npm run sync-legal` in `../website` (github.com/Octille/octbot-website), commit and push it, and run `sh deploy/update-website.sh` on the VM so octbot.xyz/privacy and /terms match.
 

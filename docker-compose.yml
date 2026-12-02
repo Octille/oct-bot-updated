@@ -40,7 +40,8 @@ services:
       retries: 4
     logging: *logging
 
-  # https for the public endpoints (deploy/Caddyfile): https://api.octbot.xyz/topgg (top.gg votes) and /health.
+  # https for the public endpoints (deploy/Caddyfile): https://api.octbot.xyz/topgg (top.gg votes) and /health,
+  # and the website on https://octbot.xyz (www redirects).
   # Ports 80 and 443 are the only ones open; Caddy gets and renews the Let's Encrypt certificate itself.
   caddy:
     image: caddy:2.11.9-alpine
@@ -52,6 +53,14 @@ services:
       - caddy-config:/config
     depends_on:
       bot: { condition: service_started }
+    logging: *logging
+
+  # octbot.xyz (github.com/Octille/octbot-website): built by that repo's CI and pulled here (deploy/update-website.sh).
+  # Only Caddy reaches it. Caddy doesn't depend on it, so api.octbot.xyz keeps working if the site is down.
+  website:
+    image: ghcr.io/octille/octbot-website:${WEBSITE_TAG:-latest}
+    restart: unless-stopped
+    mem_limit: 256m
     logging: *logging
 
   # Text-to-speech (tts-engine/: Kokoro, docs/TTS.md). Only on the internal `tts` network: no internet
@@ -88,6 +97,8 @@ services:
       - ./lavalink:/opt/Lavalink/custom:ro
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     # Plugins (LavaSrc) download into the container on start. No ports published: only the bot (on this Docker network) can reach Lavalink
+    # Heap capped by JAVA_OPTS (-Xmx512m by default); the JVM needs ~300 MB more. The cap keeps a spike from starving the bot.
+    mem_limit: 1g
     logging: *logging
 
   # Works out YouTube's signatures for Lavalink's YouTube plugin (github.com/kikkia/yt-cipher). Only Lavalink can reach it.
@@ -98,6 +109,7 @@ services:
       OVERRIDE_PLAYER_VARIANT: IAS # the variant its README says works reliably
       API_TOKEN: ${LAVALINK_PASSWORD:?Set LAVALINK_PASSWORD in .env}
       MAX_THREADS: "2"
+    mem_limit: 384m
     logging: *logging
 
   # Daily mongodump of whatever MONGODB_URI points at, kept for BACKUP_KEEP_DAYS (default 14)

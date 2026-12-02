@@ -2,7 +2,7 @@
 
 _Last updated: 2 December 2026_
 
-OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. There is no website, no ads, and nothing is sold or shared.
+OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads, cookies or tracking, and nothing is sold or shared.
 
 ## What OctBot stores
 

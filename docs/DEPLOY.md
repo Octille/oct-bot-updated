@@ -18,6 +18,8 @@ Docker Compose (`docker-compose.yml`) starts these containers, and restarts them
 | `lavalink` | The music server. It runs the official build, or the patched SoundCloud build when `LAVALINK_PATCHED=true`. Only the bot can reach it; no ports are opened. |
 | `yt-cipher` | Works out YouTube's signatures for Lavalink's YouTube plugin. Only Lavalink can reach it. |
 | `backup` | Makes a `mongodump` of the database every day at 04:00 UTC into `backups/`. It keeps 14 days of backups. |
+| `caddy` | https for `api.octbot.xyz` (top.gg votes, `/health`) and the website (`octbot.xyz`; `www` redirects). Gets and renews its Let's Encrypt certificates itself. The only container with open ports (80, 443). |
+| `website` | octbot.xyz, from [Octille/octbot-website](https://github.com/Octille/octbot-website). Pulled as a ready-made image (never built here) and capped at 256 MB. Only Caddy can reach it. |
 | `offsite` | Copies every new backup to a Cloud Storage bucket once an hour (`BACKUP_BUCKET`), so the backups survive losing the VM. Idle when `BACKUP_BUCKET` is empty. |
 | `mongo` | **Only for staging** (`COMPOSE_PROFILES=staging`): a local database holding a *copy* of the data. The live bot uses MongoDB Atlas and doesn't run this. |
 
@@ -314,6 +316,35 @@ Songs play from YouTube Music behind the scenes; SoundCloud is the backup. YouTu
 3. **Account suspended:** create a new throwaway account and redo steps 1–5.
 4. **Signature or "cipher" errors in the log:** YouTube changed its player code. The `yt-cipher` container handles that; get its newest image with `docker compose pull yt-cipher && docker compose up -d yt-cipher`. Its log is `docker compose logs yt-cipher`.
 5. **Turn YouTube off:** set `YOUTUBE_ENABLED=false` in `.env` and run `docker compose up -d lavalink`. The bot then uses SoundCloud only, with nothing else to change.
+
+## Website (octbot.xyz)
+
+- **What it is:** the site lives in its own repo, [Octille/octbot-website](https://github.com/Octille/octbot-website).
+  - Every push to its `main` builds `ghcr.io/octille/octbot-website:latest` and `:sha-<commit>`.
+  - The package is public, so the VM pulls it without logging in.
+- **Update:** `sh deploy/update-website.sh`.
+- **Roll back:** `sh deploy/update-website.sh sha-<commit>`, using a commit from the website repo.
+- **DNS (Namecheap):**
+  - `A @ → 34.0.43.199`
+  - `CNAME www → octbot.xyz`
+  - Caddy gets the certificates once these resolve.
+
+## Memory
+
+The VM has 4 GB, so a few limits keep one container's spike from taking the bot down:
+
+- **Container caps:** Lavalink 1 GB (its heap is `-Xmx512m` by default), yt-cipher 384 MB, tts-engine 768 MB and the website 256 MB. The bot itself is uncapped.
+- **Swap:** 2 GB, with `vm.swappiness=10`, so a spike slows things down instead of killing a container.
+  - New servers get it from `deploy/setup-ubuntu.sh`.
+  - On an existing server, run once:
+
+```sh
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-octbot-swap.conf && sudo sysctl -p /etc/sysctl.d/99-octbot-swap.conf
+```
+
+Check with `free -m` and `docker stats --no-stream`.
 
 ## Monitoring
 
