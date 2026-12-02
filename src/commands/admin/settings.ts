@@ -3,6 +3,7 @@ import { defineCommand } from '../../framework/types';
 import { UserError } from '../../lib/errors';
 import { getGuildSettings } from '../../models/GuildSettings';
 import { SECTIONS, isSection, settingsScreen, type Section } from '../../ui/settings';
+import { canViewAuditLog } from '../../services/auditLog';
 
 /** Server settings dashboard (admins): one private screen per section, changed with menus and buttons. */
 export default defineCommand({
@@ -20,6 +21,6 @@ export default defineCommand({
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) throw new UserError('You need the Manage Server permission.');
     const section = interaction.options.getString('section') ?? undefined;
     const settings = await getGuildSettings(interaction.guildId!);
-    return interaction.editReply({ ...settingsScreen(isSection(section) ? section : 'home', settings!, interaction.user.id), allowedMentions: { parse: [] } });
+    return interaction.editReply({ ...settingsScreen(isSection(section) ? section : 'home', settings!, interaction.user.id, undefined, { canViewAuditLog: interaction.guild ? canViewAuditLog(interaction.guild) : undefined }), allowedMentions: { parse: [] } });
   },
 });

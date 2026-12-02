@@ -10,6 +10,7 @@ import { onMessageCreate } from './events/messageCreate';
 import { checkAlone, createLavalink, notePanelChannelMessage } from './music/manager';
 import { onLegacyReaction } from './services/legacyReactionRoles';
 import { onGuildCreate, onGuildDelete } from './events/guilds';
+import { onAuditLogEntry } from './services/auditLog';
 
 /**
  * Only non-privileged intents: OctBot never asks for Server Members, Message Content or Presence.
@@ -23,6 +24,8 @@ function createClient(): Client {
       GatewayIntentBits.GuildVoiceStates,
       // Reactions on old messages arrive as partials (the original bot's reaction roles)
       GatewayIntentBits.GuildMessageReactions,
+      // Audit log entries, for the mod log (not privileged)
+      GatewayIntentBits.GuildModeration,
     ],
     partials: [Partials.Channel, Partials.Message, Partials.Reaction, Partials.User],
   });
@@ -47,6 +50,7 @@ function attachEvents(c: Client): void {
   // Fired only for servers added after startup (the ones at login arrive before ready and aren't logged)
   c.on(Events.GuildCreate, (guild) => { if (c.isReady()) onGuildCreate(guild); });
   c.on(Events.GuildDelete, (guild) => onGuildDelete(guild));
+  c.on(Events.GuildAuditLogEntryCreate, (entry, guild) => void onAuditLogEntry(c, entry, guild));
   c.on(Events.Error, (err) => logError('client', err));
 }
 process.on('unhandledRejection', (err) => logError('unhandledRejection', err));

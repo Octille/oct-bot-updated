@@ -21,6 +21,7 @@ import { spawnWeekly } from '../services/raids';
 import { announceOpened } from '../scheduler/events';
 import { roleBlocker } from '../services/roles';
 import { MAX_REWARD_ROLES, MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
+import { MODLOG_CATEGORIES, canViewAuditLog, modLogCategories, type ModLogCategory } from '../services/auditLog';
 
 type Update = Record<string, unknown>;
 
@@ -43,7 +44,7 @@ export const settingsHandler = defineComponent({
     const [first, action, arg] = id.args;
     const show = async (section: Section | 'home', note?: string) => {
       const s = await getGuildSettings(guild.id);
-      const view = { ...settingsScreen(section, s!, owner, note), allowedMentions: { parse: [] as [] } };
+      const view = { ...settingsScreen(section, s!, owner, note, { canViewAuditLog: canViewAuditLog(guild) }), allowedMentions: { parse: [] as [] } };
       if (interaction.isMessageComponent() || (interaction.isModalSubmit() && interaction.isFromMessage())) await interaction.update(view);
       else await interaction.reply(view);
     };
@@ -170,6 +171,16 @@ export const settingsHandler = defineComponent({
         invalidateVoiceStatusSetting(guild.id);
         if (!on) await clearNowPlaying(client, guild.id);
         return done(on ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more.");
+      }
+
+      case 'moderation:ml_members':
+      case 'moderation:ml_roles':
+      case 'moderation:ml_channels':
+      case 'moderation:ml_messages': {
+        const k = action!.slice(3) as ModLogCategory;
+        const on = !modLogCategories(s.modLogEvents)[k];
+        await save({ $set: { [`modLogEvents.${k}`]: on } });
+        return done(`${MODLOG_CATEGORIES[k].label} actions ${on ? 'are' : "aren't"} logged.`);
       }
 
       case 'moderation:modlog': {

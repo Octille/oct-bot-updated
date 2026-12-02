@@ -12,6 +12,8 @@ import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
 import { btn, MAIN, NAV, type Payload, type Row } from './kit';
+import { MODLOG_CATEGORIES, modLogCategories, type ModLogCategory } from '../services/auditLog';
+import { icon } from '../lib/icons';
 
 /**
  * The /settings dashboard: one private screen per section, each a pure function of the server's
@@ -43,6 +45,7 @@ export interface Settings {
   drops?: { enabled?: boolean | null; channelIds?: readonly string[]; perHour?: number | null } | null;
   events?: { channelId?: string | null } | null;
   modLogChannelId?: string | null;
+  modLogEvents?: Partial<Record<ModLogCategory, boolean | null>> | null;
   gamblingEnabled?: boolean | null;
   music?: { voiceStatus?: boolean | null } | null;
 }
@@ -73,7 +76,10 @@ function summary(section: Section, s: Settings): string {
   }
 }
 
-export function settingsScreen(section: Section | 'home', s: Settings, owner: string, note?: string): Payload {
+/** What the screens need to know about the server beyond its settings. */
+export interface ServerFacts { canViewAuditLog?: boolean }
+
+export function settingsScreen(section: Section | 'home', s: Settings, owner: string, note?: string, facts: ServerFacts = {}): Payload {
   const id = (...args: (string | number)[]) => makeId('st', owner, ...args);
   const back = btn(id('nav'), 'Back', NAV);
   const top = note ? `${note}\n\n` : '';
@@ -168,10 +174,23 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       components.push(rowOf(channelSelect(id(section, 'evch'), 'Events channel (clear to turn off)', s.events?.channelId ? [s.events.channelId] : [])), rowOf(back));
       break;
 
-    case 'moderation':
-      lines.push(`**Mod log:** ${ch(s.modLogChannelId)}`, '-# Bans, kicks, timeouts, warnings and purges made with OctBot are logged here.');
-      components.push(rowOf(channelSelect(id(section, 'modlog'), 'Mod-log channel (clear to turn off)', s.modLogChannelId ? [s.modLogChannelId] : [])), rowOf(back));
+    case 'moderation': {
+      const on = modLogCategories(s.modLogEvents);
+      const keys = Object.keys(MODLOG_CATEGORIES) as ModLogCategory[];
+      lines.push(
+        `**Mod log:** ${ch(s.modLogChannelId)}`,
+        '-# Everything done with OctBot\'s commands is logged, plus these actions from the audit log (made with Discord or other bots):',
+        ...keys.map((k) => `**${MODLOG_CATEGORIES[k].label}:** ${onOff(on[k])} · ${MODLOG_CATEGORIES[k].blurb}`),
+      );
+      if (facts.canViewAuditLog === false) {
+        lines.push('', `${icon('warning')} **I can't see the audit log.** Give me the **View Audit Log** permission, or only actions made with OctBot are logged.`);
+      }
+      components.push(
+        rowOf(channelSelect(id(section, 'modlog'), 'Mod-log channel (clear to turn off)', s.modLogChannelId ? [s.modLogChannelId] : [])),
+        rowOf(back, ...keys.map((k) => toggle(id(section, `ml_${k}`), MODLOG_CATEGORIES[k].label, on[k]))),
+      );
       break;
+    }
   }
   e.setDescription(`${top}${lines.join('\n')}`.slice(0, 4000));
   return { embeds: [e], components };
