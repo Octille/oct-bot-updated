@@ -21,7 +21,7 @@ import { spawnWeekly } from '../services/raids';
 import { announceOpened } from '../scheduler/events';
 import { roleBlocker } from '../services/roles';
 import { MAX_REWARD_ROLES, MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
-import { MODLOG_CATEGORIES, canViewAuditLog, modLogCategories, type ModLogCategory } from '../services/auditLog';
+import { MODLOG_KEYS, canViewAuditLog, isModLogCategory } from '../services/auditLog';
 
 type Update = Record<string, unknown>;
 
@@ -173,14 +173,10 @@ export const settingsHandler = defineComponent({
         return done(on ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more.");
       }
 
-      case 'moderation:ml_members':
-      case 'moderation:ml_roles':
-      case 'moderation:ml_channels':
-      case 'moderation:ml_messages': {
-        const k = action!.slice(3) as ModLogCategory;
-        const on = !modLogCategories(s.modLogEvents)[k];
-        await save({ $set: { [`modLogEvents.${k}`]: on } });
-        return done(`${MODLOG_CATEGORIES[k].label} actions ${on ? 'are' : "aren't"} logged.`);
+      case 'moderation:mlcats': {
+        const picked = new Set(values.filter(isModLogCategory));
+        await save({ $set: Object.fromEntries(MODLOG_KEYS.map((k) => [`modLogEvents.${k}`, picked.has(k)])) });
+        return done(picked.size === MODLOG_KEYS.length ? 'Everything in the audit log is logged.' : picked.size ? `Logging ${picked.size} of ${MODLOG_KEYS.length} kinds of audit log actions.` : 'Nothing from the audit log is logged (OctBot\'s own commands still are).');
       }
 
       case 'moderation:modlog': {

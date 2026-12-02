@@ -17,7 +17,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 **About servers that use OctBot:**
 - Server settings chosen by the server's admins: channels, level-reward roles and similar.
 - Moderation records made by that server's moderators with OctBot: warnings (the reason they typed, who gave it and when) and case numbers.
-- **Mod log (optional):** if a server's admins pick a mod-log channel, OctBot also posts moderation actions from the server's audit log there: who did what to whom, the reason given, and when. For deleted messages, that's who deleted whose messages and how many, never the text. These entries are only posted to that channel; OctBot doesn't store them.
+- **Mod log (optional):** if a server's admins pick a mod-log channel, OctBot also posts actions from the server's audit log there (moderation and changes to the server, such as bans, voice disconnects, role or channel edits and invites): who did what, to whom or what, the reason given, and when. For deleted messages, that's who deleted whose messages and how many, never the text. These entries are only posted to that channel; OctBot doesn't store them.
 - Role panels and the role each button gives.
 
 **Messages and member lists.** OctBot doesn't download servers' member lists. Apart from TTS mode (below), it doesn't read the text of your messages: it only notices *that* you sent a message, for chat XP (at most once a minute), and who you mentioned, to point out AFK members. The only text it saves is what you type into its own commands, such as warning reasons and AFK notes.

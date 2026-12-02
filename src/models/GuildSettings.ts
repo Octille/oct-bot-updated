@@ -32,12 +32,20 @@ const guildSettingsSchema = new Schema(
     },
 
     modLogChannelId: { type: String, default: null },
-    /** Which audit log actions (made without OctBot) the mod log shows; unset = the defaults in services/auditLog.ts. */
+    /** Which kinds of audit log actions (made without OctBot) the mod log shows; unset = on (services/auditLog.ts). */
     modLogEvents: {
       members: { type: Boolean, default: null },
+      voice: { type: Boolean, default: null },
+      messages: { type: Boolean, default: null },
       roles: { type: Boolean, default: null },
       channels: { type: Boolean, default: null },
-      messages: { type: Boolean, default: null },
+      server: { type: Boolean, default: null },
+      invites: { type: Boolean, default: null },
+      webhooks: { type: Boolean, default: null },
+      emojis: { type: Boolean, default: null },
+      threads: { type: Boolean, default: null },
+      automod: { type: Boolean, default: null },
+      other: { type: Boolean, default: null },
     },
     /** Moderation case numbers (warnings, bans, kicks, timeouts) count up per server. */
     modCaseCounter: { type: Number, default: 0 },

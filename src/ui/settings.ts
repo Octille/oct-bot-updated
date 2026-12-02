@@ -12,7 +12,7 @@ import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
 import { btn, MAIN, NAV, type Payload, type Row } from './kit';
-import { MODLOG_CATEGORIES, modLogCategories, type ModLogCategory } from '../services/auditLog';
+import { MODLOG_CATEGORIES, MODLOG_KEYS, modLogCategories, type ModLogCategory } from '../services/auditLog';
 import { icon } from '../lib/icons';
 
 /**
@@ -176,18 +176,19 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
 
     case 'moderation': {
       const on = modLogCategories(s.modLogEvents);
-      const keys = Object.keys(MODLOG_CATEGORIES) as ModLogCategory[];
-      lines.push(
-        `**Mod log:** ${ch(s.modLogChannelId)}`,
-        '-# Everything done with OctBot\'s commands is logged, plus these actions from the audit log (made with Discord or other bots):',
-        ...keys.map((k) => `**${MODLOG_CATEGORIES[k].label}:** ${onOff(on[k])} · ${MODLOG_CATEGORIES[k].blurb}`),
-      );
+      const logged = MODLOG_KEYS.filter((k) => on[k]).map((k) => MODLOG_CATEGORIES[k].label);
+      const skipped = MODLOG_KEYS.filter((k) => !on[k]).map((k) => MODLOG_CATEGORIES[k].label);
+      lines.push(`**Mod log:** ${ch(s.modLogChannelId)}`, `**From the audit log:** ${logged.join(', ') || 'nothing'}`);
+      if (skipped.length) lines.push(`**Not logged:** ${skipped.join(', ')}`);
+      lines.push('-# Everything done with OctBot\'s commands is always logged. The audit log covers actions made with Discord, AutoMod or other bots.');
       if (facts.canViewAuditLog === false) {
         lines.push('', `${icon('warning')} **I can't see the audit log.** Give me the **View Audit Log** permission, or only actions made with OctBot are logged.`);
       }
       components.push(
         rowOf(channelSelect(id(section, 'modlog'), 'Mod-log channel (clear to turn off)', s.modLogChannelId ? [s.modLogChannelId] : [])),
-        rowOf(back, ...keys.map((k) => toggle(id(section, `ml_${k}`), MODLOG_CATEGORIES[k].label, on[k]))),
+        rowOf(new StringSelectMenuBuilder().setCustomId(id(section, 'mlcats')).setPlaceholder('What to log from the audit log').setMinValues(0).setMaxValues(MODLOG_KEYS.length)
+          .addOptions(MODLOG_KEYS.map((k) => ({ label: MODLOG_CATEGORIES[k].label, value: k, description: MODLOG_CATEGORIES[k].blurb, default: on[k] })))),
+        rowOf(back),
       );
       break;
     }
