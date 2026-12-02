@@ -426,3 +426,7 @@ Level 35 (first prestige) takes **65 h free vs ~57 h VIP**. The +10% stacks with
 5. **Command usage stats:** uses per command per UTC day (command name and count only, no user data); `/eco stats` shows the last 7 days.
 6. **Removals:** `/poll` removed (2026-12-02). **Legacy reaction roles: remove on 2027-01-15** (⏰ marked for removal): delete `services/legacyReactionRoles.ts`, its listeners in `index.ts` (MessageReactionAdd/Remove), the startup load in `events/ready.ts` and the owner DM; the GuildMessageReactions intent and reaction partials can go too.
 7. **Dependabot:** weekly and grouped, for npm, Docker (`Dockerfile`, `tts-engine/Dockerfile`), docker-compose images and GitHub Actions.
+
+## 14. Backlog (not urgent)
+
+- **Commands page generated from the bot (owner, 2026-12-02):** the website's Commands page (`../website/src/content/commands.ts`) is hand-kept today. Generate it from the bot's command definitions instead: either the bot's deploy script writes a `commands.json` (name, description, category, options; owner-only and hidden commands marked) that the website build reads, or the private dashboard API serves the list. Add a test or build check that fails when a public command is missing from the page; deliberate omissions (owner tools, /bail, /iteminfo, /ping…) stay in an explicit allowlist.
