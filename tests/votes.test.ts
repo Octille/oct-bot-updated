@@ -104,7 +104,7 @@ describe('counting windows and the server party target', () => {
 
   it('the /menu vote button: "Vote ready" with the streak, a countdown after voting', () => {
     const now = at('2026-12-02T03:00Z');
-    expect(voteButton({ lastAt: null, streak: 4 }, now).toJSON()).toMatchObject({ label: 'Vote ready · 4-day streak', url: 'https://top.gg/bot/741776473613926490/vote' });
+    expect(voteButton({ lastAt: null, streak: 4 }, now).toJSON()).toMatchObject({ label: 'Vote ready · 4-day streak', url: 'https://octbot.xyz/vote' });
     expect(voteButton({ lastAt: at('2026-12-02T00:00Z'), streak: 4 }, now).toJSON()).toMatchObject({ label: 'Vote again in 9h', disabled: true });
   });
 });

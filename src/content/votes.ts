@@ -1,3 +1,5 @@
+import { env } from '../config/env';
+
 /**
  * top.gg vote rewards (docs/TOPGG.md, BALANCE.md "Votes"). top.gg's rules: voting may only add
  * bonuses, never lock anything or punish people who don't vote.
@@ -31,7 +33,8 @@ export const voteRules = {
   webhookMaxBytes: 4_096,
 } as const;
 
-export const VOTE_URL = `https://top.gg/bot/${voteRules.botId}/vote`;
+/** The vote link players get (/vote, reminders): octbot.xyz/vote, which forwards to top.gg's vote page. */
+export const VOTE_URL = `${env.SITE_URL.replace(/\/$/, '')}/vote`;
 
 /**
  * Vote Crate coins grow with level, so a vote stays worth the same share of a day's income

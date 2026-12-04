@@ -370,7 +370,7 @@ describe('help', () => {
         'https://octbot.xyz',
         'https://octbot.xyz/terms',
         'https://octbot.xyz/privacy',
-        'https://discord.gg/jk96Ws5DAx',
+        'https://octbot.xyz/support',
       ]);
       expect(payload.embeds[0]!.toJSON().footer?.text, path).toContain('support@octbot.xyz');
     }

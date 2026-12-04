@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Track } from 'lavalink-client';
 import { nowPlayingPanel, panelState } from '../src/music/panel';
 import { infoCard } from '../src/ui/infoCard';
+import { INVITE_URL, SUPPORT_SERVER } from '../src/content/support';
+import { VOTE_URL } from '../src/content/votes';
+import { env } from '../src/config/env';
 import { getCommandList } from '../src/framework/commandList';
 import '../src/framework/registry';
 
@@ -27,5 +30,10 @@ describe('cleaner cards', () => {
     const descriptions = getCommandList().map((c) => c.data.toJSON().description).join(' ');
     expect(descriptions).not.toMatch(/\bOcts\b/);
     expect(descriptions).not.toContain('—');
+  });
+
+  it('invite, support and vote links go through the website (SITE_URL), like everywhere else', () => {
+    const site = env.SITE_URL.replace(/\/$/, '');
+    expect([INVITE_URL, SUPPORT_SERVER, VOTE_URL]).toEqual([`${site}/invite`, `${site}/support`, `${site}/vote`]);
   });
 });
