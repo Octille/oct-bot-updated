@@ -134,11 +134,12 @@ describe('music panel', () => {
     expect(texts(c)).toMatch(/`1:23 \/ 4:34`\n[▰▱]{11}/);
     expect(texts(c)).toMatch(/Added by <@1> in <#vc>/);
     const b = buttons(c);
-    expect(b.map((x) => x.custom_id?.split(':').pop())).toEqual(['back', 'pause', 'skip', 'loop', 'controls']);
+    expect(b.map((x) => x.custom_id?.split(':').pop())).toEqual(['back', 'pause', 'skip', 'loop', 'controls', 'np']);
+    expect(b[5]).toMatchObject({ label: 'Lyrics', custom_id: 'ly:*:np' }); // its own row, under the five
     expect(b[1]).toMatchObject({ style: ButtonStyle.Primary });
     expect(b[0]!.disabled).toBe(false); // 1:23 in: Back restarts the song even without history
     expect(buttons(json(nowPlayingPanel(state({ position: 3_000 }), track('Song'))))[0]!.disabled).toBe(true); // early, no history
-    expect(b.every((x) => !x.label)).toBe(true);
+    expect(b.slice(0, 5).every((x) => !x.label)).toBe(true); // the five are icons only
     // No artwork: no section
     expect(json(nowPlayingPanel(state(), track('Song', { artworkUrl: null }))).components![0]!.type).toBe(10);
   });
@@ -168,7 +169,7 @@ describe('music panel', () => {
       expect(texts(c)).toMatch(/^<:oi_bar_lf_c_abc123:\d+>/m);
       const b = buttons(c);
       expect(b[1]!.emoji!.name).toBe('oi_mp_pause_w_abc123');
-      expect(b.filter((x, i) => i !== 1).every((x) => x.emoji!.name.endsWith('_g_abc123'))).toBe(true);
+      expect(b.filter((x, i) => i !== 1 && x.label !== 'Lyrics').every((x) => x.emoji!.name.endsWith('_g_abc123'))).toBe(true);
     } finally {
       setLoadedIconsForTest({});
     }

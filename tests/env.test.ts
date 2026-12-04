@@ -18,6 +18,7 @@ const base: Env = {
   TTS_AUDIO_PORT: 8091,
   TOPGG_WEBHOOK_PORT: 8093,
   SITE_URL: 'https://octbot.xyz',
+  LYRICS_ENABLED: 'true',
   DASHBOARD_API_PORT: 8094,
   DASHBOARD_API_HOST: '127.0.0.1',
 };

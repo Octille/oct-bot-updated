@@ -23,6 +23,8 @@ const schema = z.object({
   WINTER_END: z.string().optional(),
   /** A Discord webhook for monitoring alerts (services/monitor.ts). */
   ALERT_WEBHOOK_URL: z.string().url().optional(),
+  /** Lyrics from LRCLIB (music/lyrics.ts); false turns /lyrics and the dashboard's lyrics off. */
+  LYRICS_ENABLED: z.enum(['true', 'false']).default('true'),
   /** The website (octbot.xyz): /dashboard and /help link to it. */
   SITE_URL: z.string().url().default('https://octbot.xyz'),
   /** /feedback reports are posted here. */

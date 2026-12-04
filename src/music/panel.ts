@@ -14,6 +14,7 @@ import {
 import { BRAND, type IconKey } from '../content/icons';
 import { musicRules } from '../content/music';
 import { ANYONE, makeId } from '../lib/customId';
+import { lyricsEnabled } from './lyrics';
 import { bar } from '../lib/format';
 import { buttonIcon, greyButtonIcon, hasIcon, icon, titleIcon } from '../lib/icons';
 import { hasHistory } from './history';
@@ -173,6 +174,8 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
     iconButton(id('loop'), loop.key, loop.style),
     iconButton(id('controls'), 'mp_controls'),
   ));
+  // The song's lyrics, only for whoever presses it (components/lyrics.ts)
+  if (lyricsEnabled()) container.addActionRowComponents(actionRow(labelButton(makeId('ly', ANYONE, 'np'), null, 'Lyrics')));
   return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 

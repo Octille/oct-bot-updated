@@ -12,6 +12,10 @@ import { DashboardSession } from '../models/DashboardSession';
 import { GuildSettings } from '../models/GuildSettings';
 import { SettingsAudit } from '../models/SettingsAudit';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL, type Settings } from '../ui/settings';
+import { lyricsEnabled, findLyrics } from '../music/lyrics';
+import { songOfTrack } from '../music/lyricsView';
+import { playingTrack } from '../music/lyricsLookup';
+import type { Track } from 'lavalink-client';
 import { MusicForbidden, musicAction, musicActionSchema, musicSearch, musicState, nowPlayingSummary } from '../music/web';
 import { blockedRewards, setupChecks, setupCounts } from './setupChecks';
 import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
@@ -74,6 +78,7 @@ const schemas = {
   musicState: z.object({ session: sessionId, guildId: snowflake }),
   musicAction: z.object({ session: sessionId, guildId: snowflake, action: musicActionSchema }),
   musicSearch: z.object({ session: sessionId, guildId: snowflake, q: z.string().max(200) }),
+  musicLyrics: z.object({ session: sessionId, guildId: snowflake }),
 };
 
 export class HttpError extends Error {
@@ -134,8 +139,22 @@ export async function memberAccess(client: Client, guildId: string, userId: stri
   return member ? { result: 'ok', guild, member } : { result: 'not-member', guild };
 }
 
+/**
+ * The dashboard's lyrics for what's playing: { trackId, synced, plain, instrumental, source }.
+ * trackId is null when nothing plays; synced/plain are null when no confident match.
+ */
+export async function lyricsView(track: Track | null) {
+  const empty = { trackId: null as string | null, synced: null, plain: null, instrumental: false, source: 'LRCLIB' as const };
+  if (!track) return empty;
+  const trackId = track.info.identifier ?? track.encoded ?? null;
+  const r = await findLyrics(songOfTrack(track));
+  if (r.kind !== 'found') return { ...empty, trackId, ...(r.kind === 'error' ? { error: 'unavailable' as const } : {}) };
+  const { synced, plain, instrumental } = r.lyrics;
+  return { trackId, synced, plain, instrumental, source: 'LRCLIB' as const };
+}
+
 /** Per-user limits on top of the website's (music pages poll every few seconds). */
-const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40) };
+const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40), lyrics: new RateLimiter(40) };
 
 /** The parts of a guild the view reads (a real Guild fits; tests pass a plain object). */
 interface GuildFacts {
@@ -340,6 +359,18 @@ export async function route(client: Client | null, path: string, body: unknown):
         if (err instanceof UserError) return [400, { error: plain(guild, err.message), state: musicState(client, guild, member) }];
         throw err;
       }
+    }
+    case '/internal/music/lyrics': {
+      // Same rules as the music page: anyone in the server; refetched when trackId changes
+      if (!lyricsEnabled()) throw new HttpError(404);
+      const b = schemas.musicLyrics.parse(body);
+      const s = await liveSession(b.session);
+      if (!userLimits.lyrics.allow(s.userId)) throw new HttpError(429);
+      if (!client?.isReady()) throw new HttpError(503);
+      const { result } = await memberAccess(client, b.guildId, s.userId, false);
+      if (result === 'no-bot') throw new HttpError(404);
+      if (result === 'not-member') throw new HttpError(403);
+      return [200, await lyricsView(playingTrack(b.guildId))];
     }
     default:
       throw new HttpError(404);
