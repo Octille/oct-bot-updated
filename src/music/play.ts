@@ -10,7 +10,7 @@ import { escapeTitle, formatTime, linkedTitle } from './panel';
 import { findText, lookupSong, YTM, type MatchSource, type Searcher } from './resolve';
 import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mirrorService, pickMatch, resolvesPublic, type SongInfo } from './sources';
 import { EMBED_PLAYLIST_MAX, fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
-import { pendingTrack } from './lazy';
+import { fillArtwork, pendingTrack } from './lazy';
 import { lookAhead } from './manager';
 import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './suggest';
 
@@ -233,6 +233,8 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
   const requester = player.LavalinkManager.utils.getTransformedRequester(user);
   const source = service === 'Spotify' ? 'spotify' : 'applemusic';
   const rest = songs.slice(at).map((song) => pendingTrack(song, requester, find, source) as unknown as Track);
+  // Covers for the waiting Spotify songs arrive in the background (the dashboard's queue shows them)
+  void fillArtwork(rest).catch(() => {});
   const note = spotifyCut ? `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist.` : undefined;
   return { tracks: [first, ...rest], name, skipped: skipped || undefined, total: total > songs.length ? total : undefined, note };
 }

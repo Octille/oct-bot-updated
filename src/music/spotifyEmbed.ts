@@ -26,18 +26,27 @@ export function parseSpotifyCollection(link: string): { kind: SpotifyKind; id: s
 }
 
 interface EmbedTrack { uri?: string; title?: string; subtitle?: string; duration?: number; isPlayable?: boolean }
+interface Image { url?: string; width?: number | null }
+
+/** About 300 px wide (Spotify lists 640, 300 and 64), else the first one. */
+const pickImage = (images: Image[] | undefined): string | null => {
+  const ok = (images ?? []).filter((i) => typeof i.url === 'string' && i.url.startsWith('https://'));
+  return (ok.find((i) => i.width && i.width <= 320 && i.width >= 200) ?? ok[0])?.url ?? null;
+};
 
 /** The collection from an embed page's HTML (its __NEXT_DATA__ JSON). Throws SpotifyUnreadable when it isn't there. */
 export function parseEmbedPage(html: string): SpotifyCollection {
   const m = /<script id="__NEXT_DATA__" type="application\/json">([\s\S]*?)<\/script>/.exec(html);
   if (!m) throw new SpotifyUnreadable('no embed data');
-  let entity: { name?: string; title?: string; trackList?: EmbedTrack[] } | undefined;
+  let entity: { name?: string; title?: string; type?: string; coverArt?: { sources?: Image[] }; trackList?: EmbedTrack[] } | undefined;
   try {
     entity = JSON.parse(m[1]!)?.props?.pageProps?.state?.data?.entity;
   } catch {
     throw new SpotifyUnreadable('bad embed data');
   }
   if (!entity?.trackList) throw new SpotifyUnreadable('no track list');
+  // The embed page has no per-song images: an album's cover is every song's; a playlist's isn't (lazy.ts fills those)
+  const albumArt = entity.type === 'album' ? pickImage(entity.coverArt?.sources) : null;
   const tracks = entity.trackList
     .filter((t) => t.isPlayable !== false && t.title && t.subtitle && /^spotify:track:/.test(t.uri ?? ''))
     .map((t) => ({
@@ -46,6 +55,7 @@ export function parseEmbedPage(html: string): SpotifyCollection {
       author: t.subtitle!.replace(/ /g, ' '),
       duration: t.duration ?? 0,
       uri: `https://open.spotify.com/track/${t.uri!.slice('spotify:track:'.length)}`,
+      ...(albumArt ? { artworkUrl: albumArt } : {}),
     }));
   return { name: entity.name ?? entity.title ?? 'Spotify', tracks };
 }
@@ -81,7 +91,8 @@ export async function fetchAlbumFromApi(id: string, max: number, fetcher: typeof
   const headers = { authorization: `Bearer ${t}` };
   const meta = await fetcher(`https://api.spotify.com/v1/albums/${id}`, { headers, signal: AbortSignal.timeout(8_000) }).catch(() => null);
   if (!meta?.ok) return null;
-  const album = (await meta.json()) as { name?: string; tracks?: { items?: ApiTrack[]; next?: string | null } };
+  const album = (await meta.json()) as { name?: string; images?: Image[]; tracks?: { items?: ApiTrack[]; next?: string | null } };
+  const art = pickImage(album.images);
   const items: ApiTrack[] = [...(album.tracks?.items ?? [])];
   let next = album.tracks?.next ?? null;
   while (next && items.length < max) {
@@ -94,7 +105,7 @@ export async function fetchAlbumFromApi(id: string, max: number, fetcher: typeof
   const tracks = items
     .filter((x) => !x.is_local && x.name && x.artists?.length && /^spotify:track:/.test(x.uri ?? ''))
     .slice(0, max)
-    .map((x) => ({ title: x.name!, author: x.artists!.map((a) => a.name).filter(Boolean).join(', '), duration: x.duration_ms ?? 0, uri: `https://open.spotify.com/track/${x.uri!.slice('spotify:track:'.length)}` }));
+    .map((x) => ({ title: x.name!, author: x.artists!.map((a) => a.name).filter(Boolean).join(', '), duration: x.duration_ms ?? 0, uri: `https://open.spotify.com/track/${x.uri!.slice('spotify:track:'.length)}`, ...(art ? { artworkUrl: art } : {}) }));
   return { name: album.name ?? 'Spotify', tracks };
 }
 

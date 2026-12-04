@@ -34,7 +34,7 @@ export function pendingTrack(song: PendingSong, requester: unknown, search: Sear
       duration: song.info.duration,
       uri: song.link ?? null,
       sourceName,
-      artworkUrl: null,
+      artworkUrl: song.info.artworkUrl ?? null,
       isStream: false,
       isSeekable: true,
       identifier: '',
@@ -70,13 +70,83 @@ export function matchPending(t: UnresolvedTrack): Promise<Track> {
   return p.inflight;
 }
 
-/** Turns the waiting entry into the real track, keeping who added it. */
+/** Turns the waiting entry into the real track, keeping who added it and the Spotify/Apple cover. */
 function becomeTrack(t: UnresolvedTrack, real: Track): void {
   const requester = t.requester;
+  const art = t.info?.artworkUrl ?? null;
   pending.delete(t);
   for (const key of Object.keys(t)) delete (t as unknown as Record<string, unknown>)[key];
   for (const sym of Object.getOwnPropertySymbols(t)) delete (t as unknown as Record<symbol, unknown>)[sym];
-  Object.assign(t, real, { requester: requester ?? real.requester });
+  // A copy of info: the matched track's own object isn't changed
+  Object.assign(t, real, { requester: requester ?? real.requester, info: { ...real.info, artworkUrl: art ?? real.info.artworkUrl ?? null } });
+}
+
+/* ── Cover art for waiting Spotify songs ──────────────────────────────────────────────────── */
+
+/**
+ * Spotify's embed page has no per-song images and Spotify refuses our app's batch look-ups (403), so
+ * each waiting song's cover is read from Spotify's oEmbed (no key, only the track's link is sent), a
+ * few at a time in the background. Never blocks playback or matching; at most `max` songs a call (the
+ * dashboard lists 100), more as songs start (manager.lookAhead).
+ */
+export const artRules = { max: 100, concurrency: 4, timeoutMs: 4_000, cacheMax: 2_000 } as const;
+
+const artCache = new Map<string, string | null>();
+const artBusy = new WeakSet<object>();
+const spotifyTrackId = (link: string | null | undefined) => /^https:\/\/open\.spotify\.com\/track\/([A-Za-z0-9]+)/.exec(link ?? '')?.[1] ?? null;
+
+/** A Spotify track's cover (about 300 px), null when it has none; undefined when Spotify couldn't be reached (not cached). */
+export async function spotifyArtwork(link: string, fetcher: typeof fetch = fetch): Promise<string | null | undefined> {
+  const id = spotifyTrackId(link);
+  if (!id) return null;
+  if (artCache.has(id)) return artCache.get(id)!;
+  let url: string | null = null;
+  try {
+    const res = await fetcher(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/track/${id}`)}`, { signal: AbortSignal.timeout(artRules.timeoutMs) });
+    if (!res.ok) {
+      if (res.status !== 404) return undefined;
+    } else {
+      const j = (await res.json()) as { thumbnail_url?: unknown };
+      if (typeof j.thumbnail_url === 'string' && j.thumbnail_url.startsWith('https://')) url = j.thumbnail_url;
+    }
+  } catch {
+    return undefined;
+  }
+  if (artCache.size >= artRules.cacheMax) artCache.delete(artCache.keys().next().value!);
+  artCache.set(id, url);
+  return url;
+}
+
+/**
+ * Fills in the cover of waiting Spotify songs among `tracks` (the first `max` that need one). Sets
+ * info.artworkUrl on the same object, and only while the song is still waiting: a matched song has
+ * its cover already (becomeTrack), and a dropped one doesn't matter. Returns how many were filled.
+ */
+export async function fillArtwork(tracks: readonly unknown[], fetcher: typeof fetch = fetch): Promise<number> {
+  const todo = tracks
+    .filter((t): t is UnresolvedTrack => isPending(t) && !t.info.artworkUrl && !artBusy.has(t) && !!spotifyTrackId(t.info.uri))
+    .slice(0, artRules.max);
+  for (const t of todo) artBusy.add(t);
+  let next = 0;
+  let filled = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const t = todo[next++]!;
+      const url = await spotifyArtwork(t.info.uri!, fetcher);
+      artBusy.delete(t);
+      if (url && isPending(t)) {
+        t.info.artworkUrl = url;
+        filled++;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(artRules.concurrency, todo.length) }, worker));
+  return filled;
+}
+
+/** Tests only. */
+export function clearArtCache(): void {
+  artCache.clear();
 }
 
 /**

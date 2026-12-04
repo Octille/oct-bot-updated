@@ -5,10 +5,10 @@ import type { User } from 'discord.js';
 vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
 vi.mock('../src/services/commandStats', () => ({ noteLookup: vi.fn() }));
 
-import { isPending, pendingTrack, prefetch, SongNotFound } from '../src/music/lazy';
+import { artRules, clearArtCache, fillArtwork, isPending, pendingTrack, prefetch, SongNotFound } from '../src/music/lazy';
 import type { Searcher } from '../src/music/resolve';
 import { enqueue, fromMirror } from '../src/music/play';
-import { clearSpotifyToken, fetchAlbumFromApi } from '../src/music/spotifyEmbed';
+import { clearSpotifyToken, fetchAlbumFromApi, parseEmbedPage } from '../src/music/spotifyEmbed';
 import { resetYouTube } from '../src/music/youtube';
 import { env } from '../src/config/env';
 
@@ -199,6 +199,92 @@ describe('Spotify albums through the Web API, every page', () => {
       expect(capped!.tracks).toHaveLength(60);
       expect(urls.filter((u) => u.includes('accounts.spotify.com'))).toHaveLength(1); // token reused
     } finally {
+      Object.assign(env, { SPOTIFY_CLIENT_ID: before.id, SPOTIFY_CLIENT_SECRET: before.secret });
+    }
+  });
+});
+
+describe('cover art for waiting songs', () => {
+  beforeEach(() => clearArtCache());
+  const link = (i: number) => `https://open.spotify.com/track/t${i}`;
+  const art = (id: string) => `https://image-cdn-ak.spotifycdn.com/image/${id}`;
+  /** Spotify's oEmbed: a cover per track; counts calls and the most at once. */
+  function oembed(opts: { status?: number } = {}) {
+    let now = 0;
+    const seen = { calls: 0, most: 0, ids: [] as string[] };
+    const fetcher = vi.fn(async (url: string) => {
+      seen.calls++;
+      now++;
+      seen.most = Math.max(seen.most, now);
+      await new Promise((r) => setTimeout(r, 2));
+      now--;
+      const id = /track%2F([A-Za-z0-9]+)/.exec(url)![1]!;
+      seen.ids.push(id);
+      if (opts.status) return new Response('', { status: opts.status });
+      return new Response(JSON.stringify({ thumbnail_url: art(id) }));
+    }) as unknown as typeof fetch;
+    return { fetcher, seen };
+  }
+
+  it('waiting Spotify songs get their cover in place, a few at a time; others and matched songs are left alone', async () => {
+    const q = realQueue();
+    const { search } = sources();
+    await q.add([1, 2, 3, 4, 5, 6].map((i) => pendingTrack({ info: song(i), link: link(i) }, { id: 'u1' }, search, 'spotify')));
+    await q.add(pendingTrack({ info: song(7) }, { id: 'u1' }, search, 'applemusic')); // no Spotify link
+    await (q.tracks[0] as unknown as { resolve(): Promise<Track> }).resolve(); // matched first: has its own cover
+    const { fetcher, seen } = oembed();
+    expect(await fillArtwork(q.tracks, fetcher)).toBe(5);
+    expect(q.tracks.slice(1, 6).map((t) => t.info.artworkUrl)).toEqual([2, 3, 4, 5, 6].map((i) => art(`t${i}`)));
+    expect(q.tracks[6]!.info.artworkUrl).toBeNull();
+    expect(seen.most).toBeLessThanOrEqual(artRules.concurrency);
+    expect(isPending(q.tracks[1])).toBe(true); // still waiting, same object
+    // Asked again (next song starts): nothing left to fetch
+    expect(await fillArtwork(q.tracks, fetcher)).toBe(0);
+    expect(seen.calls).toBe(5);
+  });
+
+  it("at most 100 a call (what the dashboard lists); covers are cached; Spotify being down isn't cached", async () => {
+    const { search } = sources();
+    const many = Array.from({ length: 105 }, (_, i) => pendingTrack({ info: song(i), link: link(i) }, { id: 'u1' }, search, 'spotify'));
+    const { fetcher, seen } = oembed();
+    expect(await fillArtwork(many, fetcher)).toBe(100);
+    expect(seen.calls).toBe(100);
+    const again = pendingTrack({ info: song(3), link: link(3) }, { id: 'u1' }, search, 'spotify');
+    expect(await fillArtwork([again], fetcher)).toBe(1);
+    expect(seen.calls).toBe(100); // from the cache
+
+    const down = oembed({ status: 503 });
+    const t = pendingTrack({ info: song(200), link: link(200) }, { id: 'u1' }, search, 'spotify');
+    expect(await fillArtwork([t], down.fetcher)).toBe(0);
+    expect(await fillArtwork([t], oembed().fetcher)).toBe(1); // tried again later
+  });
+
+  it('a cover from the source (Apple Music, Spotify albums) is used at once and kept once the song is matched', async () => {
+    const q = realQueue();
+    await q.add(pendingTrack({ info: { ...song(1), artworkUrl: 'https://is1-ssl.mzstatic.com/cover.jpg' } }, { id: 'u1' }, sources().search, 'applemusic'));
+    expect(q.tracks[0]!.info.artworkUrl).toBe('https://is1-ssl.mzstatic.com/cover.jpg');
+    await (q.tracks[0] as unknown as { resolve(): Promise<Track> }).resolve();
+    expect(q.tracks[0]!.encoded).toBe('enc:Song 1');
+    expect(q.tracks[0]!.info.artworkUrl).toBe('https://is1-ssl.mzstatic.com/cover.jpg');
+  });
+
+  it("albums: the embed page's cover and the Web API's images go on every song; a playlist's cover doesn't", () => {
+    const page = (type: string) => `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { state: { data: { entity: { name: 'X', type, coverArt: { sources: [{ url: 'https://i.scdn.co/image/big', width: 640 }, { url: 'https://i.scdn.co/image/mid', width: 300 }] }, trackList: [{ uri: 'spotify:track:a1', title: 'Song 1', subtitle: 'A', duration: 1000 }] } } } } } })}</script>`;
+    expect(parseEmbedPage(page('album')).tracks[0]!.artworkUrl).toBe('https://i.scdn.co/image/mid');
+    expect(parseEmbedPage(page('playlist')).tracks[0]!.artworkUrl).toBeUndefined();
+  });
+
+  it("albums through the Web API carry the album's cover", async () => {
+    const before = { id: env.SPOTIFY_CLIENT_ID, secret: env.SPOTIFY_CLIENT_SECRET };
+    Object.assign(env, { SPOTIFY_CLIENT_ID: 'id', SPOTIFY_CLIENT_SECRET: 'secret' });
+    const fetcher = vi.fn(async (url: string) => {
+      if (url.includes('accounts.spotify.com')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
+      return new Response(JSON.stringify({ name: 'Album', images: [{ url: 'https://i.scdn.co/image/640', width: 640 }, { url: 'https://i.scdn.co/image/300', width: 300 }, { url: 'https://i.scdn.co/image/64', width: 64 }], tracks: { items: [{ name: 'Song 1', uri: 'spotify:track:a1', duration_ms: 1000, artists: [{ name: 'A' }] }], next: null } }));
+    }) as unknown as typeof fetch;
+    try {
+      expect((await fetchAlbumFromApi('al2', 500, fetcher))!.tracks[0]!.artworkUrl).toBe('https://i.scdn.co/image/300');
+    } finally {
+      clearSpotifyToken();
       Object.assign(env, { SPOTIFY_CLIENT_ID: before.id, SPOTIFY_CLIENT_SECRET: before.secret });
     }
   });

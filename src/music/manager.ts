@@ -5,7 +5,7 @@ import { logError, logInfo } from '../lib/logger';
 import { musicRules } from '../content/music';
 import { escapeTitle, nowPlayingPanel, panelState, type PanelPayload, type PanelState } from './panel';
 import { clearHistory, recordStart } from './history';
-import { prefetch } from './lazy';
+import { artRules, fillArtwork, prefetch } from './lazy';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying, showStatus, ttsStatusText } from './voiceStatus';
@@ -49,6 +49,8 @@ const droppedSongs = new Map<string, { count: number; timer: NodeJS.Timeout }>()
  * posted in the music channel once, a little later, with how many.
  */
 export function lookAhead(player: Player): void {
+  // Covers for the next waiting Spotify songs (the dashboard lists 100), in the background
+  void fillArtwork(player.queue.tracks.slice(0, artRules.max)).catch(() => {});
   void prefetch(player).then((dropped) => {
     if (!dropped || !botClient) return;
     const d = droppedSongs.get(player.guildId);

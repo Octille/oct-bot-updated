@@ -119,6 +119,8 @@ export interface SongInfo {
   identifier?: string;
   /** The recording's ISRC (Spotify tracks have one): the surest way to find the same recording elsewhere. */
   isrc?: string | null;
+  /** Cover art, when the source gives it (Apple Music tracks, Spotify albums). */
+  artworkUrl?: string | null;
 }
 
 /**
