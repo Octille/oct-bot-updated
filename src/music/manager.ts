@@ -549,10 +549,22 @@ export function listenersFor(client: Client, player: Player): number | null {
 }
 
 /** Stops, clears the queue and disconnects, with a short note in the music channel. */
-async function leaveWithNote(client: Client, player: Player, note: string, reason: string): Promise<void> {
-  clearLeave(player.guildId);
-  void textChannel(client, player)?.send(note).catch(() => undefined);
-  await player.destroy(reason).catch(() => undefined);
+/**
+ * Players already leaving: their own leave is a voice change too, which runs checkAlone again before
+ * the player is gone, so without this the note was posted twice.
+ */
+const leaving = new Set<Player>();
+
+export async function leaveWithNote(client: Client, player: Player, note: string, reason: string): Promise<void> {
+  if (leaving.has(player)) return;
+  leaving.add(player);
+  try {
+    clearLeave(player.guildId);
+    void textChannel(client, player)?.send(note).catch(() => undefined);
+    await player.destroy(reason).catch(() => undefined);
+  } finally {
+    leaving.delete(player);
+  }
 }
 
 /** On any voice change in the server: leave straight away once nobody is listening any more. */

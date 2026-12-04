@@ -11,7 +11,7 @@ import { PlayerSnapshot } from '../src/models/PlayerSnapshot';
 import { pendingTrack, isPending } from '../src/music/lazy';
 import { endSession, karaokeSession, newSession, signUp, startSession } from '../src/music/karaoke';
 import { humansIn, restoreFromSnapshots, resumePlayers, shouldRestore } from '../src/music/restore';
-import { holdPlayers, onPlayerDestroy } from '../src/music/manager';
+import { holdPlayers, leaveWithNote, onPlayerDestroy } from '../src/music/manager';
 import { recentHistory, recordStart, clearHistory } from '../src/music/history';
 import { setMode, modeOf } from '../src/tts/state';
 import { clearNowPlaying } from '../src/music/voiceStatus';
@@ -190,6 +190,21 @@ describe('snapshots', () => {
     expect(resumeAt({ position: 60_000, savedAt: 1_000, paused: false, current: cur }, 11_000)).toBe(70_000);
     expect(resumeAt({ position: 60_000, savedAt: 1_000, paused: true, current: cur }, 11_000)).toBe(60_000);
     expect(resumeAt({ position: 190_000, savedAt: 0, paused: false, current: cur }, 9_000)).toBe(0);
+  });
+
+  it('everyone leaving: "Left because everyone left" is posted once, even when the bot\'s own leave re-checks', async () => {
+    const sent: string[] = [];
+    const client = { channels: { cache: { get: () => ({ isSendable: () => true, send: async (t: string) => { sent.push(t); } }) } } } as unknown as Client;
+    let finish!: () => void;
+    const p = fakePlayer();
+    p.destroy = vi.fn(() => new Promise<undefined>((r) => { finish = () => r(undefined); })) as never;
+    // The last person leaves, then the bot's own leave triggers the check again before the player is gone
+    const first = leaveWithNote(client, p, 'Left because everyone left the voice channel.', 'alone');
+    const second = leaveWithNote(client, p, 'Left because everyone left the voice channel.', 'alone');
+    finish();
+    await Promise.all([first, second]);
+    expect(sent).toEqual(['Left because everyone left the voice channel.']);
+    expect(p.destroy).toHaveBeenCalledTimes(1);
   });
 
   it('shutdown: players are left alone (no "Stopped." panel, status kept, snapshot kept)', async () => {
