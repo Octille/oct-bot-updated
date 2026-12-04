@@ -174,8 +174,6 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
     iconButton(id('loop'), loop.key, loop.style),
     iconButton(id('controls'), 'mp_controls'),
   ));
-  // The song's lyrics, only for whoever presses it (components/lyrics.ts)
-  if (lyricsEnabled()) container.addActionRowComponents(actionRow(labelButton(makeId('ly', ANYONE, 'np'), null, 'Lyrics')));
   return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
@@ -198,6 +196,8 @@ export function controlsView(state: PanelState, track: Track): PanelPayload {
       actionRow(
         labelButton(id('queue'), 'mp_queue', 'Queue'),
         labelButton(id('seek'), null, 'Seek'),
+        // The song's lyrics in a new only-you reply (components/lyrics.ts)
+        ...(lyricsEnabled() ? [labelButton(makeId('ly', ANYONE, 'np'), null, 'Lyrics')] : []),
         labelButton(id('stop'), 'mp_stop', 'Stop', ButtonStyle.Danger),
       ),
     );

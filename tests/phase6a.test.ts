@@ -134,12 +134,11 @@ describe('music panel', () => {
     expect(texts(c)).toMatch(/`1:23 \/ 4:34`\n[▰▱]{11}/);
     expect(texts(c)).toMatch(/Added by <@1> in <#vc>/);
     const b = buttons(c);
-    expect(b.map((x) => x.custom_id?.split(':').pop())).toEqual(['back', 'pause', 'skip', 'loop', 'controls', 'np']);
-    expect(b[5]).toMatchObject({ label: 'Lyrics', custom_id: 'ly:*:np' }); // its own row, under the five
+    expect(b.map((x) => x.custom_id?.split(':').pop())).toEqual(['back', 'pause', 'skip', 'loop', 'controls']);
     expect(b[1]).toMatchObject({ style: ButtonStyle.Primary });
     expect(b[0]!.disabled).toBe(false); // 1:23 in: Back restarts the song even without history
     expect(buttons(json(nowPlayingPanel(state({ position: 3_000 }), track('Song'))))[0]!.disabled).toBe(true); // early, no history
-    expect(b.slice(0, 5).every((x) => !x.label)).toBe(true); // the five are icons only
+    expect(b.every((x) => !x.label)).toBe(true);
     // No artwork: no section
     expect(json(nowPlayingPanel(state(), track('Song', { artworkUrl: null }))).components![0]!.type).toBe(10);
   });
@@ -169,7 +168,7 @@ describe('music panel', () => {
       expect(texts(c)).toMatch(/^<:oi_bar_lf_c_abc123:\d+>/m);
       const b = buttons(c);
       expect(b[1]!.emoji!.name).toBe('oi_mp_pause_w_abc123');
-      expect(b.filter((x, i) => i !== 1 && x.label !== 'Lyrics').every((x) => x.emoji!.name.endsWith('_g_abc123'))).toBe(true);
+      expect(b.filter((x, i) => i !== 1).every((x) => x.emoji!.name.endsWith('_g_abc123'))).toBe(true);
     } finally {
       setLoadedIconsForTest({});
     }
@@ -238,9 +237,9 @@ describe('music panel', () => {
     expect(pickRefreshes(c, 10)).toHaveLength(3);
   });
 
-  it('controls view has shuffle, stop, volume, queue and seek', async () => {
+  it('controls view has shuffle, stop, volume, queue, seek and lyrics', async () => {
     const { controlsView } = await import('../src/music/panel.js');
     const ids = buttons(json(controlsView(state(), track('S')))).map((x) => x.custom_id!.split(':').slice(-2).join(':'));
-    expect(ids).toEqual(['c:voldown', 'c:volup', 'c:shuffle', 'c:queue', 'c:seek', 'c:stop']);
+    expect(ids).toEqual(['c:voldown', 'c:volup', 'c:shuffle', 'c:queue', 'c:seek', '*:np', 'c:stop']);
   });
 });
