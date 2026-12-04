@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, classifyQuery, isAudioAttachment, isPrivateAddress, isPublicHttpsUrl, mapLimit, isPreviewOnly, rankSearch, resolvesPublic, mainArtist, mirrorService, pickMatch } from '../src/music/sources';
+import { NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, classifyQuery, isPrivateAddress, isPublicHttpsUrl, mapLimit, isPreviewOnly, rankSearch, resolvesPublic, mainArtist, mirrorService, pickMatch } from '../src/music/sources';
 import { choiceName, choiceValue, clearSuggestCache, rerankByPopularity, resolveChoice, suggest } from '../src/music/suggest';
 import type { Track } from 'lavalink-client';
 import { getCommandList } from '../src/framework/commandList';
@@ -12,8 +12,8 @@ describe('what /play accepts', () => {
     for (const q of ['https://www.youtube.com/watch?v=abc', 'https://youtu.be/abc', 'https://music.youtube.com/watch?v=x', 'https://m.youtube.com/watch?v=x', 'youtu.be/abc', 'www.youtube.com/watch?v=1', 'https://www.youtube-nocookie.com/embed/x']) {
       expect(classifyQuery(q), q).toBe('youtube');
     }
-    expect(NO_YOUTUBE).toBe("YouTube isn't supported. Try the song name, a SoundCloud or Bandcamp link, or upload an audio file.");
-    expect(SEARCH_DOWN).toBe('Song search is temporarily unavailable. Try a Bandcamp link, a direct audio link, or upload a file.');
+    expect(NO_YOUTUBE).toBe("YouTube isn't supported. Try the song name, or a SoundCloud, Bandcamp or Spotify link.");
+    expect(SEARCH_DOWN).toBe('Song search is temporarily unavailable. Try a Bandcamp link or a direct audio link.');
     expect(NO_SPOTIFY).toBe("Spotify links aren't supported yet.");
     expect(mirrorService('https://open.spotify.com/track/x')).toBe('Spotify');
     expect(mirrorService('https://music.apple.com/us/song/x/1')).toBe('Apple Music');
@@ -37,10 +37,10 @@ describe('what /play accepts', () => {
     expect(isPublicHttpsUrl('https://cdn.discordapp.com/attachments/1/2/song.mp3')).toBe(true);
   });
 
-  it('audio uploads only', () => {
-    expect(isAudioAttachment({ contentType: 'audio/mpeg', name: 'x.bin' })).toBe(true);
-    expect(isAudioAttachment({ contentType: null, name: 'Song.FLAC' })).toBe(true);
-    expect(isAudioAttachment({ contentType: 'image/png', name: 'x.png' })).toBe(false);
+  it('/play takes a song or link only (no file uploads), and it\'s required', () => {
+    const play = getCommandList().find((c) => c.data.name === 'play')!.data.toJSON();
+    expect(play.options!.map((o) => o.name)).toEqual(['query']);
+    expect(play.options![0]).toMatchObject({ required: true });
   });
 });
 

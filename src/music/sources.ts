@@ -6,11 +6,11 @@
 import { lookup } from 'node:dns/promises';
 import { BlockList, isIP } from 'node:net';
 
-export const NO_YOUTUBE = "YouTube isn't supported. Try the song name, a SoundCloud or Bandcamp link, or upload an audio file.";
-export const SEARCH_DOWN = 'Song search is temporarily unavailable. Try a Bandcamp link, a direct audio link, or upload a file.';
+export const NO_YOUTUBE = "YouTube isn't supported. Try the song name, or a SoundCloud, Bandcamp or Spotify link.";
+export const SEARCH_DOWN = 'Song search is temporarily unavailable. Try a Bandcamp link or a direct audio link.';
 export const NO_SPOTIFY = "Spotify links aren't supported yet.";
-export const NO_LIVE = "Live streams aren't supported. Try a song, a playlist or an audio file.";
-export const SUPPORTED = 'Supported: song names (searched on SoundCloud), SoundCloud, Bandcamp, Spotify and Apple Music links, direct audio links and uploaded audio files.';
+export const NO_LIVE = "Live streams aren't supported. Try a song or a playlist.";
+export const SUPPORTED = 'Supported: song names (searched on SoundCloud), SoundCloud, Bandcamp, Spotify and Apple Music links, and direct audio links.';
 
 export const sourceRules = {
   /** Uploaded files and direct links: audio only, up to this size (Discord's own upload limit is lower for most). */
@@ -99,13 +99,6 @@ export function classifyQuery(query: string): QueryKind {
   if (YOUTUBE.test(host)) return 'youtube';
   if (MIRROR.test(host)) return 'mirror';
   return isPublicHttpsUrl(q) ? 'direct' : 'unsafe';
-}
-
-/** Whether an uploaded attachment looks like audio we can play. */
-export function isAudioAttachment(a: { contentType?: string | null; name: string }): boolean {
-  if (a.contentType?.startsWith('audio/')) return true;
-  const ext = a.name.split('.').pop()?.toLowerCase() ?? '';
-  return (sourceRules.audioExtensions as readonly string[]).includes(ext);
 }
 
 /* ── Matching a Spotify/Apple song to SoundCloud ─────────────────────────────────────────── */
