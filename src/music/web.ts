@@ -9,7 +9,7 @@ import { UserError } from '../lib/errors';
 import { isTtsTrack, modeOf } from '../tts/state';
 import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
 import { recentHistory } from './history';
-import { lavalink, leaveCheck, listenersFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
+import { lavalink, leaveCheck, listenerIdsFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
 import { escapeTitle, formatTime } from './panel';
 import { enqueue, NotOriginalError, resolveQuery } from './play';
 import { suggest } from './suggest';
@@ -153,7 +153,7 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   switch (action.type) {
     case 'pause': did = lower(await togglePause(p)); break;
     case 'skip': {
-      const r = await skipAs(p, { id: member.id, manageChannels: !!member.permissions?.has(PermissionFlagsBits.ManageChannels) }, listenersFor(client, p) ?? 0);
+      const r = await skipAs(p, { id: member.id, manageChannels: !!member.permissions?.has(PermissionFlagsBits.ManageChannels) }, listenerIdsFor(client, p));
       did = r.voted ? lower(r.text).replace(/^you already/, 'already') : lower(r.text);
       break;
     }

@@ -2,7 +2,7 @@ import { KARAOKE_QUEUE, karaokeHooks, karaokeSession } from './karaoke';
 import type { Player, Track } from 'lavalink-client';
 import { normalize } from './sources';
 import { musicOptions } from './musicSettings';
-import { clearVotes, decideSkip, recordVote, votersFor } from './voteSkip';
+import { clearVotes, decideSkip, recordVote, recountVotes, votersFor } from './voteSkip';
 import { UserError } from '../lib/errors';
 import { escapeTitle } from './panel';
 import { musicRules } from '../content/music';
@@ -34,14 +34,16 @@ export async function skip(player: Player): Promise<string> {
  * Skip as a member (the panel button, /music skip, the dashboard): with vote skip on, it may count as
  * a vote instead (music/voteSkip.ts). Returns the line to show; `voted` when it only counted a vote.
  */
-export async function skipAs(player: Player, who: { id: string; manageChannels: boolean }, listeners: number): Promise<{ text: string; voted: boolean }> {
+export async function skipAs(player: Player, who: { id: string; manageChannels: boolean }, listenerIds: ReadonlySet<string>): Promise<{ text: string; voted: boolean }> {
   const track = player.queue.current;
   // Karaoke has its own skip rule (music/karaoke.ts karaokeRefusal)
   if (karaokeSession(player.guildId) || !track?.encoded) return { text: await skip(player), voted: false };
   const { voteSkip } = await musicOptions(player.guildId);
   const requester = (track.requester as { id?: string } | undefined)?.id === who.id;
+  // Only votes from people still listening count
+  recountVotes(player.guildId, track.encoded, listenerIds);
   const voters = votersFor(player.guildId, track.encoded);
-  const d = decideSkip({ enabled: voteSkip, listeners, requester, manageChannels: who.manageChannels, voters, voterId: who.id });
+  const d = decideSkip({ enabled: voteSkip, listeners: listenerIds.size, requester, manageChannels: who.manageChannels, voters, voterId: who.id });
   if (d.kind === 'skip') {
     const n = voters.size;
     clearVotes(player.guildId);

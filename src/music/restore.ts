@@ -24,7 +24,18 @@ import {
  *   otherwise the snapshot is dropped.
  */
 /** Lavalink keeps a dropped session's players this long. In seconds: Lavalink's unit (lavalink-client passes it through as is). */
-export const restoreRules = { resumeTimeoutSeconds: 120 } as const;
+export const restoreRules = { resumeTimeoutSeconds: 120, keepSessionMs: 5 * 60_000 } as const;
+
+/**
+ * Keeps the saved session ID fresh while Lavalink is connected (its record expires like a snapshot,
+ * an hour after the last save): without this it lapsed an hour after Lavalink connected, and later bot
+ * restarts couldn't resume. A new session (Lavalink restarted) simply replaces it.
+ */
+export async function keepSessionAlive(manager: Pick<LavalinkManager, 'nodeManager'>): Promise<void> {
+  for (const node of manager.nodeManager.nodes.values()) {
+    if (node.connected && node.sessionId) await saveSessionId(node.sessionId).catch((err: unknown) => logError('lavalink session', err));
+  }
+}
 
 /** People (not bots) in a voice channel. */
 export function humansIn(guild: Guild | undefined, channelId: string): number {
@@ -185,6 +196,7 @@ export function wireRestore(client: Client, manager: LavalinkManager): void {
     resumedGuilds = resumePlayers(client, manager, node, Array.isArray(players) ? players : []);
     void resumedGuilds.then((done) => restoreFromSnapshots(client, manager, done));
   });
+  setInterval(() => void keepSessionAlive(manager), restoreRules.keepSessionMs).unref();
   // Lavalink went away: save every player now, so they can be rebuilt when it's back
   manager.nodeManager.on('disconnect', () => {
     for (const p of manager.players.values()) void saveNow(p.guildId);

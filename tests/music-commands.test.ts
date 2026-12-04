@@ -22,7 +22,7 @@ vi.mock('../src/music/suggest', async (orig) => ({
 
 import { clearQueue, dedupe, duplicatePositions, jumpTo, moveTrack, removeAt, replay, skipAs } from '../src/music/actions';
 import { enqueue } from '../src/music/play';
-import { decideSkip, skipVotes, votesNeeded, clearVotes } from '../src/music/voteSkip';
+import { decideSkip, recountVotes, skipVotes, votesNeeded, clearVotes } from '../src/music/voteSkip';
 import { autoplayNext, pickSimilar } from '../src/music/autoplay';
 import { linkService, savedSong, savedSongCard } from '../src/music/panel';
 import { endSession, karaokeRefusal, newSession, startSession } from '../src/music/karaoke';
@@ -142,15 +142,36 @@ describe('vote skip', () => {
   it('skipAs counts votes per song, shows them for the panel ("Skip (1/3)"), then skips', async () => {
     world.opts.voteSkip = true;
     const p = playerWith('Now', ['Next']);
-    const r1 = await skipAs(p, { id: 'a', manageChannels: false }, 5);
+    const five = new Set(['a', 'b', 'c', 'd', 'e']);
+    const r1 = await skipAs(p, { id: 'a', manageChannels: false }, five);
     expect(r1).toEqual({ text: 'Voted to skip **Now** (1/3).', voted: true });
     expect(skipVotes('g1', 'enc:Now')).toEqual({ votes: 1, needed: 3 });
-    expect((await skipAs(p, { id: 'a', manageChannels: false }, 5)).text).toBe('You already voted to skip (1/3).');
-    await skipAs(p, { id: 'b', manageChannels: false }, 5);
-    const r3 = await skipAs(p, { id: 'c', manageChannels: false }, 5);
+    expect((await skipAs(p, { id: 'a', manageChannels: false }, five)).text).toBe('You already voted to skip (1/3).');
+    await skipAs(p, { id: 'b', manageChannels: false }, five);
+    const r3 = await skipAs(p, { id: 'c', manageChannels: false }, five);
     expect(r3.voted).toBe(false);
     expect(r3.text).toContain('Skipped **Now**');
     expect(p.queue.current?.info.title).toBe('Next');
+    expect(skipVotes('g1', 'enc:Now')).toBeNull();
+  });
+
+  it('only people still listening count: a voter who left no longer counts, and the needed number follows', async () => {
+    world.opts.voteSkip = true;
+    const p = playerWith('Now', ['Next']);
+    await skipAs(p, { id: 'a', manageChannels: false }, new Set(['a', 'b', 'c', 'd', 'e']));
+    await skipAs(p, { id: 'b', manageChannels: false }, new Set(['a', 'b', 'c', 'd', 'e']));
+    expect(skipVotes('g1', 'enc:Now')).toEqual({ votes: 2, needed: 3 });
+    // b leaves (4 left): their vote goes, 2 are needed now
+    expect(recountVotes('g1', 'enc:Now', new Set(['a', 'c', 'd', 'e']))).toEqual({ votes: 1, needed: 2 });
+    expect(skipVotes('g1', 'enc:Now')).toEqual({ votes: 1, needed: 2 });
+    // b's earlier vote doesn't count when c votes: 2 of 2 → skips
+    const r = await skipAs(p, { id: 'c', manageChannels: false }, new Set(['a', 'c', 'd', 'e']));
+    expect(r.voted).toBe(false);
+    expect(p.queue.current?.info.title).toBe('Next');
+    // Down to 2 listening: vote skip no longer applies, the badge goes
+    const q = playerWith('Now', ['Next']);
+    await skipAs(q, { id: 'a', manageChannels: false }, new Set(['a', 'b', 'c']));
+    expect(recountVotes('g1', 'enc:Now', new Set(['a', 'b']))).toBeNull();
     expect(skipVotes('g1', 'enc:Now')).toBeNull();
   });
 });

@@ -21,7 +21,7 @@ import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
 import { back, clearQueue, cycleLoop, parsePosition, setVolume, shuffle, skipAs, stop, togglePause } from '../music/actions';
-import { isCurrentPanel, lavalink, leaveCheck, listenersFor, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
+import { isCurrentPanel, lavalink, leaveCheck, listenerIdsFor, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
 import { controlsView, formatTime, nowPlayingPanel, panelState, queueCard, savedSongCard } from '../music/panel';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
@@ -138,7 +138,7 @@ export const musicPanelHandler = defineComponent({
     switch (act) {
       case 'pause': note = await togglePause(player); break;
       case 'skip': {
-        const r = await skipAs(player, { id: interaction.user.id, manageChannels: !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) }, listenersFor(client, player) ?? 0);
+        const r = await skipAs(player, { id: interaction.user.id, manageChannels: !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) }, listenerIdsFor(client, player));
         if (r.voted) {
           // A vote, not a skip: everyone sees the count (and the Skip button shows it); a repeat vote is private
           const already = r.text.startsWith('You already');

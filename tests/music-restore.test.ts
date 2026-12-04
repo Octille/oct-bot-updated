@@ -10,7 +10,7 @@ import { buildSnapshot, deleteSnapshot, loadKaraoke, readSnapshot, readSnapshots
 import { PlayerSnapshot } from '../src/models/PlayerSnapshot';
 import { pendingTrack, isPending } from '../src/music/lazy';
 import { endSession, karaokeSession, newSession, signUp, startSession } from '../src/music/karaoke';
-import { humansIn, restoreFromSnapshots, resumePlayers, shouldRestore } from '../src/music/restore';
+import { humansIn, keepSessionAlive, restoreFromSnapshots, resumePlayers, shouldRestore } from '../src/music/restore';
 import { holdPlayers, leaveWithNote, onPlayerDestroy } from '../src/music/manager';
 import { recentHistory, recordStart, clearHistory } from '../src/music/history';
 import { setMode, modeOf } from '../src/tts/state';
@@ -183,6 +183,24 @@ describe('snapshots', () => {
     tts.queue.current = t('clip');
     expect(buildSnapshot(tts, null)).toBeNull();
     expect(buildSnapshot(fakePlayer(), null)).toBeNull();
+  });
+
+  it('the saved Lavalink session stays while Lavalink is connected (refreshed), and a new session replaces it', async () => {
+    await saveSessionId('old-session');
+    // An hour minus a minute later: about to expire
+    await PlayerSnapshot.updateOne({ _id: 'lavalink-session' }, { $set: { expiresAt: new Date(Date.now() + 60_000) } });
+    const nodes = new Map([['main', { connected: true, sessionId: 'old-session' }]]);
+    await keepSessionAlive({ nodeManager: { nodes } } as never);
+    const doc = await PlayerSnapshot.findById('lavalink-session').lean();
+    expect(doc!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 59 * 60_000);
+    expect(await savedSessionId()).toBe('old-session');
+    // Not connected: left alone (it expires if Lavalink never comes back)
+    await keepSessionAlive({ nodeManager: { nodes: new Map([['main', { connected: false, sessionId: 'x' }]]) } } as never);
+    expect(await savedSessionId()).toBe('old-session');
+    // Lavalink restarted: the new session replaces the old one
+    await saveSessionId('new-session');
+    expect(await savedSessionId()).toBe('new-session');
+    expect(await PlayerSnapshot.countDocuments({ _id: 'lavalink-session' })).toBe(1);
   });
 
   it('resumes from the saved position plus the time since, but not past the end; paused stays put', () => {

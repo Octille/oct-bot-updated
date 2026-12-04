@@ -3,6 +3,8 @@
  * skipping a song someone else added needs votes from half of them (rounded up). Whoever added the
  * song and members with Manage Channels skip right away. Votes count for the current song only and
  * are kept in memory. The skip itself is the shared one (music/actions.ts), so karaoke keeps its rule.
+ * Only people still in the voice channel count: votes are recounted on every press and whenever
+ * someone joins or leaves (manager.checkAlone).
  */
 export const voteSkipRules = { minListeners: 3 } as const;
 
@@ -45,4 +47,20 @@ export function skipVotes(guildId: string, track: string | undefined): { votes: 
 
 export function clearVotes(guildId: string): void {
   tallies.delete(guildId);
+}
+
+/**
+ * Drops the votes of people who left and recomputes how many are needed. Under minListeners vote
+ * skip doesn't apply, so the tally goes. Returns the count (null: no vote going on).
+ */
+export function recountVotes(guildId: string, track: string | undefined, listenerIds: ReadonlySet<string>): { votes: number; needed: number } | null {
+  const t = tallies.get(guildId);
+  if (!t || !track || t.track !== track) return null;
+  for (const v of [...t.voters]) if (!listenerIds.has(v)) t.voters.delete(v);
+  if (listenerIds.size < voteSkipRules.minListeners || !t.voters.size) {
+    tallies.delete(guildId);
+    return null;
+  }
+  t.needed = votesNeeded(listenerIds.size);
+  return { votes: t.voters.size, needed: t.needed };
 }

@@ -15,7 +15,7 @@ import { recentHistory } from '../../music/history';
 import { applyChange } from '../../services/guildSettings';
 import { isTtsTrack } from '../../tts/state';
 import { playQuery, songAutocomplete } from './play';
-import { lavalink, leaveCheck, listenersFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from '../../music/manager';
+import { lavalink, leaveCheck, listenerIdsFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from '../../music/manager';
 import { escapeTitle, formatTime, linkedTitle, nowPlayingPanel, panelState, queueCard } from '../../music/panel';
 import { modeOf } from '../../tts/state';
 
@@ -82,7 +82,7 @@ export default defineCommand({
     const p = player!;
     let text: string;
     switch (sub) {
-      case 'skip': text = (await skipAs(p, { id: interaction.user.id, manageChannels: !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) }, listenersFor(client, p) ?? 0)).text; break;
+      case 'skip': text = (await skipAs(p, { id: interaction.user.id, manageChannels: !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) }, listenerIdsFor(client, p))).text; break;
       case 'pause': text = await togglePause(p); break;
       case 'stop': text = await stop(p); break;
       case 'loop': text = await cycleLoop(p, interaction.options.getString('mode', true) as 'off' | 'track' | 'queue'); break;

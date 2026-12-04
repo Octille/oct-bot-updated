@@ -8,7 +8,7 @@ import { clearHistory, recordStart } from './history';
 import { artRules, fillArtwork, prefetch } from './lazy';
 import { editBudget, planMusicTick } from './editBudget';
 import { wireKaraoke } from './karaokeLive';
-import { clearVotes } from './voteSkip';
+import { clearVotes, recountVotes, skipVotes } from './voteSkip';
 import { autoplayNext } from './autoplay';
 import { buildSnapshot, deleteSnapshot, scheduleSave, setSnapshotSource } from './snapshot';
 import { useSavedSession, wireRestore } from './restore';
@@ -542,6 +542,14 @@ function seatsOf(client: Client, guildId: string): VoiceSeat[] {
   }));
 }
 
+/** Who is listening in the bot's channel (IDs, bots aside): vote skip counts only these (music/voteSkip.ts). */
+export function listenerIdsFor(client: Client, player: Player): Set<string> {
+  const ids = new Set<string>();
+  if (!player.voiceChannelId || !client.user) return ids;
+  for (const s of seatsOf(client, player.guildId)) if (s.channelId === player.voiceChannelId && s.id !== client.user.id && s.bot !== true) ids.add(s.id);
+  return ids;
+}
+
 /** Listeners in the bot's channel for this player (null when the player isn't in a channel). */
 export function listenersFor(client: Client, player: Player): number | null {
   if (!player.voiceChannelId || !client.user) return null;
@@ -571,7 +579,12 @@ export async function leaveWithNote(client: Client, player: Player, note: string
 export function checkAlone(client: Client, guildId: string): void {
   const player = manager?.getPlayer(guildId);
   if (!player?.connected) return;
-  if (listenersFor(client, player) === 0) void leaveWithNote(client, player, 'Left because everyone left the voice channel.', 'alone');
+  if (listenersFor(client, player) === 0) return void leaveWithNote(client, player, 'Left because everyone left the voice channel.', 'alone');
+  // Someone joined or left: a vote skip counts only the people still here (the Skip badge follows)
+  const before = skipVotes(guildId, player.queue.current?.encoded);
+  if (!before) return;
+  const after = recountVotes(guildId, player.queue.current?.encoded, listenerIdsFor(client, player));
+  if (after?.votes !== before.votes || after?.needed !== before.needed) void refreshPanel(client, player).catch(() => undefined);
 }
 
 /** After /join (nothing queued yet): leave if nothing has started playing within the idle time. */
