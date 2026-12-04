@@ -5,10 +5,10 @@ import { useTestDatabase } from './helpers/db';
 vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
 
 import {
-  canHost, castVote, closeVote, earnsXp, endSession, karaokeRules, karaokeSession, leaveLine, lineAt, newSession, rewardDay, scoreboard, signUp,
+  canHost, castVote, closeVote, filterValues, karaokeRefusal, earnsXp, endSession, karaokeRules, karaokeSession, leaveLine, lineAt, newSession, rewardDay, scoreboard, signUp,
   signUpProblem, startSession, takeNext, type Entry, type Session,
 } from '../src/music/karaoke';
-import { applyVocals, endKaraoke, isKaraokeTrack, wantsFilter } from '../src/music/karaokeLive';
+import { applyVocals, endKaraoke, isBackingFor, isKaraokeTrack, wantsFilter } from '../src/music/karaokeLive';
 import { karaokePanel, lyricLines } from '../src/music/karaokePanel';
 import { karaokeView } from '../src/music/web';
 import { awardKaraokeXp } from '../src/services/levels';
@@ -52,6 +52,19 @@ describe('the line: sign-up and turns', () => {
     expect(canHost(s, 'host', false)).toBe(true);
     expect(canHost(s, 'someone', false)).toBe(false);
     expect(canHost(s, 'someone', true)).toBe(true);
+  });
+});
+
+describe('music controls during karaoke (/music, the panel, the dashboard)', () => {
+  it('queue changes are refused; skip is for the host, Manage Channels or the singer; the rest works', () => {
+    const s = session({ phase: 'singing', current: entry('singer') });
+    for (const a of ['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back']) expect(karaokeRefusal(s, a, 'host', true), a).toMatch(/Karaoke is on/);
+    expect(karaokeRefusal(s, 'skip', 'listener', false)).toMatch(/only <@host>/);
+    expect(karaokeRefusal(s, 'skip', 'host', false)).toBeNull();
+    expect(karaokeRefusal(s, 'skip', 'mod', true)).toBeNull();
+    expect(karaokeRefusal(s, 'skip', 'singer', false)).toBeNull();
+    for (const a of ['pause', 'volume', 'seek', 'stop', 'voldown', 'volup', 'queue']) expect(karaokeRefusal(s, a, 'listener', false), a).toBeNull();
+    expect(karaokeRefusal(null, 'back', 'x', false)).toBeNull(); // no karaoke: music as usual
   });
 });
 
@@ -116,6 +129,28 @@ describe('XP for singing: 3+ listening, whole songs, 3 a day', () => {
   });
 });
 
+describe('backing tracks (titles from real YouTube Music searches, 2026-12-04)', () => {
+  const s = (title: string, author: string, sec: number) => ({ title, author, duration: sec * 1000 });
+  const shape = s('Shape of You', 'Ed Sheeran', 233.712);
+  const lights = s('Blinding Lights', 'The Weeknd', 200.04);
+  const at = (song: typeof shape, delta: number) => song.duration + delta * 1000;
+
+  it('karaoke labels\' uploads that name the artist, within ±3 s', () => {
+    expect(isBackingFor(shape, { title: 'Shape of You (Originally Performed by Ed Sheeran) [Karaoke Version]', author: "Singer's Edge Karaoke", duration: at(shape, -2) })).toBe(true);
+    expect(isBackingFor(lights, { title: 'Blinding Lights (Instrumental)', author: 'The Weeknd', duration: at(lights, 3) })).toBe(true);
+    expect(isBackingFor(lights, { title: 'Blinding Lights (Karaoke Version) [Originally Performed by The Weeknd]', author: 'Twelve Tone Karaoke', duration: at(lights, 0) })).toBe(true);
+    expect(isBackingFor(shape, { title: 'Ed Sheeran - Shape of You (Karaoke)', author: 'Sing King', duration: at(shape, 1) })).toBe(true);
+  });
+
+  it('not: the artist unnamed, too long or short, another song, the original, or still with vocals', () => {
+    expect(isBackingFor(shape, { title: 'Shape of You (Instrumental Version)', author: 'Starlite Karaoke', duration: at(shape, -1) })).toBe(false);
+    expect(isBackingFor(shape, { title: 'Shape of You (Karaoke Version Originally Performed by Ed Sheeran)', author: 'Greg Diamonds', duration: at(shape, -19) })).toBe(false);
+    expect(isBackingFor(lights, { title: 'Out of Time (Instrumental)', author: 'The Weeknd', duration: at(lights, 1) })).toBe(false);
+    expect(isBackingFor(lights, { title: 'Blinding Lights', author: 'The Weeknd', duration: at(lights, 0) })).toBe(false);
+    expect(isBackingFor(lights, { title: 'Blinding Lights (made popular by The Weeknd) [vocal version] [Karaoke]', author: 'Party Tyme', duration: at(lights, 2) })).toBe(false);
+  });
+});
+
 describe('vocal filter', () => {
   const fakePlayer = () => {
     const fm = { filters: { karaoke: false }, toggleKaraoke: vi.fn(async function (this: { filters: { karaoke: boolean } }) { fm.filters.karaoke = !fm.filters.karaoke; return fm; }) };
@@ -137,6 +172,13 @@ describe('vocal filter', () => {
     s.vocals = 'reduced';
     s.current = entry('b', 'X', { backing: true });
     expect(wantsFilter(s)).toBe(false);
+  });
+
+  it('KARAOKE_FILTER overrides the values (capped); a bad one falls back to the defaults', () => {
+    expect(filterValues(undefined)).toEqual({ level: 1, monoLevel: 1, filterBand: 220, filterWidth: 100 });
+    expect(filterValues('1.5, 0.8, 180, 120')).toEqual({ level: 1.5, monoLevel: 0.8, filterBand: 180, filterWidth: 120 });
+    expect(filterValues('9,9,9999,9999')).toEqual({ level: 2, monoLevel: 2, filterBand: 2000, filterWidth: 1000 });
+    expect(filterValues('1,2,x,4')).toEqual({ level: 1, monoLevel: 1, filterBand: 220, filterWidth: 100 });
   });
 });
 

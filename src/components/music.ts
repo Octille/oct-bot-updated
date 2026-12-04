@@ -1,3 +1,4 @@
+import { karaokeRefusal, karaokeSession } from '../music/karaoke';
 import {
   ActionRowBuilder,
   ComponentType,
@@ -10,6 +11,7 @@ import {
   type ButtonInteraction,
   type GuildMember,
   type ModalActionRowComponentBuilder,
+  PermissionFlagsBits,
 } from 'discord.js';
 import type { Player } from 'lavalink-client';
 import { defineComponent } from '../framework/types';
@@ -96,6 +98,9 @@ export const musicPanelHandler = defineComponent({
       await stripPanelButtons(interaction);
       return;
     }
+    // Karaoke: queue changes are refused, skip follows the Next singer rule (music/karaoke.ts)
+    const karaokeNo = karaokeRefusal(karaokeSession(interaction.guildId), act ?? '', interaction.user.id, !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels));
+    if (karaokeNo) throw new UserError(karaokeNo);
     // Stop makes the bot leave: the same rule as /leave
     const problem = act === 'stop' ? leaveCheck(client, interaction.member as GuildMember, player) : voiceCheck(interaction.member as GuildMember, player);
     if (problem) throw new UserError(problem);

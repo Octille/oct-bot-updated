@@ -1,5 +1,5 @@
-import { karaokeSession, scoreboard } from './karaoke';
-import type { Client, Guild, GuildMember, User } from 'discord.js';
+import { karaokeRefusal, karaokeSession, scoreboard } from './karaoke';
+import { PermissionFlagsBits, type Client, type Guild, type GuildMember, type User } from 'discord.js';
 import type { Player, Track } from 'lavalink-client';
 import { z } from 'zod';
 import { musicRules } from '../content/music';
@@ -133,10 +133,9 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   // The player buttons' rule, checked live; Stop makes the bot leave, so it follows /leave
   const problem = action.type === 'stop' ? leaveCheck(client, member, p) : voiceCheck(member, p);
   if (problem) throw new MusicForbidden(problem.replace(/<#(\d+)>/g, (_, id: string) => `#${guild.channels.cache.get(id)?.name ?? 'voice'}`));
-  // Karaoke: the line decides what plays; skip moves on to the next singer (music/karaokeLive.ts)
-  if (modeOf(p) === 'karaoke' && ['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back'].includes(action.type)) {
-    throw new UserError('Karaoke is on: singers sign up with the karaoke panel in Discord.');
-  }
+  // Karaoke: the line decides what plays; skip moves on to the next singer (music/karaoke.ts)
+  const karaokeNo = karaokeRefusal(karaokeSession(guild.id), action.type, member.id, !!member.permissions?.has(PermissionFlagsBits.ManageChannels));
+  if (karaokeNo) throw new UserError(karaokeNo);
   if (!p.queue.current && action.type !== 'add' && action.type !== 'requeue' && action.type !== 'clear') throw new UserError('Nothing is playing.');
 
   const n = p.queue.tracks.length;

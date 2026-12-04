@@ -1,4 +1,5 @@
-import { ButtonStyle, MessageFlags, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { karaokeRefusal, karaokeSession } from '../../music/karaoke';
+import { ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { musicRules } from '../../content/music';
 import { collect } from '../../lib/collect';
@@ -38,6 +39,9 @@ export default defineCommand({
     const player = lavalink()?.getPlayer(interaction.guildId!);
     if (player && modeOf(player) === 'tts') throw new UserError("I'm in TTS mode. `/play` switches to music, `/leave` makes me leave.");
     if (!player?.queue.current && sub !== 'queue') throw new UserError('Nothing is playing. Start with `/play`.');
+    // Karaoke: queue changes are refused, skip follows the Next singer rule (music/karaoke.ts)
+    const karaokeNo = karaokeRefusal(karaokeSession(interaction.guildId), sub, interaction.user.id, !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels));
+    if (karaokeNo) throw new UserError(karaokeNo);
     const reply = (text: string, ephemeral = false) => interaction.reply({ embeds: [embed('music').setTitle(`${titleIcon('music')} Music`).setDescription(text)], ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) });
 
     if (sub === 'queue') {

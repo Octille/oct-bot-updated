@@ -6,7 +6,7 @@ import { awardKaraokeXp, levelSettings, xpMultiplier } from '../services/levels'
 import { clearEmptyQueueTimer, modeOf, setMode } from '../tts/state';
 import { editBudget } from './editBudget';
 import {
-  allKaraokeSessions, closeVote, earnsXp, endSession, karaokeHooks, karaokeRules, karaokeSession, lineAt, newSession, startSession, takeNext,
+  allKaraokeSessions, closeVote, earnsXp, filterValues, endSession, karaokeHooks, karaokeRules, karaokeSession, lineAt, newSession, startSession, takeNext,
   type Entry, type Session,
 } from './karaoke';
 import { endedPanel, finalBoard, karaokePanel } from './karaokePanel';
@@ -15,8 +15,8 @@ import { clearLeave, endMusic, lavalink, listenersFor, scheduleIdleLeave } from 
 import { escapeTitle } from './panel';
 import { search } from './play';
 import { lookupSong, YTM, type Searcher } from './resolve';
-import type { SongInfo } from './sources';
-import { rejection } from './strict';
+import { normalize, type SongInfo } from './sources';
+import { artistsOf } from './strict';
 import { youtubeUsable } from './youtube';
 import { titleIcon } from '../lib/icons';
 import { clearNowPlaying, showStatus } from './voiceStatus';
@@ -198,7 +198,7 @@ export async function nextSinger(guildId: string): Promise<Entry | null> {
 export async function applyVocals(s: Session, p: Player): Promise<void> {
   const want = wantsFilter(s);
   if (want === p.filterManager.filters.karaoke) return;
-  const f = karaokeRules.filter;
+  const f = filterValues();
   await p.filterManager.toggleKaraoke(f.level, f.monoLevel, f.filterBand, f.filterWidth).catch((err: unknown) => logError('karaoke filter', err));
 }
 
@@ -261,8 +261,27 @@ async function rewardSinger(s: Session, singer: Entry): Promise<void> {
 
 export interface Prepared { track: Track | null; backing: Track | null; synced: boolean; unreachable: boolean }
 
-/** Words that mark an upload as a karaoke/instrumental backing track. */
-const BACKING = /\b(karaoke|instrumental)\b/i;
+/** Words that mark an upload as a backing track, and ones that say it still has the vocals. */
+const BACKING = /\b(karaoke|instrumental|backing track)\b/i;
+const WITH_VOCALS = /\b(with (lead |backing )?vocals?|vocal version|guide vocals?)\b/i;
+const squash = (t: string) => normalize(t).replace(/\s/g, '');
+
+/**
+ * Whether an upload is a backing track of the song. Karaoke uploads are titled like "Shape of You
+ * (Originally Performed by Ed Sheeran) [Karaoke Version]" and often come from karaoke labels, so this
+ * isn't /play's strict check (which rejects karaoke versions): the title outside brackets must be the
+ * song's, one of its artists must be named (uploader or title), it must say karaoke/instrumental/backing
+ * track and not "with vocals", and its length within ±3 s. Checked on real searches (tests/karaoke.test.ts).
+ */
+export function isBackingFor(song: SongInfo, c: { title: string; author: string; duration: number }): boolean {
+  if (!BACKING.test(c.title) || WITH_VOCALS.test(c.title)) return false;
+  if (!(song.duration > 0) || Math.abs(c.duration - song.duration) > karaokeRules.backingToleranceMs) return false;
+  const artists = artistsOf(song.author).map(squash).filter((a) => a.length >= 2);
+  if (!artists.some((a) => squash(`${c.author} ${c.title}`).includes(a))) return false;
+  // The title outside brackets ("Song - Artist" or "Artist - Song" too)
+  const core = c.title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').split(/\s[-–|]\s/).map(squash).filter(Boolean);
+  return core.some((part) => part === squash(song.title) || artists.some((a) => part === a + squash(song.title) || part === squash(song.title) + a));
+}
 
 /**
  * Everything a sign-up needs: the original (strict, as /play), a karaoke/instrumental upload of the same
@@ -286,9 +305,7 @@ export async function prepareSong(player: Player, user: User, song: SongInfo, li
 async function findBacking(find: Searcher, song: SongInfo): Promise<Track | null> {
   for (const words of ['karaoke', 'instrumental']) {
     const res = await find(`${song.title} ${song.author} ${words}`, YTM).catch(() => null);
-    const hit = res?.tracks.find((t) => BACKING.test(t.info.title)
-      && rejection(song, t.info, `${song.title} karaoke instrumental`) === null
-      && song.duration > 0 && Math.abs(t.info.duration - song.duration) <= karaokeRules.backingToleranceMs);
+    const hit = res?.tracks.find((t) => isBackingFor(song, t.info));
     if (hit) return hit;
   }
   return null;

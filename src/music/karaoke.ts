@@ -1,4 +1,5 @@
 import type { Track } from 'lavalink-client';
+import { env } from '../config/env';
 import type { SyncedLine } from './lyrics';
 
 /**
@@ -26,12 +27,20 @@ export const karaokeRules = {
   /**
    * Lavalink's karaoke filter: removes what's mixed to the centre (usually the lead vocal) and keeps a
    * band around filterBand Hz (bass and kick, also centred) out of the removal. level/monoLevel 1 =
-   * full effect. Tune here; tests/karaoke.test.ts checks only that it's applied and removed.
+   * full effect. These are Lavalink's defaults; KARAOKE_FILTER in .env overrides them (filterValues).
    */
   filter: { level: 1.0, monoLevel: 1.0, filterBand: 220, filterWidth: 100 },
   /** Sign-up picks offered from the search. */
   choices: 5,
 } as const;
+
+/** The filter values: KARAOKE_FILTER in .env ("level,monoLevel,filterBand,filterWidth") when set, else karaokeRules.filter. */
+export function filterValues(setting: string | undefined = env.KARAOKE_FILTER): { level: number; monoLevel: number; filterBand: number; filterWidth: number } {
+  const n = setting?.split(',').map((x) => Number(x.trim()));
+  if (!n || n.length !== 4 || n.some((x) => !Number.isFinite(x) || x < 0)) return { ...karaokeRules.filter };
+  const [level, monoLevel, filterBand, filterWidth] = n as [number, number, number, number];
+  return { level: Math.min(level, 2), monoLevel: Math.min(monoLevel, 2), filterBand: Math.min(filterBand, 2000), filterWidth: Math.min(filterWidth, 1000) };
+}
 
 export type Vote = keyof typeof karaokeRules.votePoints;
 export type Vocals = 'reduced' | 'original';
@@ -169,6 +178,24 @@ export function rewardDay(now = new Date()): { day: string; expiresAt: Date } {
   const expiresAt = new Date(`${day}T00:00:00.000Z`);
   expiresAt.setUTCDate(expiresAt.getUTCDate() + 1);
   return { day, expiresAt };
+}
+
+/** Music actions that change what plays next: the singer line decides that during karaoke. */
+const QUEUE_ACTIONS = new Set(['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back']);
+export const KARAOKE_QUEUE = 'Karaoke is on: singers sign up with **Sign up** on the karaoke panel.';
+
+/**
+ * Why a music action isn't allowed during karaoke (null: go ahead). Used by /music, the music panel's
+ * buttons and the dashboard alike. Queue changes are refused; skip moves on to the next singer, so it
+ * follows the Next singer rule (host or Manage Channels), plus the singer may skip their own song.
+ */
+export function karaokeRefusal(s: Session | null, action: string, userId: string, manageChannels: boolean): string | null {
+  if (!s) return null;
+  if (QUEUE_ACTIONS.has(action)) return KARAOKE_QUEUE;
+  if (action === 'skip' && !canHost(s, userId, manageChannels) && s.current?.userId !== userId) {
+    return `During karaoke, only <@${s.starterId}> (who started it), members with Manage Channels or the singer can skip a song.`;
+  }
+  return null;
 }
 
 /**

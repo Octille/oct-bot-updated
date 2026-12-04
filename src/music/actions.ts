@@ -1,5 +1,4 @@
-import { modeOf } from '../tts/state';
-import { karaokeHooks } from './karaoke';
+import { KARAOKE_QUEUE, karaokeHooks, karaokeSession } from './karaoke';
 import type { Player } from 'lavalink-client';
 import { UserError } from '../lib/errors';
 import { escapeTitle } from './panel';
@@ -18,7 +17,7 @@ export async function togglePause(player: Player): Promise<string> {
 
 export async function skip(player: Player): Promise<string> {
   // Karaoke: skip moves on to the next singer (music/karaokeLive.ts)
-  if (modeOf(player) === 'karaoke' && karaokeHooks.skip) return karaokeHooks.skip(player.guildId);
+  if (karaokeSession(player.guildId) && karaokeHooks.skip) return karaokeHooks.skip(player.guildId);
   const title = escapeTitle(player.queue.current?.info.title ?? 'the track');
   if (!player.queue.tracks.length) {
     await player.stopPlaying(true, false);
@@ -30,6 +29,7 @@ export async function skip(player: Player): Promise<string> {
 
 /** Back: restart the song if it's more than a few seconds in, otherwise play the previous one (the current one goes back to the front of the queue). */
 export async function back(player: Player): Promise<string> {
+  if (karaokeSession(player.guildId)) throw new UserError(KARAOKE_QUEUE);
   const current = player.queue.current;
   if (current && player.position > musicRules.backRestartMs && current.info.isSeekable && !current.info.isStream) {
     await player.seek(0);
@@ -56,12 +56,14 @@ export async function stop(player: Player): Promise<string> {
 const NEXT_LOOP = { off: 'track', track: 'queue', queue: 'off' } as const;
 
 export async function cycleLoop(player: Player, mode?: 'off' | 'track' | 'queue'): Promise<string> {
+  if (karaokeSession(player.guildId)) throw new UserError(KARAOKE_QUEUE);
   const next = mode ?? NEXT_LOOP[player.repeatMode];
   await player.setRepeatMode(next);
   return next === 'off' ? 'Looping off.' : `Looping the ${next}.`;
 }
 
 export async function shuffle(player: Player): Promise<string> {
+  if (karaokeSession(player.guildId)) throw new UserError(KARAOKE_QUEUE);
   if (player.queue.tracks.length < 2) throw new UserError('Add a few more songs first.');
   await player.queue.shuffle();
   return `Shuffled ${player.queue.tracks.length} tracks.`;
