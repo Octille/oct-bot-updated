@@ -36,7 +36,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 - Your IP address is used only for a minute at a time, in memory, to stop too many sign-in attempts. It isn't stored.
 - Avatars and server icons on the dashboard load from Discord's own servers.
 
-**Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server, and your last 10 songs from /play so it can suggest them again when you open /play (only you see them; they're gone when OctBot restarts). Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
+**Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server, and your last 10 songs from /play so it can suggest them again when you open /play (only you see them; they're gone when OctBot restarts). Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them. For lyrics (/lyrics, the Lyrics button and the dashboard's lyrics), the song's title, artist, album and length, or what you typed in /lyrics, are sent to LRCLIB (lrclib.net), again without who asked. Lyrics are kept in memory for up to 30 minutes so the same song isn't looked up twice, and are never saved.
 
 ## Data from the original OctBot (2021–2022)
 

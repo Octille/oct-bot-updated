@@ -29,6 +29,13 @@ MAX_BODY = 4096
 # got cut), and a short tail keeps the last word from being clipped too
 LEAD_SECONDS = 0.35
 TAIL_SECONDS = 0.25
+# Loudness: Kokoro speaks around -22 dBFS RMS with full-scale peaks, much quieter than music (around
+# -10), so voice chat could barely hear it. Speech is raised to TARGET_RMS_DB and its peaks are held
+# under CEILING by a smooth look-ahead limiter (no clicks or hard clipping).
+TARGET_RMS_DB = -8.0
+MAX_GAIN_DB = 18.0
+CEILING = 0.97
+LIMITER_SECONDS = 0.005
 
 # As many threads as the CPUs the container is given (THREADS): more than that only fights the CPU cap
 options = onnxruntime.SessionOptions()
@@ -40,11 +47,30 @@ VOICES = set(kokoro.get_voices())
 lock = threading.Lock()
 
 
+def louder(samples, rate):
+    """Raise speech to TARGET_RMS_DB, with a look-ahead limiter keeping peaks under CEILING."""
+    x = np.asarray(samples, dtype=np.float32)
+    voiced = x[np.abs(x) > 0.01]
+    if voiced.size == 0:
+        return x
+    rms = float(np.sqrt(np.mean(voiced ** 2)))
+    gain = min(10 ** (MAX_GAIN_DB / 20), 10 ** (TARGET_RMS_DB / 20) / max(rms, 1e-6))
+    x = x * gain
+    # The gain each sample needs to stay under the ceiling; the minimum over 2 windows, then averaged over
+    # one, is never above what any nearby sample needs, and changes smoothly (no distortion)
+    w = max(1, int(rate * LIMITER_SECONDS))
+    need = np.minimum(1.0, CEILING / np.maximum(np.abs(x), 1e-9))
+    padded = np.pad(need, (w, w), mode="edge")
+    floor = np.lib.stride_tricks.sliding_window_view(padded, 2 * w + 1).min(axis=1)
+    smooth = np.convolve(np.pad(floor, (w // 2, w - 1 - w // 2), mode="edge"), np.ones(w) / w, mode="valid")
+    return np.clip(x * smooth[: x.size], -CEILING, CEILING)
+
+
 def wav_bytes(text, voice):
     lang = "en-gb" if voice.startswith("b") else "en-us"
     with lock:
         samples, rate = kokoro.create(text, voice=voice, speed=1.0, lang=lang)
-    pcm = (np.clip(samples, -1.0, 1.0) * 32767).astype("<i2").tobytes()
+    pcm = (np.clip(louder(samples, rate), -1.0, 1.0) * 32767).astype("<i2").tobytes()
     lead = b"\x00\x00" * int(rate * LEAD_SECONDS)
     tail = b"\x00\x00" * int(rate * TAIL_SECONDS)
     out = io.BytesIO()
