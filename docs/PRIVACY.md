@@ -1,6 +1,6 @@
 # OctBot Privacy Policy
 
-_Last updated: 3 December 2026_
+_Last updated: 4 December 2026_
 
 OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. Nothing is sold or shared.
 
@@ -38,6 +38,8 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server, and your last 10 songs from /play so it can suggest them again when you open /play (only you see them; they're gone when OctBot restarts). Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them. For lyrics (/lyrics, the Lyrics button and the dashboard's lyrics), the song's title, artist, album and length, or what you typed in /lyrics, are sent to LRCLIB (lrclib.net), again without who asked. Lyrics are kept in memory for up to 30 minutes so the same song isn't looked up twice, and are never saved.
 
+**Karaoke.** During /karaoke, the singer line, the songs picked, the votes and the scores are kept in memory only and are gone when karaoke ends. To limit karaoke XP to 3 songs a day, OctBot stores your Discord ID, the server's ID, the date (UTC) and how many of your songs earned XP that day. That record is deleted automatically when the day ends.
+
 ## Data from the original OctBot (2021–2022)
 
 The original OctBot's data was kept when the bot came back:
@@ -60,7 +62,7 @@ The original OctBot's data was kept when the bot came back:
 
 ## Your choices
 
-- **Delete your data:** email [support@octbot.xyz](mailto:support@octbot.xyz) with your Discord user ID. Your profile, logs and server levels will be deleted within 30 days. Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff. In servers' settings histories, the changes you made are kept for those servers, but your ID and name are replaced with "Deleted user".
+- **Delete your data:** email [support@octbot.xyz](mailto:support@octbot.xyz) with your Discord user ID. Your profile, logs, server levels and karaoke records will be deleted within 30 days (and we can send you a copy of them first). Warnings a server's moderators gave you belong to that server's moderation records: ask that server's staff. In servers' settings histories, the changes you made are kept for those servers, but your ID and name are replaced with "Deleted user".
 - **Server data:** a server owner can email [support@octbot.xyz](mailto:support@octbot.xyz) to have their server's settings and records deleted, including its settings history.
 - **Questions:** [support@octbot.xyz](mailto:support@octbot.xyz).
 

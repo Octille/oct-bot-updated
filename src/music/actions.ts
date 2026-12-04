@@ -1,3 +1,5 @@
+import { modeOf } from '../tts/state';
+import { karaokeHooks } from './karaoke';
 import type { Player } from 'lavalink-client';
 import { UserError } from '../lib/errors';
 import { escapeTitle } from './panel';
@@ -15,6 +17,8 @@ export async function togglePause(player: Player): Promise<string> {
 }
 
 export async function skip(player: Player): Promise<string> {
+  // Karaoke: skip moves on to the next singer (music/karaokeLive.ts)
+  if (modeOf(player) === 'karaoke' && karaokeHooks.skip) return karaokeHooks.skip(player.guildId);
   const title = escapeTitle(player.queue.current?.info.title ?? 'the track');
   if (!player.queue.tracks.length) {
     await player.stopPlaying(true, false);

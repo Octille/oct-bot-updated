@@ -1,3 +1,4 @@
+import { karaokeSession, scoreboard } from './karaoke';
 import type { Client, Guild, GuildMember, User } from 'discord.js';
 import type { Player, Track } from 'lavalink-client';
 import { z } from 'zod';
@@ -96,7 +97,24 @@ export function musicState(client: Client, guild: Guild, member: GuildMember | n
     queueMs: tracks.reduce((n, t) => n + (t.info.isStream ? 0 : (t.info.duration ?? 0)), 0),
     maxQueue: musicRules.maxQueue,
     history: recentHistory(guild.id).filter((t) => !isTtsTrack(t)).map((t) => trackView(client, t)),
+    karaoke: karaokeView(guild.id),
     at: Date.now(),
+  };
+}
+
+/** Karaoke (music/karaoke.ts), for the music page's "Big screen": null when it isn't on. Names only, no IDs. */
+export function karaokeView(guildId: string) {
+  const k = karaokeSession(guildId);
+  if (!k) return null;
+  return {
+    phase: k.phase,
+    singer: k.current?.name ?? k.vote?.singer.name ?? null,
+    song: k.current ? { title: k.current.song.title, author: k.current.song.author } : null,
+    next: k.line.slice(0, 3).map((e) => ({ name: e.name, title: e.song.title })),
+    lineCount: k.line.length,
+    vocals: k.vocals,
+    lyricsOff: k.lyricsOff,
+    scoreboard: scoreboard(k).slice(0, 5).map((x) => ({ name: x.name, points: x.points, songs: x.songs })),
   };
 }
 
@@ -115,6 +133,10 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   // The player buttons' rule, checked live; Stop makes the bot leave, so it follows /leave
   const problem = action.type === 'stop' ? leaveCheck(client, member, p) : voiceCheck(member, p);
   if (problem) throw new MusicForbidden(problem.replace(/<#(\d+)>/g, (_, id: string) => `#${guild.channels.cache.get(id)?.name ?? 'voice'}`));
+  // Karaoke: the line decides what plays; skip moves on to the next singer (music/karaokeLive.ts)
+  if (modeOf(p) === 'karaoke' && ['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back'].includes(action.type)) {
+    throw new UserError('Karaoke is on: singers sign up with the karaoke panel in Discord.');
+  }
   if (!p.queue.current && action.type !== 'add' && action.type !== 'requeue' && action.type !== 'clear') throw new UserError('Nothing is playing.');
 
   const n = p.queue.tracks.length;

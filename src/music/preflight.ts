@@ -17,6 +17,7 @@ export function musicPreflight(client: Client, member: GuildMember, guild: Guild
   const current = manager.getPlayer(guild.id);
   const problem = voiceCheck(member, current);
   if (problem) throw new UserError(problem);
+  if (current && modeOf(current) === 'karaoke') throw new UserError('Karaoke is on: sign up with **Sign up** on the karaoke panel, or end karaoke first.');
   const fromTts = !!current?.connected && modeOf(current) === 'tts';
   if (fromTts) {
     const blocked = leaveCheck(client, member, current!, 'switch me to music');

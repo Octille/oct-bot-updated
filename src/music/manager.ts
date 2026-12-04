@@ -6,6 +6,8 @@ import { musicRules } from '../content/music';
 import { escapeTitle, nowPlayingPanel, panelState, type PanelPayload, type PanelState } from './panel';
 import { clearHistory, recordStart } from './history';
 import { artRules, fillArtwork, prefetch } from './lazy';
+import { editBudget, planMusicTick } from './editBudget';
+import { wireKaraoke } from './karaokeLive';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying, showStatus, ttsStatusText } from './voiceStatus';
@@ -118,6 +120,8 @@ export function createLavalink(client: Client): void {
   manager.on('trackStart', (player, track) => {
     if (isTtsTrack(track)) return;
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
+    // Karaoke has its own panel and voice status (music/karaokeLive.ts)
+    if (modeOf(player) === 'karaoke') return;
     lookAhead(player);
     if (track && player.voiceChannelId) void showNowPlaying(client, player.guildId, player.voiceChannelId, track as Track);
     const prev = panelQueue.get(player.guildId) ?? Promise.resolve();
@@ -145,7 +149,7 @@ export function createLavalink(client: Client): void {
     void textChannel(client, player)?.send(`Left ${musicRules.idleLeaveMs / 60_000} minutes after the queue ended.`).catch(() => undefined);
   });
   manager.on('queueEnd', (player, track) => {
-    if (isTtsTrack(track) || modeOf(player) === 'tts') return;
+    if (isTtsTrack(track) || modeOf(player) !== 'music') return;
     void clearNowPlaying(client, player.guildId);
     void retirePanel(client, player.guildId, 'The queue has finished.').catch(() => undefined);
   });
@@ -159,6 +163,7 @@ export function createLavalink(client: Client): void {
   });
 
   setInterval(() => refreshTick(client), musicRules.panelRefreshMs).unref();
+  wireKaraoke(client, manager);
 }
 
 /**
@@ -168,6 +173,8 @@ export function createLavalink(client: Client): void {
 export async function onBotJoined(client: Client, guildId: string, channelId: string): Promise<void> {
   if (!looksLikeOurs(voiceStatusBook.current.get(channelId))) return;
   const player = manager?.getPlayer(guildId);
+  // Karaoke sets its own status (music/karaokeLive.ts)
+  if (player && modeOf(player) === 'karaoke') return;
   // TTS mode: its status, never a clip's
   if (player && modeOf(player) === 'tts') return showStatus(client, guildId, channelId, ttsStatusText());
   const current = player?.queue.current;
@@ -323,23 +330,22 @@ function refreshable(client: Client, guildId: string, p: LivePanel): boolean {
   return voice?.isVoiceBased() ? voice.members.some((m) => !m.user.bot) : false;
 }
 
-/**
- * Which panels to refresh this tick under the global cap: least recently edited first, so with more
- * playing servers than the cap allows, every panel still moves along in turn.
- */
+/** The guild ids planMusicTick picks (kept for callers and tests). */
 export function pickRefreshes(candidates: { guildId: string; lastEdit: number }[], cap: number): string[] {
-  return [...candidates].sort((a, b) => a.lastEdit - b.lastEdit).slice(0, Math.max(0, cap)).map((c) => c.guildId);
+  return planMusicTick(candidates, cap).map((p) => p.guildId);
 }
 
 function refreshTick(client: Client): void {
-  const cap = Math.floor(musicRules.panelEditsPerSecond * (musicRules.panelRefreshMs / 1000));
-  const due = pickRefreshes([...panels].filter(([g, p]) => !editing.has(g) && refreshable(client, g, p)).map(([guildId, p]) => ({ guildId, lastEdit: p.lastEdit })), cap);
+  const due = planMusicTick([...panels].filter(([g, p]) => !editing.has(g) && refreshable(client, g, p)).map(([guildId, p]) => ({ guildId, lastEdit: p.lastEdit })));
+  // The shared budget (music/editBudget.ts): karaoke panels only get the time after these edits
+  editBudget.noteMusicTick(Date.now(), due.length);
   // Spread the edits over the tick instead of sending them all at once
-  const gap = 1000 / musicRules.panelEditsPerSecond;
-  due.forEach((guildId, i) => setTimeout(() => {
-    const player = manager?.getPlayer(guildId);
-    if (player) void refreshPanel(client, player).catch((err) => logError('music panel refresh', err));
-  }, i * gap).unref());
+  for (const { guildId, at } of due) {
+    setTimeout(() => {
+      const player = manager?.getPlayer(guildId);
+      if (player) void refreshPanel(client, player).catch((err) => logError('music panel refresh', err));
+    }, at).unref();
+  }
 }
 
 /** Refreshes the current panel in place (after pause, loop, volume…, and every 15s while playing). */
@@ -386,7 +392,7 @@ async function retirePanel(client: Client, guildId: string, note: string | null)
   await ch.messages.edit(p.messageId, nowPlayingPanel(p.state, p.track, note ?? 'Finished.')).catch(() => undefined);
 }
 
-function clearLeave(guildId: string): void {
+export function clearLeave(guildId: string): void {
   const t = leaveTimers.get(guildId);
   if (t) clearTimeout(t);
   leaveTimers.delete(guildId);

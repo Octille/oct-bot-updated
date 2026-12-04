@@ -1,4 +1,6 @@
 import { chatXp, serverLevelFromXp } from '../content/levels';
+import { KaraokeReward } from '../models/KaraokeReward';
+import { karaokeRules, rewardDay } from '../music/karaoke';
 import { MemberLevel } from '../models/MemberLevel';
 import { User } from '../models/User';
 import { getGuildSettings } from '../models/GuildSettings';
@@ -112,6 +114,29 @@ export async function awardVoiceXp(guildId: string, userId: string, mult: number
     { upsert: true, new: true, lean: true },
   );
   await User.updateOne({ _id: userId }, { $inc: { 'stats.voiceMinutes': 1 } });
+  return syncServerLevel(guildId, userId, doc!.xp, doc!.level, xp);
+}
+
+/**
+ * XP for singing a whole karaoke song (music/karaokeLive.ts): at most karaokeRules.rewardsPerDay songs
+ * per member per server per UTC day, counted in KaraokeReward (deleted when the day ends). Returns
+ * undefined when the day's songs are used up, else the level-up (or null).
+ */
+export async function awardKaraokeXp(guildId: string, userId: string, mult: number, now = new Date()): Promise<ServerLevelUp | null | undefined> {
+  const { day, expiresAt } = rewardDay(now);
+  try {
+    // Counts the song only while under the cap; at the cap, the upsert collides with the unique index
+    await KaraokeReward.findOneAndUpdate(
+      { guildId, userId, day, count: { $lt: karaokeRules.rewardsPerDay } },
+      { $inc: { count: 1 }, $setOnInsert: { expiresAt } },
+      { upsert: true },
+    );
+  } catch (err) {
+    if ((err as { code?: number }).code === DUPLICATE_KEY) return undefined;
+    throw err;
+  }
+  const xp = Math.round(karaokeRules.xp * mult);
+  const doc = await MemberLevel.findOneAndUpdate({ guildId, userId }, { $inc: { xp } }, { upsert: true, new: true, lean: true });
   return syncServerLevel(guildId, userId, doc!.xp, doc!.level, xp);
 }
 

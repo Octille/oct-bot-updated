@@ -54,6 +54,7 @@ export default defineCommand({
 
     if (sub === 'on') {
       if (player?.connected && modeOf(player) === 'tts') throw new UserError("I'm already in TTS mode.");
+      if (player?.connected && modeOf(player) === 'karaoke') throw new UserError('Karaoke is on. End karaoke first (the **End karaoke** button on its panel).');
       // Stopping someone's music follows the /leave rule
       if (player?.connected && (player.queue.current || player.queue.tracks.length)) {
         const blocked = leaveCheck(client, member, player, 'switch me to TTS');

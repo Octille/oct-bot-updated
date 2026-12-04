@@ -116,6 +116,7 @@ export const iconDefs = {
   badge_winter: { tabler: 'snowflake', fallback: '❄️', color: '#7fc8f8' },
   music: { tabler: 'music', fallback: '🎵' },
   tts: { tabler: 'microphone', fallback: '🎙️' },
+  karaoke: { tabler: 'microphone-2', fallback: '🎤' },
   // Music panel transport buttons (grey icons on grey buttons, white on blue)
   mp_back: { tabler: 'player-skip-back', fallback: '⏮️' },
   mp_play: { tabler: 'player-play', fallback: '▶️' },

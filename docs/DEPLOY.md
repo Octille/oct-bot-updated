@@ -362,6 +362,9 @@ The Privacy Policy promises these within 30 days of an email to support@octbot.x
   `docker compose exec -T bot node dist/tools/settings-history.js user <user id>`
 - **A server owner asks for deletion:** delete the server's settings and records, as before. Also delete its settings history:
   `docker compose exec -T bot node dist/tools/settings-history.js server <server id>`
+- **Karaoke XP records** (`karaoke_rewards`: server ID, user ID, UTC day, count; each deletes itself when its day ends). For a user's deletion request, or with their data on request:
+  `docker compose exec -T bot node dist/tools/karaoke-rewards.js delete user <user id>` / `… export user <user id>`
+  For a server's deletion: `… delete server <server id>`
 
 ## Memory
 
