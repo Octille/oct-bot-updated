@@ -13,10 +13,6 @@ export const NO_LIVE = "Live streams aren't supported. Try a song, a playlist or
 export const SUPPORTED = 'Supported: song names (searched on SoundCloud), SoundCloud, Bandcamp, Spotify and Apple Music links, direct audio links and uploaded audio files.';
 
 export const sourceRules = {
-  /** Spotify/Apple playlists and albums: at most this many songs are matched. */
-  maxMatchedTracks: 50,
-  /** SoundCloud searches running at once while matching a playlist. */
-  matchConcurrency: 5,
   /** Uploaded files and direct links: audio only, up to this size (Discord's own upload limit is lower for most). */
   audioExtensions: ['mp3', 'ogg', 'oga', 'opus', 'wav', 'flac', 'm4a', 'aac', 'webm', 'mka'],
 } as const;

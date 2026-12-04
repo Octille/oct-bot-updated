@@ -5,6 +5,7 @@ import { logError, logInfo } from '../lib/logger';
 import { musicRules } from '../content/music';
 import { escapeTitle, nowPlayingPanel, panelState, type PanelPayload, type PanelState } from './panel';
 import { clearHistory, recordStart } from './history';
+import { prefetch } from './lazy';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying, showStatus, ttsStatusText } from './voiceStatus';
@@ -37,12 +38,42 @@ function nodeOptions() {
   return { id: 'main', host: env.LAVALINK_HOST, port: env.LAVALINK_PORT, authorization: env.LAVALINK_PASSWORD, retryAmount: 20, retryDelay: 5_000 };
 }
 
+/** The client, for notes from background work (lookAhead). */
+let botClient: Client | null = null;
+
+/** Songs dropped while matching ahead, per guild, posted as one note a little later. */
+const droppedSongs = new Map<string, { count: number; timer: NodeJS.Timeout }>();
+
+/**
+ * Matches the next waiting playlist songs (music/lazy.ts). Songs with no original are dropped; that's
+ * posted in the music channel once, a little later, with how many.
+ */
+export function lookAhead(player: Player): void {
+  void prefetch(player).then((dropped) => {
+    if (!dropped || !botClient) return;
+    const d = droppedSongs.get(player.guildId);
+    if (d) return void (d.count += dropped);
+    const client = botClient;
+    const timer = setTimeout(() => {
+      const n = droppedSongs.get(player.guildId)?.count ?? dropped;
+      droppedSongs.delete(player.guildId);
+      const p = lavalink()?.getPlayer(player.guildId);
+      if (p) void postMusicNote(client, p, `-# ${n} song${n === 1 ? '' : 's'} from the playlist couldn't be found (no original on any source) and ${n === 1 ? 'was' : 'were'} skipped.`);
+    }, 60_000);
+    timer.unref();
+    droppedSongs.set(player.guildId, { count: dropped, timer });
+  }).catch((err: unknown) => logError('music look-ahead', err));
+}
+
 export function createLavalink(client: Client): void {
+  botClient = client;
   manager = new LavalinkManager({
     nodes: [nodeOptions()],
     sendToShard: (guildId, payload) => client.guilds.cache.get(guildId)?.shard?.send(payload),
     client: { id: env.CLIENT_ID },
     autoSkip: true,
+    // A waiting playlist song reached before it was matched and has no original: play the next one
+    autoSkipOnResolveError: true,
     queueOptions: { maxPreviousTracks: musicRules.historySize },
     playerOptions: { defaultSearchPlatform: 'scsearch', volumeDecrementer: 1, onDisconnect: { autoReconnect: false, destroyPlayer: true }, onEmptyQueue: { destroyAfterMs: musicRules.idleLeaveMs },
       // A few broken tracks in a playlist shouldn't kill the player
@@ -85,6 +116,7 @@ export function createLavalink(client: Client): void {
   manager.on('trackStart', (player, track) => {
     if (isTtsTrack(track)) return;
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
+    lookAhead(player);
     if (track && player.voiceChannelId) void showNowPlaying(client, player.guildId, player.voiceChannelId, track as Track);
     const prev = panelQueue.get(player.guildId) ?? Promise.resolve();
     const next = prev.then(() => postPanel(client, player, track)).catch((err) => logError('music panel', err));

@@ -8,8 +8,10 @@ import { icon, titleIcon } from '../lib/icons';
 import { logError, logInfo } from '../lib/logger';
 import { escapeTitle, formatTime, linkedTitle } from './panel';
 import { findText, lookupSong, YTM, type MatchSource, type Searcher } from './resolve';
-import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mapLimit, mirrorService, pickMatch, resolvesPublic, sourceRules, type SongInfo } from './sources';
-import { fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
+import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mirrorService, pickMatch, resolvesPublic, type SongInfo } from './sources';
+import { EMBED_PLAYLIST_MAX, fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
+import { pendingTrack } from './lazy';
+import { lookAhead } from './manager';
 import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './suggest';
 
 /**
@@ -18,7 +20,10 @@ import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './
  * and the same queue limit.
  */
 
-/** `note`: shown under the reply (e.g. the original wasn't found). */
+/**
+ * `note`: shown under the reply (e.g. the original wasn't found). `total`: the songs in the playlist,
+ * when more than were queued. Playlist songs after the first can be waiting entries (music/lazy.ts).
+ */
 export type Found = { tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string };
 
 /**
@@ -145,17 +150,22 @@ export async function enqueue(player: Player, found: Found) {
   const toAdd = found.tracks.slice(0, room);
   await player.queue.add(toAdd);
   if (!player.playing && !player.paused) await player.play();
+  // Waiting playlist songs: match the next ones now, so the next song doesn't wait for a search
+  if (!startsNow) lookAhead(player);
 
   const first = toAdd[0]!;
+  // All the songs it had, when the queue's free space cut it short
+  const total = Math.max(found.total ?? 0, found.tracks.length);
   const notes = [
     found.note ?? null,
     found.skipped ? `${found.skipped} song${found.skipped === 1 ? '' : 's'} couldn't be found (no original on any source) and ${found.skipped === 1 ? 'was' : 'were'} skipped.` : null,
-    found.total && found.total > sourceRules.maxMatchedTracks ? `Only the first ${sourceRules.maxMatchedTracks} songs are matched.` : null,
-    toAdd.length < found.tracks.length ? `The queue holds ${musicRules.maxQueue}.` : null,
   ].filter(Boolean);
   if (startsNow && toAdd.length === 1 && !notes.length) return null;
+  const from = found.name ? ` from **${escapeTitle(found.name)}**` : '';
   const text = toAdd.length > 1
-    ? `${icon('success')} Added **${toAdd.length}** tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}.`
+    ? total > toAdd.length
+      ? `${icon('success')} Added **${toAdd.length}** of **${total}** songs${from} (the queue holds ${musicRules.maxQueue}).`
+      : `${icon('success')} Added **${toAdd.length}** songs${from}.`
     : startsNow ? `${icon('success')} Playing **${escapeTitle(first.info.title)}**.`
       : `${icon('success')} Queued **${linkedTitle(first)}** · ${formatTime(first.info.duration ?? 0)} · #${player.queue.tracks.length} in the queue.`;
   return embed('music').setTitle(`${titleIcon('music')} Play`).setDescription([text, ...notes.map((n) => `-# ${n}`)].join('\n'));
@@ -163,21 +173,27 @@ export async function enqueue(player: Player, found: Found) {
 
 const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots read private playlists, so try a public one (Spotify-made playlists like Today's Top Hits work too).";
 
+/** Songs tried for a playlist's first track before giving up (each one with no original is skipped). */
+const FIRST_TRIES = 8;
+
 /**
  * Spotify / Apple Music: read the songs, then find each one strictly (music/strict.ts). A single song
- * whose original isn't anywhere offers the closest versions to pick from (NotOriginalError); in a
- * playlist or album, those songs are skipped and counted. Spotify
- * playlists and albums are read from Spotify's embed page (spotifyEmbed.ts); everything else through Lavalink.
+ * whose original isn't anywhere offers the closest versions to pick from (NotOriginalError). A playlist
+ * or album fills the queue's free space: its first song is found now (so it plays at once), the rest
+ * wait in the queue and are found just before they play (music/lazy.ts); songs with no original are
+ * dropped then. Spotify playlists come from the embed page (at most 100 songs, spotifyEmbed.ts), Spotify
+ * albums from the Web API, everything else through Lavalink (LavaSrc for Apple Music).
  */
 export async function fromMirror(player: Player, url: string, user: User): Promise<Found> {
   const service = mirrorService(url);
   let songs: { info: SongInfo; link?: string }[];
   let name: string | undefined;
+  let spotifyCut = false;
   const collection = parseSpotifyCollection(url);
   if (collection) {
     let c;
     try {
-      c = await fetchSpotifyCollection(collection.kind, collection.id);
+      c = await fetchSpotifyCollection(collection.kind, collection.id, fetch, musicRules.maxQueue);
     } catch (err) {
       if (err instanceof SpotifyUnreadable) throw new UserError(UNREADABLE);
       logError('spotify embed', new Error(scrubQuery(err instanceof Error ? `${err.name}: ${err.message}` : String(err), url, collection.id)));
@@ -186,6 +202,7 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
     if (!c.tracks.length) throw new UserError(`That ${collection.kind} has no songs that can be played.`);
     songs = c.tracks.map((t) => ({ info: t, link: t.uri }));
     name = c.name;
+    if (collection.kind === 'playlist' && c.tracks.length >= EMBED_PLAYLIST_MAX) spotifyCut = true;
   } else {
     const res = await search(player, url, user);
     if (res.failure === 'client') throw new UserError(MUSIC_DOWN);
@@ -193,14 +210,31 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
     songs = res.tracks.map((t) => ({ info: t.info, link: spotifyLink(t) }));
     name = res.playlist;
   }
-  const total = songs.length;
-  songs = songs.slice(0, sourceRules.maxMatchedTracks);
   if (songs.length === 1 && !name) return { tracks: [await single(player, user, songs[0]!.info, songs[0]!.link, songs[0]!.info.title)] };
-  const results = await mapLimit(songs, sourceRules.matchConcurrency, (song) => lookupSong(searcher(player, user), song.info, song.link, { asked: song.info.title }));
-  if (results.every((r) => r.unreachable)) throw new UserError(MUSIC_DOWN);
-  const matches = results.flatMap((r) => (r.match ? [r.match.track] : []));
-  if (!matches.length) throw new UserError(`Couldn't find the original of any song in that ${service} link.`);
-  return { tracks: matches, name, skipped: songs.length - matches.length, total };
+  const total = songs.length;
+  const room = musicRules.maxQueue - player.queue.tracks.length;
+  if (room <= 0) throw new UserError(`The queue is full (${musicRules.maxQueue} tracks).`);
+  songs = songs.slice(0, room);
+
+  // The first song that has an original plays now; the ones before it without one are skipped
+  const find = searcher(player, user);
+  let first: Track | null = null;
+  let skipped = 0;
+  let unreachable = 0;
+  let at = 0;
+  for (; at < Math.min(songs.length, FIRST_TRIES) && !first; at++) {
+    const r = await lookupSong(find, songs[at]!.info, songs[at]!.link, { asked: songs[at]!.info.title });
+    if (r.match) first = r.match.track;
+    else if (r.unreachable) unreachable++;
+    else skipped++;
+  }
+  if (!first) throw new UserError(unreachable ? MUSIC_DOWN : `Couldn't find the original of the first ${at} songs in that ${service} link.`);
+
+  const requester = player.LavalinkManager.utils.getTransformedRequester(user);
+  const source = service === 'Spotify' ? 'spotify' : 'applemusic';
+  const rest = songs.slice(at).map((song) => pendingTrack(song, requester, find, source) as unknown as Track);
+  const note = spotifyCut ? `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist.` : undefined;
+  return { tracks: [first, ...rest], name, skipped: skipped || undefined, total: total > songs.length ? total : undefined, note };
 }
 
 /**

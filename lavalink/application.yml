@@ -79,8 +79,9 @@ plugins:
       # Leave empty: LavaSrc fetches a token from music.apple.com by itself
       mediaAPIToken: "${APPLE_MUSIC_TOKEN:}"
       countryCode: "US"
-      playlistLoadLimit: 1
-      albumLoadLimit: 1
+      # Pages of songs to read from a playlist/album: 5 covers the bot's 500-song queue (the bot keeps what fits)
+      playlistLoadLimit: 5
+      albumLoadLimit: 5
 
 logging:
   level:
