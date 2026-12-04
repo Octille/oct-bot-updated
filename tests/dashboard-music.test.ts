@@ -41,7 +41,11 @@ function fakePlayer(opts: { tts?: boolean } = {}) {
       tracks,
       add: vi.fn(async (t: unknown, i?: number) => void (i === undefined ? tracks.push(t as never) : tracks.splice(i, 0, t as never))),
       remove: vi.fn(async (i: number) => tracks.splice(i, 1)),
-      splice: vi.fn(async (i: number, n: number) => tracks.splice(i, n)),
+      // Like lavalink-client: one removed track comes back on its own, not in an array
+      splice: vi.fn(async (i: number, n: number) => {
+        const out = tracks.splice(i, n);
+        return out.length === 1 ? out[0] : out;
+      }),
     },
     skip: vi.fn(async () => {}),
     destroy: vi.fn(async () => {}),

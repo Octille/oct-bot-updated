@@ -158,10 +158,12 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
       inQueue(action.from);
       inQueue(action.to);
       if (action.from === action.to) throw new UserError('It\'s already there.');
-      const [moved] = await p.queue.splice(action.from - 1, 1);
+      // Read it first: the library's splice returns the track itself (not an array) when it removes one
+      const moved = p.queue.tracks[action.from - 1] as Track | undefined;
       if (!moved) throw new UserError('That track isn\'t in the queue any more.');
-      await p.queue.add(moved as Track, action.to - 1);
-      did = `moved **${escapeTitle((moved as Track).info.title)}** to #${action.to}`;
+      await p.queue.splice(action.from - 1, 1);
+      await p.queue.add(moved, action.to - 1);
+      did = `moved **${escapeTitle(moved.info.title)}** to #${action.to}`;
       break;
     }
     case 'clear': {
