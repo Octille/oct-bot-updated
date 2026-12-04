@@ -49,7 +49,7 @@ export interface Settings {
   modLogChannelId?: string | null;
   modLogEvents?: Partial<Record<ModLogCategory, boolean | null>> | null;
   gamblingEnabled?: boolean | null;
-  music?: { voiceStatus?: boolean | null } | null;
+  music?: { voiceStatus?: boolean | null; autoplay?: boolean | null; voteSkip?: boolean | null } | null;
   tts?: { enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null } | null;
 }
 
@@ -70,7 +70,7 @@ const toggle = (id: string, label: string, on: boolean | null | undefined) => bt
 function summary(section: Section, s: Settings): string {
   switch (section) {
     case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
-    case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)}`;
+    case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)} · autoplay ${onOff(s.music?.autoplay)} · vote skip ${onOff(s.music?.voteSkip)}`;
     case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : 'where /join is used'}`;
     case 'levels': return `Level-ups: ${s.levels?.announce === 'channel' ? ch(s.levels.channelId) : s.levels?.announce ?? 'same'} · voice XP ${onOff(s.levels?.voiceXp)}`;
     case 'rewards': return `${s.levels?.rewards?.length ?? 0} reward roles · ${s.levels?.noXpChannelIds?.length ?? 0} no-XP channels`;
@@ -115,7 +115,13 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
     case 'music': {
       const on = s.music?.voiceStatus !== false;
       lines.push(`**Now playing in the voice channel status:** ${onOff(on)}`, "-# Shows the current song as the voice channel's status while I play. I never replace a status someone else set. Needs my Set Voice Channel Status permission.");
-      components.push(rowOf(back, toggle(id(section, 'vstatus'), 'Voice status', on)));
+      lines.push(
+        `**Autoplay:** ${onOff(s.music?.autoplay)}`,
+        '-# When the queue ends, I keep playing similar songs (while someone is listening).',
+        `**Vote skip:** ${onOff(s.music?.voteSkip)}`,
+        "-# With 3 or more people listening, skipping a song someone else added needs votes from half of them. Whoever added it and members with Manage Channels skip right away.",
+      );
+      components.push(rowOf(back, toggle(id(section, 'vstatus'), 'Voice status', on), toggle(id(section, 'autoplay'), 'Autoplay', s.music?.autoplay), toggle(id(section, 'voteskip'), 'Vote skip', s.music?.voteSkip)));
       break;
     }
 

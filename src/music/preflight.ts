@@ -48,7 +48,8 @@ export async function leaveTtsFor(client: Client, player: Player, userId: string
 
 /* ── "Pick a version" choices (when the original isn't found) ─────────────────────────── */
 
-export interface PendingChoice { owner: string; guildId: string; songLabel: string; choices: { track: Track; label: string }[]; expires: number }
+/** `next`: the picked version goes to the front of the queue (/music playnext). */
+export interface PendingChoice { owner: string; guildId: string; songLabel: string; choices: { track: Track; label: string }[]; next?: boolean; expires: number }
 const pending = new Map<string, PendingChoice>();
 const CHOICE_MS = 10 * 60_000;
 

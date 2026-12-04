@@ -1,4 +1,4 @@
-import { MessageFlags, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder, type AutocompleteInteraction, type ChatInputCommandInteraction, type Client, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
@@ -17,15 +17,27 @@ export default defineCommand({
     .addStringOption((o) => o.setName('query').setDescription('Song name, or a SoundCloud, Bandcamp, Spotify or Apple Music link').setRequired(true).setMaxLength(300).setAutocomplete(true)),
   category: 'music',
   guildOnly: true,
-  async autocomplete(interaction) {
-    const typed = interaction.options.getFocused();
-    // Empty box: your last songs (music/recent.ts)
-    const choices = typed.trim() ? await suggest(typed) : recentChoices(interaction.user.id);
-    await interaction.respond(choices).catch(() => undefined);
-  },
+  // Empty box: your last songs (music/recent.ts)
+  autocomplete: songAutocomplete,
   // Not deferred up front, and all replies are private: the now-playing panel is the public message
   async execute({ interaction, client }) {
-    let query = interaction.options.getString('query')?.trim() ?? '';
+    return playQuery(interaction, client, interaction.options.getString('query')?.trim() ?? '');
+  },
+});
+
+/** Autocomplete for a song box (/play, /music playnext): suggestions as you type, your last songs when it's empty. */
+export async function songAutocomplete(interaction: AutocompleteInteraction): Promise<void> {
+  const typed = interaction.options.getFocused();
+  const choices = typed.trim() ? await suggest(typed) : recentChoices(interaction.user.id);
+  await interaction.respond(choices).catch(() => undefined);
+}
+
+/**
+ * /play's whole path (checks, search, strict matching, queueing, reply). `next`: to the front of the
+ * queue (/music playnext); with nothing queued it's the same as /play.
+ */
+export async function playQuery(interaction: ChatInputCommandInteraction, client: Client, rawQuery: string, opts: { next?: boolean } = {}) {
+    let query = rawQuery;
     // A suggestion whose URL was too long for Discord arrives as a short key
     const picked = resolveChoice(query);
     if (picked === null) throw new UserError('That suggestion expired. Type the song again and pick it from the list.');
@@ -54,13 +66,13 @@ export default defineCommand({
     } catch (err) {
       await dropIfIdle();
       // The original isn't anywhere: offer the closest versions instead of playing one
-      if (err instanceof NotOriginalError && err.choices.length) return interaction.editReply(pickView(err, interaction.user.id, interaction.guildId!));
+      if (err instanceof NotOriginalError && err.choices.length) return interaction.editReply(pickView(err, interaction.user.id, interaction.guildId!, opts.next));
       throw err;
     }
 
     // Found something to play: TTS mode ends (only now, so a failed search leaves TTS running)
     await leaveTtsFor(client, player, interaction.user.id, fromTts);
-    const result = await enqueue(player, found).catch(async (err: unknown) => {
+    const result = await enqueue(player, found, { next: opts.next }).catch(async (err: unknown) => {
       await dropIfIdle();
       throw err;
     });
@@ -69,5 +81,4 @@ export default defineCommand({
     const reply = result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(found.tracks[0]!.info.title)}**.`);
     if (panelNote) reply.setDescription(`${reply.data.description ?? ''}\n${icon('warning')} ${panelNote}`);
     return interaction.editReply({ embeds: [reply] });
-  },
-});
+}

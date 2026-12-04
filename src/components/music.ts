@@ -20,9 +20,9 @@ import { BRAND } from '../content/icons';
 import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
-import { back, cycleLoop, parsePosition, setVolume, shuffle, skip, stop, togglePause } from '../music/actions';
-import { isCurrentPanel, lavalink, leaveCheck, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
-import { controlsView, formatTime, nowPlayingPanel, panelState, queuePage } from '../music/panel';
+import { back, cycleLoop, parsePosition, setVolume, shuffle, skipAs, stop, togglePause } from '../music/actions';
+import { isCurrentPanel, lavalink, leaveCheck, listenersFor, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
+import { controlsView, escapeTitle, formatTime, nowPlayingPanel, panelState, queuePage, savedSong } from '../music/panel';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
 import { btn, NAV, row } from '../ui/kit';
@@ -92,6 +92,13 @@ export const musicPanelHandler = defineComponent({
       return;
     }
     const act = controls ? sub : action;
+    // Save: the song in your DMs (anyone, no voice-channel rule); closed DMs get it here, only for them
+    if (act === 'save') {
+      const text = savedSong(player.queue.current);
+      const sent = await interaction.user.send({ content: `${text}\n-# Saved from **${escapeTitle(interaction.guild?.name ?? 'a server')}**.`, allowedMentions: { parse: [] } }).then(() => true).catch(() => false);
+      await interaction.reply({ content: sent ? `${icon('success')} Sent to your DMs.` : `${text}\n-# Your DMs are closed, so here it is (only you can see this).`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      return;
+    }
     if (act === 'queue' || act === 'qp') return queueView(interaction, player, Number(id.args[controls ? 2 : 1] ?? 0) || 0, act === 'qp');
     if (!controls && !isCurrentPanel(player.guildId, interaction.message.id)) {
       // An older panel from earlier in this session: only the newest one has working buttons
@@ -122,7 +129,20 @@ export const musicPanelHandler = defineComponent({
     let note: string;
     switch (act) {
       case 'pause': note = await togglePause(player); break;
-      case 'skip': note = await skip(player); break;
+      case 'skip': {
+        const r = await skipAs(player, { id: interaction.user.id, manageChannels: !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) }, listenersFor(client, player) ?? 0);
+        if (r.voted) {
+          // A vote, not a skip: everyone sees the count (and the Skip button shows it); a repeat vote is private
+          const already = r.text.startsWith('You already');
+          await interaction.reply(already
+            ? { content: r.text, flags: MessageFlags.Ephemeral }
+            : { content: `${icon('success')} ${interaction.user} ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}`, allowedMentions: { parse: [] } });
+          if (!already) void refreshPanel(client, player).catch(() => undefined);
+          return;
+        }
+        note = r.text;
+        break;
+      }
       case 'back': note = await back(player); break;
       case 'loop': note = await cycleLoop(player); break;
       case 'shuffle': note = await shuffle(player); break;

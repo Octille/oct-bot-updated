@@ -95,6 +95,8 @@ export const settingsHandler = defineComponent({
         case 'drops:drops': return { key: 'drops.enabled', value: !s.drops?.enabled };
         case 'events:evch': return { key: 'events.channelId', value: values[0] ?? null };
         case 'music:vstatus': return { key: 'music.voiceStatus', value: s.music?.voiceStatus === false };
+        case 'music:autoplay': return { key: 'music.autoplay', value: !s.music?.autoplay };
+        case 'music:voteskip': return { key: 'music.voteSkip', value: !s.music?.voteSkip };
         case 'tts:enable': return { key: 'tts.enabled', value: s.tts?.enabled === false };
         case 'tts:filter': return { key: 'tts.badWordFilter', value: !s.tts?.badWordFilter };
         case 'tts:ttsch': return { key: 'tts.channelIds', value: values };

@@ -237,9 +237,11 @@ describe('music panel', () => {
     expect(pickRefreshes(c, 10)).toHaveLength(3);
   });
 
-  it('controls view has shuffle, stop, volume, queue, seek and lyrics', async () => {
+  it('controls view has shuffle, stop, volume, queue, seek, lyrics and save (5 a row at most)', async () => {
     const { controlsView } = await import('../src/music/panel.js');
     const ids = buttons(json(controlsView(state(), track('S')))).map((x) => x.custom_id!.split(':').slice(-2).join(':'));
-    expect(ids).toEqual(['c:voldown', 'c:volup', 'c:shuffle', 'c:queue', 'c:seek', '*:np', 'c:stop']);
+    expect(ids).toEqual(['c:voldown', 'c:volup', 'c:shuffle', 'c:queue', 'c:seek', '*:np', 'c:save', 'c:stop']);
+    const rowsOf = (json(controlsView(state(), track('S'))).components ?? []).filter((c: { type: number }) => c.type === 1) as { components: unknown[] }[];
+    expect(rowsOf.every((r) => r.components.length <= 5)).toBe(true);
   });
 });

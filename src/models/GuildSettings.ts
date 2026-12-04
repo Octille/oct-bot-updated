@@ -54,6 +54,10 @@ const guildSettingsSchema = new Schema(
     music: {
       /** The now-playing song as the bot's voice channel status. */
       voiceStatus: { type: Boolean, default: true },
+      /** When the queue ends, keep playing similar songs (music/autoplay.ts). */
+      autoplay: { type: Boolean, default: false },
+      /** With 3+ listening, skipping someone else's song needs votes from half of them (music/voteSkip.ts). */
+      voteSkip: { type: Boolean, default: false },
     },
 
     /** TTS mode (docs/TTS.md). */

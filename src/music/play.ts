@@ -139,16 +139,19 @@ async function single(player: Player, user: User, song: SongInfo, link: string |
 
 /**
  * Connects if needed, queues the tracks and starts playing. Returns the reply, or null when a single
- * song starts right away with nothing to add (the now-playing panel says it all).
+ * song starts right away with nothing to add (the now-playing panel says it all). `next`: to the
+ * front of the queue, in order (/music playnext, the dashboard's "Play next").
  */
-export async function enqueue(player: Player, found: Found) {
+export async function enqueue(player: Player, found: Found, opts: { next?: boolean } = {}) {
   const room = musicRules.maxQueue - player.queue.tracks.length;
   if (room <= 0) throw new UserError(`The queue is full (${musicRules.maxQueue} tracks).`);
   if (!player.connected) await player.connect();
   // Nothing playing yet: this starts right away and the panel says so
   const startsNow = !player.queue.current;
   const toAdd = found.tracks.slice(0, room);
-  await player.queue.add(toAdd);
+  // Up front only when something is queued to go ahead of (otherwise it's the same as the end)
+  const front = !!opts.next && player.queue.tracks.length > 0;
+  await (front ? player.queue.add(toAdd, 0) : player.queue.add(toAdd));
   if (!player.playing && !player.paused) await player.play();
   // Waiting playlist songs: match the next ones now, so the next song doesn't wait for a search
   if (!startsNow) lookAhead(player);
@@ -164,10 +167,10 @@ export async function enqueue(player: Player, found: Found) {
   const from = found.name ? ` from **${escapeTitle(found.name)}**` : '';
   const text = toAdd.length > 1
     ? total > toAdd.length
-      ? `${icon('success')} Added **${toAdd.length}** of **${total}** songs${from} (the queue holds ${musicRules.maxQueue}).`
-      : `${icon('success')} Added **${toAdd.length}** songs${from}.`
+      ? `${icon('success')} Added **${toAdd.length}** of **${total}** songs${from}${front ? ' to play next' : ''} (the queue holds ${musicRules.maxQueue}).`
+      : `${icon('success')} Added **${toAdd.length}** songs${from}${front ? ' to play next' : ''}.`
     : startsNow ? `${icon('success')} Playing **${escapeTitle(first.info.title)}**.`
-      : `${icon('success')} Queued **${linkedTitle(first)}** · ${formatTime(first.info.duration ?? 0)} · #${player.queue.tracks.length} in the queue.`;
+      : `${icon('success')} Queued **${linkedTitle(first)}** · ${formatTime(first.info.duration ?? 0)} · ${front ? 'plays next' : `#${player.queue.tracks.length} in the queue`}.`;
   return embed('music').setTitle(`${titleIcon('music')} Play`).setDescription([text, ...notes.map((n) => `-# ${n}`)].join('\n'));
 }
 

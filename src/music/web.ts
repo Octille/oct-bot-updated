@@ -1,3 +1,5 @@
+import { cachedMusicOptions, musicOptions } from './musicSettings';
+import { skipVotes } from './voteSkip';
 import { karaokeRefusal, karaokeSession, scoreboard } from './karaoke';
 import { PermissionFlagsBits, type Client, type Guild, type GuildMember, type User } from 'discord.js';
 import type { Player, Track } from 'lavalink-client';
@@ -5,9 +7,9 @@ import { z } from 'zod';
 import { musicRules } from '../content/music';
 import { UserError } from '../lib/errors';
 import { isTtsTrack, modeOf } from '../tts/state';
-import { back, cycleLoop, setVolume, shuffle, skip, stop, togglePause } from './actions';
+import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
 import { recentHistory } from './history';
-import { lavalink, leaveCheck, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
+import { lavalink, leaveCheck, listenersFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
 import { escapeTitle, formatTime } from './panel';
 import { enqueue, NotOriginalError, resolveQuery } from './play';
 import { suggest } from './suggest';
@@ -36,7 +38,10 @@ export const musicActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('jump'), position: z.number().int().min(1) }),
   z.object({ type: z.literal('remove'), position: z.number().int().min(1) }),
   z.object({ type: z.literal('move'), from: z.number().int().min(1), to: z.number().int().min(1) }),
-  z.object({ type: z.literal('add'), query: z.string().trim().min(1).max(300) }),
+  /** `next`: to the front of the queue (playlists in order), like /music playnext. */
+  z.object({ type: z.literal('add'), query: z.string().trim().min(1).max(300), next: z.boolean().optional() }),
+  z.object({ type: z.literal('replay') }),
+  z.object({ type: z.literal('dedupe') }),
   /** From "Recently played", 0 = the newest. */
   z.object({ type: z.literal('requeue'), index: z.number().int().min(0).max(musicRules.historySize) }),
 ]);
@@ -71,6 +76,8 @@ function musicPlayer(guildId: string): Player | undefined {
 
 /** What the music page shows, for `member` (null: we couldn't check, so read-only). */
 export function musicState(client: Client, guild: Guild, member: GuildMember | null) {
+  // Read once in the background, so the next poll has this server's options
+  void musicOptions(guild.id).catch(() => undefined);
   const player = musicPlayer(guild.id);
   const raw = lavalink()?.getPlayer(guild.id);
   const current = player?.queue.current && !isTtsTrack(player.queue.current) ? player.queue.current : null;
@@ -98,6 +105,10 @@ export function musicState(client: Client, guild: Guild, member: GuildMember | n
     maxQueue: musicRules.maxQueue,
     history: recentHistory(guild.id).filter((t) => !isTtsTrack(t)).map((t) => trackView(client, t)),
     karaoke: karaokeView(guild.id),
+    /** This server's opt-in music options (music/musicSettings.ts), and a vote skip going on for this song. */
+    autoplay: cachedMusicOptions(guild.id).autoplay,
+    voteSkip: cachedMusicOptions(guild.id).voteSkip,
+    skipVotes: current ? skipVotes(guild.id, current.encoded) : null,
     at: Date.now(),
   };
 }
@@ -138,14 +149,14 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   if (karaokeNo) throw new UserError(karaokeNo);
   if (!p.queue.current && action.type !== 'add' && action.type !== 'requeue' && action.type !== 'clear') throw new UserError('Nothing is playing.');
 
-  const n = p.queue.tracks.length;
-  const inQueue = (pos: number) => {
-    if (pos > n) throw new UserError(`The queue only has ${n} track${n === 1 ? '' : 's'}.`);
-  };
   let did: string;
   switch (action.type) {
     case 'pause': did = lower(await togglePause(p)); break;
-    case 'skip': did = lower(await skip(p)); break;
+    case 'skip': {
+      const r = await skipAs(p, { id: member.id, manageChannels: !!member.permissions?.has(PermissionFlagsBits.ManageChannels) }, listenersFor(client, p) ?? 0);
+      did = r.voted ? lower(r.text).replace(/^you already/, 'already') : lower(r.text);
+      break;
+    }
     case 'back': did = lower(await back(p)); break;
     case 'shuffle': did = lower(await shuffle(p)); break;
     case 'loop': did = lower(await cycleLoop(p, action.mode)); break;
@@ -158,41 +169,13 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
       did = `jumped to ${formatTime(action.ms)}`;
       break;
     }
-    case 'jump': {
-      inQueue(action.position);
-      const title = p.queue.tracks[action.position - 1]?.info.title ?? 'that track';
-      // With queue looping, the tracks jumped over go to the back instead of being dropped (as /music jump)
-      const skipped = p.repeatMode === 'queue' ? p.queue.tracks.slice(0, action.position - 1) : [];
-      await p.skip(action.position);
-      if (skipped.length) await p.queue.add(skipped);
-      did = `played **${escapeTitle(title)}** now`;
-      break;
-    }
-    case 'remove': {
-      inQueue(action.position);
-      const [removed] = p.queue.tracks.slice(action.position - 1, action.position);
-      await p.queue.remove(action.position - 1);
-      did = `removed **${escapeTitle(removed?.info.title ?? 'a track')}** from the queue`;
-      break;
-    }
-    case 'move': {
-      inQueue(action.from);
-      inQueue(action.to);
-      if (action.from === action.to) throw new UserError('It\'s already there.');
-      // Read it first: the library's splice returns the track itself (not an array) when it removes one
-      const moved = p.queue.tracks[action.from - 1] as Track | undefined;
-      if (!moved) throw new UserError('That track isn\'t in the queue any more.');
-      await p.queue.splice(action.from - 1, 1);
-      await p.queue.add(moved, action.to - 1);
-      did = `moved **${escapeTitle(moved.info.title)}** to #${action.to}`;
-      break;
-    }
-    case 'clear': {
-      if (!n) throw new UserError('The queue is already empty.');
-      await p.queue.splice(0, n);
-      did = `cleared the queue (${n} track${n === 1 ? '' : 's'})`;
-      break;
-    }
+    // The same actions as /music (music/actions.ts)
+    case 'jump': did = lower(await jumpTo(p, action.position)).replace(/^playing (.*) now$/, 'played $1 now'); break;
+    case 'remove': did = `${lower(await removeAt(p, action.position))} from the queue`; break;
+    case 'move': did = lower(await moveTrack(p, action.from, action.to)); break;
+    case 'clear': did = lower(await clearQueue(p)); break;
+    case 'replay': did = lower(await replay(p)); break;
+    case 'dedupe': did = lower(await dedupe(p)); break;
     case 'add': {
       let found;
       try {
@@ -205,10 +188,11 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
         }
         throw err;
       }
-      await enqueue(p, found);
+      await enqueue(p, found, { next: action.next });
       const first = found.tracks[0]!;
       const missing = found.skipped ? ` (${found.skipped} song${found.skipped === 1 ? '' : 's'} couldn't be found)` : '';
-      did = found.tracks.length > 1 ? `added ${found.tracks.length} tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}${missing}` : `added **${escapeTitle(first.info.title)}**`;
+      const where = action.next && p.queue.tracks.length > found.tracks.length ? ' to play next' : '';
+      did = found.tracks.length > 1 ? `added ${found.tracks.length} tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}${where}${missing}` : `added **${escapeTitle(first.info.title)}**${where}`;
       break;
     }
     case 'requeue': {

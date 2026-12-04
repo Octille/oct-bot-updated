@@ -19,9 +19,9 @@ export function choiceLabel(title: string, source: MatchSource): string {
 }
 
 /** /play's reply when the original isn't found: the closest versions as buttons (`mo:<owner>:<key>:<i>`). */
-export function pickView(err: NotOriginalError, owner: string, guildId: string) {
+export function pickView(err: NotOriginalError, owner: string, guildId: string, next = false) {
   const choices = err.choices.map((c) => ({ track: c.track, label: choiceLabel(c.track.info.title, c.source) }));
-  const key = rememberChoices({ owner, guildId, songLabel: err.songLabel, choices });
+  const key = rememberChoices({ owner, guildId, songLabel: err.songLabel, choices, next });
   return {
     embeds: [embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('warning')} ${err.message}\n-# Nothing plays until you pick. These choices last 10 minutes.`)],
     components: [row(...choices.map((c, i) => new ButtonBuilder().setCustomId(makeId('mo', owner, key, i)).setLabel(c.label).setStyle(ButtonStyle.Secondary)))],
@@ -43,7 +43,7 @@ export const musicPickHandler = defineComponent({
     const { player } = playerFor(member, interaction.guild, interaction.channelId);
     const panelNote = placePanel(player, interaction.guild, member, interaction.channelId, interaction.appPermissions);
     await leaveTtsFor(client, player, interaction.user.id, fromTts);
-    const result = await enqueue(player, { tracks: [choice.track] });
+    const result = await enqueue(player, { tracks: [choice.track] }, { next: pending.next });
     const reply = result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(choice.track.info.title)}** (you picked this version of ${pending.songLabel}).`);
     if (panelNote) reply.setDescription(`${reply.data.description ?? ''}\n${icon('warning')} ${panelNote}`);
     await interaction.editReply({ embeds: [reply], components: [] });

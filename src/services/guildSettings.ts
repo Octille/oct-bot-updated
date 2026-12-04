@@ -11,6 +11,7 @@ import { GuildSettings } from '../models/GuildSettings';
 import { SettingsAudit } from '../models/SettingsAudit';
 import { invalidateDropSettings } from '../events/messageCreate';
 import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceStatus';
+import { invalidateMusicOptions } from '../music/musicSettings';
 import { lavalink, scheduleIdleLeave } from '../music/manager';
 import { exitTts, invalidateTtsSettings } from '../tts/mode';
 import { modeOf } from '../tts/state';
@@ -38,6 +39,8 @@ const channelList = z.array(snowflake).max(25);
 export const changeSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('gamblingEnabled'), value: z.boolean() }),
   z.object({ key: z.literal('music.voiceStatus'), value: z.boolean() }),
+  z.object({ key: z.literal('music.autoplay'), value: z.boolean() }),
+  z.object({ key: z.literal('music.voteSkip'), value: z.boolean() }),
   z.object({ key: z.literal('tts.enabled'), value: z.boolean() }),
   z.object({ key: z.literal('tts.badWordFilter'), value: z.boolean() }),
   z.object({ key: z.literal('tts.channelIds'), value: channelList }),
@@ -167,6 +170,16 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       invalidateVoiceStatusSetting(id);
       if (!change.value) await clearNowPlaying(guild.client, id);
       return { message: change.value ? 'The voice channel status now shows the song playing.' : "I won't set the voice channel status any more." };
+
+    case 'music.autoplay':
+      await save({ $set: { 'music.autoplay': change.value } });
+      invalidateMusicOptions(id);
+      return { message: change.value ? 'Autoplay is on: when the queue ends, I keep playing similar songs.' : 'Autoplay is off.' };
+
+    case 'music.voteSkip':
+      await save({ $set: { 'music.voteSkip': change.value } });
+      invalidateMusicOptions(id);
+      return { message: change.value ? "Vote skip is on: with 3 or more listening, skipping someone else's song needs votes from half of them." : 'Vote skip is off: anyone who can control the music skips right away.' };
 
     case 'tts.enabled': {
       await save({ $set: { 'tts.enabled': change.value } });
@@ -311,6 +324,8 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
 export const CHANGE_LABELS: Record<Change['key'], string> = {
   gamblingEnabled: 'Gambling',
   'music.voiceStatus': 'Song in the voice channel status',
+  'music.autoplay': 'Autoplay',
+  'music.voteSkip': 'Vote skip',
   'tts.enabled': 'TTS',
   'tts.badWordFilter': 'TTS bad-word filter',
   'tts.channelIds': 'TTS channels',
@@ -336,6 +351,8 @@ export function valueOf(doc: Saved, change: Change): unknown {
   switch (change.key) {
     case 'gamblingEnabled': return doc?.gamblingEnabled !== false;
     case 'music.voiceStatus': return doc?.music?.voiceStatus !== false;
+    case 'music.autoplay': return !!doc?.music?.autoplay;
+    case 'music.voteSkip': return !!doc?.music?.voteSkip;
     case 'tts.enabled': return doc?.tts?.enabled !== false;
     case 'tts.badWordFilter': return !!doc?.tts?.badWordFilter;
     case 'tts.channelIds': return [...(doc?.tts?.channelIds ?? [])];

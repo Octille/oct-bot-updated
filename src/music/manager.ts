@@ -8,6 +8,9 @@ import { clearHistory, recordStart } from './history';
 import { artRules, fillArtwork, prefetch } from './lazy';
 import { editBudget, planMusicTick } from './editBudget';
 import { wireKaraoke } from './karaokeLive';
+import { clearVotes } from './voteSkip';
+import { autoplayNext } from './autoplay';
+import { musicOptions } from './musicSettings';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying, showStatus, ttsStatusText } from './voiceStatus';
@@ -79,7 +82,7 @@ export function createLavalink(client: Client): void {
     // A waiting playlist song reached before it was matched and has no original: play the next one
     autoSkipOnResolveError: true,
     queueOptions: { maxPreviousTracks: musicRules.historySize },
-    playerOptions: { defaultSearchPlatform: 'scsearch', volumeDecrementer: 1, onDisconnect: { autoReconnect: false, destroyPlayer: true }, onEmptyQueue: { destroyAfterMs: musicRules.idleLeaveMs },
+    playerOptions: { defaultSearchPlatform: 'scsearch', volumeDecrementer: 1, onDisconnect: { autoReconnect: false, destroyPlayer: true }, onEmptyQueue: { destroyAfterMs: musicRules.idleLeaveMs, autoPlayFunction: (player, track) => autoplayNext(client, player, track as Track | null, { listeners: listenersFor(client, player) ?? 0, note: (text) => postMusicNote(client, player, text) }) },
       // A few broken tracks in a playlist shouldn't kill the player
       maxErrorsPerTime: { threshold: 60_000, maxAmount: musicRules.maxErrorsPerMinute } },
   });
@@ -120,6 +123,9 @@ export function createLavalink(client: Client): void {
   manager.on('trackStart', (player, track) => {
     if (isTtsTrack(track)) return;
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
+    clearVotes(player.guildId);
+    // The panel shows "autoplay" from the cached option (music/musicSettings.ts): read it now
+    void musicOptions(player.guildId).catch(() => undefined);
     // Karaoke has its own panel and voice status (music/karaokeLive.ts)
     if (modeOf(player) === 'karaoke') return;
     lookAhead(player);
@@ -159,6 +165,7 @@ export function createLavalink(client: Client): void {
     clearHistory(player.guildId);
     errorNotes.delete(player.guildId);
     panelQueue.delete(player.guildId);
+    clearVotes(player.guildId);
     void retirePanel(client, player.guildId, 'Stopped.').catch(() => undefined);
   });
 

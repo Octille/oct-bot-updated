@@ -1,3 +1,5 @@
+import { skipVotes } from './voteSkip';
+import { cachedMusicOptions } from './musicSettings';
 import type { Player, Track } from 'lavalink-client';
 import {
   ActionRowBuilder,
@@ -32,6 +34,13 @@ export function trackLink(track: Track): string | null {
   const link = (track.userData as { match?: { link?: string } } | undefined)?.match?.link;
   if (link) return link;
   return track.info.sourceName === 'youtube' ? null : track.info.uri ?? null;
+}
+
+/** What the Save button sends: "Title · Artist" and the link players see (no link for YouTube-only tracks). */
+export function savedSong(track: Track): string {
+  const song = (track.userData as { match?: { song?: { title: string; author: string } } } | undefined)?.match?.song ?? track.info;
+  const link = trackLink(track);
+  return `🎵 **${escapeTitle(song.title)}** · ${escapeTitle(song.author)}${link ? `\n${link}` : ''}`;
 }
 
 /** The title as a link when there's one to show (see trackLink), else plain. */
@@ -70,6 +79,10 @@ export interface PanelState {
   upNext: number;
   position: number;
   voiceChannelId: string | null;
+  /** Vote skip in progress for this song (music/voteSkip.ts). */
+  skipVotes?: { votes: number; needed: number } | null;
+  /** Autoplay is on for this server (music/autoplay.ts). */
+  autoplay?: boolean;
 }
 
 export function panelState(player: Player): PanelState {
@@ -81,6 +94,8 @@ export function panelState(player: Player): PanelState {
     upNext: player.queue.tracks.length,
     position: player.position,
     voiceChannelId: player.voiceChannelId ?? null,
+    skipVotes: skipVotes(player.guildId, player.queue.current?.encoded),
+    autoplay: cachedMusicOptions(player.guildId).autoplay,
   };
 }
 
@@ -150,7 +165,7 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
     requester ? `Added by <@${requester}>` : null,
     state.voiceChannelId ? `in <#${state.voiceChannelId}>` : null,
   ].filter(Boolean).join(' ');
-  const status = [details || null, `${state.upNext} up next`, `volume ${state.volume}%`].filter(Boolean).join(' · ');
+  const status = [details || null, `${state.upNext} up next`, `volume ${state.volume}%`, state.autoplay ? 'autoplay' : null].filter(Boolean).join(' · ');
   container.addTextDisplayComponents(text(`-# ${status}`));
 
   if (ended) {
@@ -170,7 +185,8 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
   container.addActionRowComponents(actionRow(
     iconButton(id('back'), 'mp_back', ButtonStyle.Secondary, !canRestart && !hasHistory(state.guildId)),
     iconButton(id('pause'), state.paused ? 'mp_play' : 'mp_pause', ButtonStyle.Primary),
-    iconButton(id('skip'), 'mp_next'),
+    // During a vote skip it says how far along it is: "Skip (2/3)"
+    state.skipVotes ? labelButton(id('skip'), 'mp_next', `Skip (${state.skipVotes.votes}/${state.skipVotes.needed})`) : iconButton(id('skip'), 'mp_next'),
     iconButton(id('loop'), loop.key, loop.style),
     iconButton(id('controls'), 'mp_controls'),
   ));
@@ -198,6 +214,8 @@ export function controlsView(state: PanelState, track: Track): PanelPayload {
         labelButton(id('seek'), null, 'Seek'),
         // The song's lyrics in a new only-you reply (components/lyrics.ts)
         ...(lyricsEnabled() ? [labelButton(makeId('ly', ANYONE, 'np'), null, 'Lyrics')] : []),
+        // The song in your DMs (components/music.ts)
+        labelButton(id('save'), null, 'Save'),
         labelButton(id('stop'), 'mp_stop', 'Stop', ButtonStyle.Danger),
       ),
     );
