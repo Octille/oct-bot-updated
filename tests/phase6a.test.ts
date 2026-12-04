@@ -61,7 +61,8 @@ describe('music helpers', () => {
     const page = (n: number) => JSON.stringify(queueCard(player, n, 10).components);
     const first = page(0);
     expect(first).toContain('https://img/0.jpg');
-    expect(first).toContain('` 1` Song 1 · Artist · 1:00');
+    expect(first).toContain('`1 ` Song 1 · Artist · 1:00');
+    expect(first).toContain('`10` Song 10');
     expect(first).toContain('23 songs · 23:00 · page 1 of 3');
     for (const id of ['mp:*:qp:0', 'mp:*:qp:1', 'mp:*:qs:0', 'mp:*:qc']) expect(first).toContain(id);
     expect(page(2)).toContain('`23` Song 23');
