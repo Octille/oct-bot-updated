@@ -15,7 +15,7 @@ import {
 
 /**
  * Music through restarts:
- * - Bot restarts: Lavalink keeps each player playing for `resumeTimeoutMs` (session resuming). The
+ * - Bot restarts: Lavalink keeps each player playing for `resumeTimeoutSeconds` (session resuming). The
  *   new process connects with the saved session ID, Lavalink hands back its players, and each is
  *   rebuilt here from Lavalink's data (track, position, volume, filters) plus its snapshot (queue,
  *   history, panel, karaoke), then rejoins voice with the new Discord session.
@@ -23,7 +23,8 @@ import {
  *   the song played again from where it was. Only where people are still in the voice channel;
  *   otherwise the snapshot is dropped.
  */
-export const restoreRules = { resumeTimeoutMs: 120_000 } as const;
+/** Lavalink keeps a dropped session's players this long. In seconds: Lavalink's unit (lavalink-client passes it through as is). */
+export const restoreRules = { resumeTimeoutSeconds: 120 } as const;
 
 /** People (not bots) in a voice channel. */
 export function humansIn(guild: Guild | undefined, channelId: string): number {
@@ -175,7 +176,7 @@ export function wireRestore(client: Client, manager: LavalinkManager): void {
     if (p.op !== 'ready' || !p.sessionId) return;
     void saveSessionId(p.sessionId).catch((err: unknown) => logError('lavalink session', err));
     // The library takes the session ID from this message right after us: ask once it has
-    setImmediate(() => void node.updateSession(true, restoreRules.resumeTimeoutMs).catch((err: unknown) => logError('lavalink session', err)));
+    setImmediate(() => void node.updateSession(true, restoreRules.resumeTimeoutSeconds).catch((err: unknown) => logError('lavalink session', err)));
     // A fresh session (Lavalink restarted, or the old one expired): rebuild from snapshots. A resumed
     // one is handled in 'resumed' below, then anything it didn't have comes from snapshots.
     if (!p.resumed) void restoreFromSnapshots(client, manager);
