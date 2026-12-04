@@ -257,11 +257,8 @@ export function queueCard(player: Player, page: number, perPage: number = musicR
   else container.addTextDisplayComponents(head);
   container.addSeparatorComponents(new SeparatorBuilder());
 
-  const shown = tracks.slice(p * perPage, (p + 1) * perPage);
-  // Numbers padded on the right to the page's widest ("1 ", "10"), so the titles line up
-  const width = String(p * perPage + shown.length).length;
-  const lines = shown
-    .map((t, i) => `\`${String(p * perPage + i + 1).padEnd(width, ' ')}\` ${escapeTitle(t.info?.title ?? 'Unknown')} · ${escapeTitle(t.info?.author ?? '')} · ${formatTime(t.info?.duration ?? 0)}`);
+  const lines = tracks.slice(p * perPage, (p + 1) * perPage)
+    .map((t, i) => `\`${String(p * perPage + i + 1).padStart(2, ' ')}\` ${escapeTitle(t.info?.title ?? 'Unknown')} · ${escapeTitle(t.info?.author ?? '')} · ${formatTime(t.info?.duration ?? 0)}`);
   container.addTextDisplayComponents(text(lines.length ? `**Up next**\n${lines.join('\n')}` : '-# Nothing up next. Add songs with `/play` or `/music playnext`.'));
   if (tracks.length) container.addTextDisplayComponents(text(`-# ${tracks.length} song${tracks.length === 1 ? '' : 's'} · ${formatTime(total)}${pages > 1 ? ` · page ${p + 1} of ${pages}` : ''}${player.repeatMode !== 'off' ? ` · looping the ${player.repeatMode}` : ''}`));
 
