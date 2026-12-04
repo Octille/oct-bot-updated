@@ -1,4 +1,4 @@
-export const CURRENCY = 'Octs';
+export const CURRENCY = 'coins';
 export const CURRENCY_SYMBOL = '₪';
 
 /** `₪ 1,234` */

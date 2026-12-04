@@ -20,9 +20,9 @@ import { BRAND } from '../content/icons';
 import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
-import { back, cycleLoop, parsePosition, setVolume, shuffle, skipAs, stop, togglePause } from '../music/actions';
+import { back, clearQueue, cycleLoop, parsePosition, setVolume, shuffle, skipAs, stop, togglePause } from '../music/actions';
 import { isCurrentPanel, lavalink, leaveCheck, listenersFor, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
-import { controlsView, escapeTitle, formatTime, nowPlayingPanel, panelState, queuePage, savedSongCard } from '../music/panel';
+import { controlsView, formatTime, nowPlayingPanel, panelState, queueCard, savedSongCard } from '../music/panel';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
 import { btn, NAV, row } from '../ui/kit';
@@ -47,17 +47,11 @@ function closedControls(note: string) {
   return { components: [new ContainerBuilder().setAccentColor(BRAND).addTextDisplayComponents(new TextDisplayBuilder().setContent(`${icon('success')} ${note}`))], flags: MessageFlags.IsComponentsV2 } as const;
 }
 
+/** The queue card (music/panel.ts queueCard), only for you; paging and its buttons update it in place. */
 async function queueView(interaction: ButtonInteraction, player: Player, page: number, update: boolean): Promise<void> {
-  const q = queuePage(player, page, musicRules.queuePerPage);
-  const view = {
-    embeds: [embed('music').setTitle(`${titleIcon('music')} Queue`).setDescription(q.text)],
-    components: q.pages > 1 ? [row(
-      btn(makeId('mp', ANYONE, 'qp', Math.max(0, page - 1)), 'Prev', NAV, { disabled: page <= 0 }),
-      btn(makeId('mp', ANYONE, 'qp', page + 1), 'Next', NAV, { disabled: page >= q.pages - 1 }),
-    )] : [],
-  };
+  const view = queueCard(player, page);
   if (update) await interaction.update(view);
-  else await interaction.reply({ ...view, flags: MessageFlags.Ephemeral });
+  else await interaction.reply({ ...view, flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 }
 
 /**
@@ -102,6 +96,18 @@ export const musicPanelHandler = defineComponent({
       return;
     }
     if (act === 'queue' || act === 'qp') return queueView(interaction, player, Number(id.args[controls ? 2 : 1] ?? 0) || 0, act === 'qp');
+    // The queue card's Shuffle and Clear: the same rules as everywhere (voice channel, karaoke)
+    if (act === 'qs' || act === 'qc') {
+      const member = interaction.member as GuildMember;
+      const karaokeNo = karaokeRefusal(karaokeSession(interaction.guildId), act === 'qs' ? 'shuffle' : 'clear', member.id, !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels));
+      if (karaokeNo) throw new UserError(karaokeNo);
+      const problem = voiceCheck(member, player);
+      if (problem) throw new UserError(problem);
+      await (act === 'qs' ? shuffle(player) : clearQueue(player));
+      await interaction.update(queueCard(player, act === 'qs' ? Number(id.args[1] ?? 0) || 0 : 0));
+      void refreshPanel(client, player).catch(() => undefined);
+      return;
+    }
     if (!controls && !isCurrentPanel(player.guildId, interaction.message.id)) {
       // An older panel from earlier in this session: only the newest one has working buttons
       await stripPanelButtons(interaction);

@@ -33,7 +33,7 @@ export default defineCommand({
 
     const lines = [
       `${icon('success')} **+${coins(result.coins)}**${result.multiplier > 1 ? ` (${result.multiplier.toFixed(1)}× for ${result.streak} weeks in a row)` : ''}`,
-      `Next one ${relative(now.getTime() + 7 * 86_400_000)} — claim within a week of that to keep the bonus growing.`,
+      `Next one ${relative(now.getTime() + 7 * 86_400_000)}. Claim within a week of that to keep the bonus growing.`,
       levelUpText(granted.levelUp),
     ];
     const next = await afterAction(interaction.user.id, 'weekly');

@@ -8,6 +8,7 @@ import {
   ContainerBuilder,
   MessageFlags,
   SectionBuilder,
+  SeparatorBuilder,
   TextDisplayBuilder,
   ThumbnailBuilder,
   escapeMarkdown,
@@ -185,7 +186,8 @@ const LOOP: Record<PanelState['repeatMode'], { key: IconKey; style: ButtonStyle 
  * Now-playing panel (Components V2) with persistent controls (`mp:*:<action>`); anyone in the voice
  * channel can use them. With `ended`, the buttons are gone and the note replaces the progress line.
  */
-export function nowPlayingPanel(state: PanelState, track: Track, ended?: string): PanelPayload {
+/** `buttons: false`: the same card without the transport buttons (/music nowplaying, only for you). */
+export function nowPlayingPanel(state: PanelState, track: Track, ended?: string, opts: { buttons?: boolean } = {}): PanelPayload {
   const info = track.info;
   const requester = (track.requester as { id?: string } | undefined)?.id;
   const container = new ContainerBuilder().setAccentColor(BRAND);
@@ -217,6 +219,7 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
   const time = `\`${clock(state.position)} / ${formatTime(info.duration)}\``;
   const progress = `\n${renderBar(state.position, info.duration)}`;
   container.addTextDisplayComponents(text(`${time}${state.paused ? ' · **Paused**' : ''}${progress}`));
+  if (opts.buttons === false) return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 
   const id = (action: string) => makeId('mp', ANYONE, action);
   const loop = LOOP[state.repeatMode];
@@ -230,6 +233,46 @@ export function nowPlayingPanel(state: PanelState, track: Track, ended?: string)
     iconButton(id('loop'), loop.key, loop.style),
     iconButton(id('controls'), 'mp_controls'),
   ));
+  return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+}
+
+/**
+ * The queue as a card (/music queue and the Controls' Queue button, only for you): what's playing with
+ * its artwork, a page of up next, the total length, and Prev / Next / Shuffle / Clear (`mp:*:qp:<page>`,
+ * `mp:*:qs:<page>`, `mp:*:qc`: the panel's rules apply, components/music.ts).
+ */
+export function queueCard(player: Player, page: number, perPage: number = musicRules.queuePerPage): PanelPayload {
+  const tracks = player.queue.tracks;
+  const pages = Math.max(1, Math.ceil(tracks.length / perPage));
+  const p = Math.min(pages - 1, Math.max(0, page));
+  const now = player.queue.current;
+  const total = tracks.reduce((n, t) => n + (t.info?.isStream ? 0 : t.info?.duration ?? 0), 0);
+  const container = new ContainerBuilder().setAccentColor(BRAND);
+
+  const head = text([
+    `-# ${titleIcon('music')} Queue`,
+    now ? `### ${linkedTitle(now as Track)}\n${escapeTitle(now.info.author)} · \`${clock(player.position)} / ${formatTime(now.info.duration ?? 0)}\`${player.paused ? ' · **Paused**' : ''}` : '### Nothing playing',
+  ].join('\n'));
+  if (now?.info.artworkUrl) container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(head).setThumbnailAccessory(new ThumbnailBuilder().setURL(now.info.artworkUrl).setDescription(now.info.title.slice(0, 1024))));
+  else container.addTextDisplayComponents(head);
+  container.addSeparatorComponents(new SeparatorBuilder());
+
+  const lines = tracks.slice(p * perPage, (p + 1) * perPage)
+    .map((t, i) => `\`${String(p * perPage + i + 1).padStart(2, ' ')}\` ${escapeTitle(t.info?.title ?? 'Unknown')} · ${escapeTitle(t.info?.author ?? '')} · ${formatTime(t.info?.duration ?? 0)}`);
+  container.addTextDisplayComponents(text(lines.length ? `**Up next**\n${lines.join('\n')}` : '-# Nothing up next. Add songs with `/play` or `/music playnext`.'));
+  if (tracks.length) container.addTextDisplayComponents(text(`-# ${tracks.length} song${tracks.length === 1 ? '' : 's'} · ${formatTime(total)}${pages > 1 ? ` · page ${p + 1} of ${pages}` : ''}${player.repeatMode !== 'off' ? ` · looping the ${player.repeatMode}` : ''}`));
+
+  const id = (...args: (string | number)[]) => makeId('mp', ANYONE, ...args);
+  const buttons = [
+    ...(pages > 1 ? [labelButton(id('qp', Math.max(0, p - 1)), null, 'Prev'), labelButton(id('qp', Math.min(pages - 1, p + 1)), null, 'Next')] : []),
+    ...(tracks.length > 1 ? [labelButton(id('qs', p), 'mp_shuffle', 'Shuffle')] : []),
+    ...(tracks.length ? [labelButton(id('qc'), null, 'Clear', ButtonStyle.Danger)] : []),
+  ];
+  if (pages > 1) {
+    buttons[0]!.setDisabled(p === 0);
+    buttons[1]!.setDisabled(p >= pages - 1);
+  }
+  if (buttons.length) container.addActionRowComponents(actionRow(...buttons));
   return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
@@ -262,22 +305,3 @@ export function controlsView(state: PanelState, track: Track): PanelPayload {
   return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
 }
 
-/** One page of the queue as text. */
-export function queuePage(player: Player, page: number, perPage: number): { text: string; pages: number } {
-  const tracks = player.queue.tracks;
-  const pages = Math.max(1, Math.ceil(tracks.length / perPage));
-  const p = Math.min(pages - 1, Math.max(0, page));
-  const now = player.queue.current;
-  const lines = tracks.slice(p * perPage, (p + 1) * perPage).map((t, i) => `**${p * perPage + i + 1}.** ${escapeTitle(t.info?.title ?? 'Unknown')} · ${formatTime(t.info?.duration ?? 0)}`);
-  const total = tracks.reduce((s, t) => s + (t.info?.isStream ? 0 : t.info?.duration ?? 0), 0);
-  return {
-    pages,
-    text: [
-      now ? `**Now:** ${linkedTitle(now)} · ${formatTime(player.position)} / ${formatTime(now.info.duration ?? 0)}` : 'Nothing playing.',
-      '',
-      ...(lines.length ? lines : ['The queue is empty. Add songs with `/play`.']),
-      '',
-      `-# ${tracks.length} track${tracks.length === 1 ? '' : 's'} · ${formatTime(total)} total · page ${p + 1} of ${pages}`,
-    ].join('\n'),
-  };
-}

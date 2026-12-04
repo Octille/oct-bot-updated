@@ -21,7 +21,7 @@ const BULK = [
 export default defineCommand({
   data: new SlashCommandBuilder()
     .setName('sell')
-    .setDescription('Sell items for Octs')
+    .setDescription('Sell items for coins')
     .addSubcommand((s) => s.setName('item').setDescription('Sell one kind of item')
       .addStringOption((o) => o.setName('item').setDescription('What to sell').setRequired(true).setAutocomplete(true))
       .addStringOption((o) => o.setName('amount').setDescription('How many: 3, half, all (default all)')))

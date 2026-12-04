@@ -15,7 +15,7 @@ export function heistBlocker(p: Profile | null, now = Date.now()): string | null
   if (alt) return alt;
   if (unlockLevel(p) < heistRules.minLevel) return `Heists unlock at account level ${heistRules.minLevel}.`;
   if (isJailed(p.jailUntil, now)) return "You're in jail.";
-  if (p.wallet < heistRules.stake) return `You need ${heistRules.stake.toLocaleString('en-US')} Octs in your wallet for your stake.`;
+  if (p.wallet < heistRules.stake) return `You need ${heistRules.stake.toLocaleString('en-US')} coins in your wallet for your stake.`;
   const cd = ((p.cooldowns ?? {}) as Record<string, Date>).heist;
   if (cd && new Date(cd).getTime() > now) return 'You were in a heist recently. Lie low for a while.';
   return null;

@@ -34,7 +34,7 @@ function squareFace(sq: Square): { emoji: string; label: string; style: ButtonSt
 }
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('dig').setDescription('Dig a 3×3 plot for buried treasure — follow the hints'),
+  data: new SlashCommandBuilder().setName('dig').setDescription('Dig a 3×3 plot for buried treasure, following the hints'),
   category: 'economy',
   defer: 'public',
   blockedInJail: true,
@@ -91,7 +91,7 @@ export default defineCommand({
           wallet += bonus;
           items[sq.treasure.id] = (items[sq.treasure.id] ?? 0) + 1;
           const info = rarityInfo[sq.treasure.rarity];
-          lines.push(`${icon(sq.treasure.rarity)} **Treasure! ${sq.treasure.emoji} ${sq.treasure.name}** (${info.label}) — sells for ${coins(treasureValue[sq.treasure.rarity])}${bonus ? `, plus **+${coins(bonus)}** appraisal bonus` : ''}`);
+          lines.push(`${icon(sq.treasure.rarity)} **Treasure! ${sq.treasure.emoji} ${sq.treasure.name}** (${info.label}) · sells for ${coins(treasureValue[sq.treasure.rarity])}${bonus ? `, plus **+${coins(bonus)}** appraisal bonus` : ''}`);
         }
       }
       if (wallet) lines.unshift(`${icon('success')} **+${coins(wallet)}** total`);

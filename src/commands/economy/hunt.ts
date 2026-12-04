@@ -20,7 +20,7 @@ import { describeTool, equipped } from '../../services/tools';
 type Phase = 'waiting' | 'shown' | 'done';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('hunt').setDescription('Something will burst out of a bush — hit it fast'),
+  data: new SlashCommandBuilder().setName('hunt').setDescription('Something bursts out of a bush: hit it fast'),
   category: 'economy',
   defer: 'public',
   blockedInJail: true,

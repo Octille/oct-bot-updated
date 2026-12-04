@@ -29,7 +29,7 @@ export const crimes: readonly Crime[] = [
   },
   {
     id: 'hack', name: 'Hack an ATM', emoji: '💻', success: 0.35, payout: [3_000, 6_000], fine: 2_000, jailMinutes: 10, dropChance: 0.12,
-    successLines: ['The ATM coughs up a stack of crisp Octs.', 'Firmware 1.0.0, no password. Payday.'],
+    successLines: ['The ATM coughs up a stack of crisp bills.', 'Firmware 1.0.0, no password. Payday.'],
     failLines: ['The ATM printed a receipt reading "CALLING POLICE". Then it did.', 'Your laptop died mid-hack. So did your luck.'],
   },
 ];

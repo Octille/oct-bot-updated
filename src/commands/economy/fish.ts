@@ -20,7 +20,7 @@ import * as cooldownService from '../../services/cooldowns';
 type Phase = 'ready' | 'waiting' | 'bite' | 'done';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('fish').setDescription('Cast your line — hit REEL the moment something bites'),
+  data: new SlashCommandBuilder().setName('fish').setDescription('Cast your line and hit REEL the moment something bites'),
   category: 'economy',
   defer: 'public',
   blockedInJail: true,

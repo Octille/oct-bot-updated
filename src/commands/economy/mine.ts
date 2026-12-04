@@ -69,8 +69,8 @@ export default defineCommand({
 
         const toolNow = equipped(after, 'pickaxe');
         const lines = result.caveIn
-          ? [`${icon('warning')} **+${coins(result.coins)}** — cave-in!`, `The ${tunnel.name} collapses. You scramble out with a few scraps.`]
-          : [`${icon('success')} **+${coins(result.coins)}** — ${result.ore.name} ${result.ore.emoji}`, pick(FLAVOUR[result.ore.id] ?? FLAVOUR.coal!)];
+          ? [`${icon('warning')} **+${coins(result.coins)}** · cave-in!`, `The ${tunnel.name} collapses. You scramble out with a few scraps.`]
+          : [`${icon('success')} **+${coins(result.coins)}** · ${result.ore.name} ${result.ore.emoji}`, pick(FLAVOUR[result.ore.id] ?? FLAVOUR.coal!)];
         if (result.gemId) lines.push(`Also found: **${itemLabel(result.gemId)}**`);
         if (usesTool && toolNow.broken) lines.push(`${icon('warning')} **Your pickaxe broke.** Repair it in /tools.`);
         const lvl = levelUpText(levelUp);

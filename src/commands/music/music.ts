@@ -1,3 +1,4 @@
+import type { Track } from 'lavalink-client';
 import { karaokeRefusal, karaokeSession } from '../../music/karaoke';
 import { ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ChatInputCommandInteraction, type Client, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
@@ -15,7 +16,7 @@ import { applyChange } from '../../services/guildSettings';
 import { isTtsTrack } from '../../tts/state';
 import { playQuery, songAutocomplete } from './play';
 import { lavalink, leaveCheck, listenersFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from '../../music/manager';
-import { escapeTitle, formatTime, linkedTitle, queuePage } from '../../music/panel';
+import { escapeTitle, formatTime, linkedTitle, nowPlayingPanel, panelState, queueCard } from '../../music/panel';
 import { modeOf } from '../../tts/state';
 
 export default defineCommand({
@@ -65,33 +66,14 @@ export default defineCommand({
     // Karaoke: queue changes are refused, skip follows the Next singer rule (music/karaoke.ts)
     const karaokeNo = karaokeRefusal(karaokeSession(interaction.guildId), sub, interaction.user.id, !!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels));
     if (karaokeNo) throw new UserError(karaokeNo);
-    const reply = (text: string, ephemeral = false) => interaction.reply({ embeds: [embed('music').setTitle(`${titleIcon('music')} Music`).setDescription(text)], ...(ephemeral ? { flags: MessageFlags.Ephemeral } : {}) });
 
+    // The queue and what's playing: cards only you see (the panel is the public one)
     if (sub === 'queue') {
       if (!player) throw new UserError('Nothing is playing. Start with `/play`.');
-      let page = 0;
-      const view = () => {
-        const q = queuePage(player, page, musicRules.queuePerPage);
-        return {
-          embeds: [embed('music').setTitle(`${titleIcon('music')} Queue`).setDescription(q.text)],
-          components: q.pages > 1 ? rows([
-            button('~mq', interaction.user.id, ['prev'], 'Prev', ButtonStyle.Secondary, undefined, page === 0),
-            button('~mq', interaction.user.id, ['next'], 'Next', ButtonStyle.Secondary, undefined, page >= q.pages - 1),
-          ]) : [],
-        };
-      };
-      await interaction.reply(view());
-      const message = await interaction.fetchReply();
-      const collector = collect(message, { time: 5 * 60_000, idle: 2 * 60_000 });
-      collector.on('collect', (i) => {
-        page += i.customId.endsWith('next') ? 1 : -1;
-        i.update(view()).catch((err) => logError('queue', err));
-      });
-      return;
+      return interaction.reply({ ...queueCard(player, 0), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     }
     if (sub === 'nowplaying') {
-      const t = player!.queue.current!;
-      return reply(`**${linkedTitle(t)}**\n${t.info.author} · ${formatTime(player!.position)} / ${formatTime(t.info.duration)} · volume ${player!.volume}%`);
+      return interaction.reply({ ...nowPlayingPanel(panelState(player!), player!.queue.current! as Track, undefined, { buttons: false }), flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     }
 
     // Stopping makes the bot leave: the same rule as /leave
@@ -126,7 +108,8 @@ export default defineCommand({
       default: return;
     }
     void refreshPanel(client, p).catch(() => undefined);
-    return reply(`${icon('success')} ${text}`);
+    // One small line ("✓ Volume 80% · @you"): the panel shows the rest, so the channel stays tidy
+    return interaction.reply({ content: `-# ${icon('success')} ${text.replace(/\.$/, '')} · ${interaction.user}`, allowedMentions: { parse: [] } });
   },
 });
 

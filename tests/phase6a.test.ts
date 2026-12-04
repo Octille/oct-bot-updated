@@ -3,7 +3,7 @@ import { PermissionFlagsBits } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { moderationBlocker, nextCase, parseDuration } from '../src/services/moderation';
 import { parsePosition } from '../src/music/actions';
-import { formatTime, queuePage } from '../src/music/panel';
+import { formatTime, queueCard } from '../src/music/panel';
 import { canSee } from '../src/ui/screens/help';
 import { getCommandList } from '../src/framework/commandList';
 import '../src/framework/registry';
@@ -55,14 +55,20 @@ describe('music helpers', () => {
     expect(parsePosition('abc')).toBeNull();
   });
 
-  it('pages the queue', () => {
-    const track = (n: number) => ({ info: { title: `Song ${n}`, duration: 60_000, uri: 'https://x', isStream: false } });
-    const player = { queue: { current: track(0), tracks: Array.from({ length: 23 }, (_, i) => track(i + 1)) }, position: 30_000 } as never;
-    const p1 = queuePage(player, 0, 10);
-    expect(p1.pages).toBe(3);
-    expect(p1.text).toMatch(/\*\*1\.\*\* Song 1/);
-    expect(queuePage(player, 2, 10).text).toMatch(/\*\*23\.\*\* Song 23/);
-    expect(queuePage(player, 9, 10).text).toMatch(/page 3 of 3/);
+  it('the queue card: what\'s playing, a page of up next, the total, Prev/Next/Shuffle/Clear', () => {
+    const track = (n: number) => ({ info: { title: `Song ${n}`, author: 'Artist', duration: 60_000, uri: 'https://x', isStream: false, artworkUrl: n === 0 ? 'https://img/0.jpg' : null } });
+    const player = { queue: { current: track(0), tracks: Array.from({ length: 23 }, (_, i) => track(i + 1)) }, position: 30_000, paused: false, repeatMode: 'off' } as never;
+    const page = (n: number) => JSON.stringify(queueCard(player, n, 10).components);
+    const first = page(0);
+    expect(first).toContain('https://img/0.jpg');
+    expect(first).toContain('` 1` Song 1 · Artist · 1:00');
+    expect(first).toContain('23 songs · 23:00 · page 1 of 3');
+    for (const id of ['mp:*:qp:0', 'mp:*:qp:1', 'mp:*:qs:0', 'mp:*:qc']) expect(first).toContain(id);
+    expect(page(2)).toContain('`23` Song 23');
+    expect(page(9)).toContain('page 3 of 3'); // past the end: the last page
+    const empty = JSON.stringify(queueCard({ queue: { current: null, tracks: [] }, position: 0, paused: false, repeatMode: 'off' } as never, 0).components);
+    expect(empty).toContain('Nothing playing');
+    expect(empty).not.toContain('mp:*:qc');
   });
 });
 

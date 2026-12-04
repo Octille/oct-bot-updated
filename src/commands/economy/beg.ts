@@ -10,7 +10,7 @@ import { rollBeg } from '../../game/begSearch';
 import { grant, incomeMultiplier } from '../../services/progression';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('beg').setDescription('Beg strangers for spare Octs'),
+  data: new SlashCommandBuilder().setName('beg').setDescription('Beg strangers for spare coins'),
   category: 'economy',
   blockedInJail: true,
   cooldown: { key: 'beg', seconds: cooldowns.beg },

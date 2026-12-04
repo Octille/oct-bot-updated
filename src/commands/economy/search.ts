@@ -40,7 +40,7 @@ export default defineCommand({
         let change = {};
         if (result.kind === 'coins') {
           change = { wallet: result.coins };
-          text = `${icon('success')} **+${coins(result.coins)}** — you searched the ${spot.name}.`;
+          text = `${icon('success')} **+${coins(result.coins)}** from the ${spot.name}.`;
         } else if (result.kind === 'item') {
           change = { items: { [result.itemId]: 1 } };
           text = `${icon('success')} You searched the ${spot.name} and found a **${itemLabel(result.itemId)}**!`;

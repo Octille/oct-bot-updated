@@ -9,8 +9,8 @@ import { env } from '../../config/env';
 import type { ScreenModule } from './types';
 
 const SECTIONS: { category: Category; title: string; blurb: string }[] = [
-  { category: 'economy', title: 'Economy', blurb: 'Earn, collect, upgrade and trade Octs' },
-  { category: 'gambling', title: 'Gambling', blurb: 'Games of chance with in-game Octs' },
+  { category: 'economy', title: 'Economy', blurb: 'Earn, collect, upgrade and trade coins' },
+  { category: 'gambling', title: 'Gambling', blurb: 'Games of chance with in-game coins' },
   { category: 'social', title: 'Social', blurb: 'Rob, duel and trade with others' },
   { category: 'levels', title: 'Levels', blurb: 'Ranks, prestige and achievements' },
   { category: 'events', title: 'Events', blurb: 'Raids, drops and community goals' },
@@ -72,7 +72,7 @@ export const help: ScreenModule = {
       return {
         embeds: [embed('utility').setTitle(`${titleIcon('help')} Help`).setDescription([
           testNotice(),
-          'New here? Run **/menu** — it shows what you can do right now.',
+          'New here? Run **/menu**: it shows what you can do right now.',
           '',
           ...sections.map((s) => `**${s.title}** — ${s.blurb} (${commandsIn(s.category, ctx.permissions).length} commands)`),
         ].filter((l) => l !== null).join('\n')).setFooter({ text: `Tip: pick a category to see its commands.\n${CONTACT}` })],

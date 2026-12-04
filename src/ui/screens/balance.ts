@@ -61,7 +61,7 @@ export const balance: ScreenModule = {
     const depReason = p.wallet <= 0 ? 'Wallet is empty' : room <= 0 ? 'Bank is full' : null;
     const lines = [
       ctx.note,
-      depositable && depositable < p.wallet ? `Deposit all moves ${coins(depositable)} — that fills your bank.` : null,
+      depositable && depositable < p.wallet ? `Deposit all moves ${coins(depositable)} , which fills your bank.` : null,
     ].filter(Boolean).join('\n');
     return {
       embeds: [balanceCard(p, ctx.userName, null, lines || undefined)],

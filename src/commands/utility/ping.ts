@@ -1,7 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 import mongoose from 'mongoose';
 import { defineCommand } from '../../framework/types';
-import { embed } from '../../lib/embeds';
 
 export default defineCommand({
   data: new SlashCommandBuilder().setName('ping').setDescription("Check the bot's latency"),
@@ -12,16 +11,9 @@ export default defineCommand({
     const dbMs = Date.now() - started;
     const roundTrip = Date.now() - interaction.createdTimestamp;
 
-    await interaction.reply({
-      embeds: [
-        embed('utility')
-          .setTitle('Pong!')
-          .addFields(
-            { name: 'Round trip', value: `${roundTrip}ms`, inline: true },
-            { name: 'Gateway', value: `${Math.round(client.ws.ping)}ms`, inline: true },
-            { name: 'Database', value: `${dbMs}ms`, inline: true },
-          ),
-      ],
-    });
+    // One line: the number people care about, how it feels, and the details small
+    const gateway = Math.round(client.ws.ping);
+    const feel = roundTrip < 150 ? 'speedy' : roundTrip < 400 ? 'fine' : 'a bit slow';
+    await interaction.reply({ content: `🏓 Pong! **${roundTrip} ms**, ${feel}\n-# Gateway ${gateway >= 0 ? `${gateway} ms` : 'warming up'} · database ${dbMs} ms` });
   },
 });
