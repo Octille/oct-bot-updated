@@ -10,6 +10,8 @@ import { editBudget, planMusicTick } from './editBudget';
 import { wireKaraoke } from './karaokeLive';
 import { clearVotes } from './voteSkip';
 import { autoplayNext } from './autoplay';
+import { buildSnapshot, deleteSnapshot, scheduleSave, setSnapshotSource } from './snapshot';
+import { useSavedSession, wireRestore } from './restore';
 import { musicOptions } from './musicSettings';
 import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
@@ -27,8 +29,57 @@ export function lavalink(): LavalinkManager | null {
 }
 
 /** The current now-playing panel per guild (the old one loses its buttons). `state` is kept for the ended view. */
-interface LivePanel { channelId: string; messageId: string; track: Track; state: PanelState; lastEdit: number; newer: number }
+/** `restored`: the panel from before a restart (music/restore.ts): its song starting again edits it instead of posting a new one. */
+interface LivePanel { channelId: string; messageId: string; track: Track; state: PanelState; lastEdit: number; newer: number; restored?: boolean }
 const panels = new Map<string, LivePanel>();
+
+/**
+ * Shutting down (index.ts) or rebuilding a player after a restart (music/restore.ts): its destroy is
+ * quiet (no "Stopped." panel, voice status left as it is, snapshot kept). `holdAll` covers every guild.
+ */
+let holdAll = false;
+const quietGuilds = new Set<string>();
+export function holdPlayers(): void {
+  holdAll = true;
+}
+export const quietDestroy = (guildId: string) => quietGuilds.add(guildId);
+const isQuiet = (guildId: string) => holdAll || quietGuilds.has(guildId);
+
+/** A player was destroyed: tidy up (panel, status, snapshot), unless it's a restart or a rebuild. */
+export function onPlayerDestroy(client: Client, player: Player): void {
+  // A restart or a rebuild: leave the panel, status and snapshot as they are
+  if (isQuiet(player.guildId)) {
+    quietGuilds.delete(player.guildId);
+    panels.delete(player.guildId);
+    panelQueue.delete(player.guildId);
+    return;
+  }
+  void deleteSnapshot(player.guildId);
+  void clearNowPlaying(client, player.guildId);
+  clearLeave(player.guildId);
+  clearHistory(player.guildId);
+  errorNotes.delete(player.guildId);
+  panelQueue.delete(player.guildId);
+  clearVotes(player.guildId);
+  void retirePanel(client, player.guildId, 'Stopped.').catch(() => undefined);
+}
+
+/** The live panel's message (for snapshots). */
+export function panelRef(guildId: string): { channelId: string; messageId: string } | null {
+  const p = panels.get(guildId);
+  return p ? { channelId: p.channelId, messageId: p.messageId } : null;
+}
+
+/** Takes over the panel from before a restart: it keeps updating, and the song starting again edits it. */
+export function adoptPanel(player: Player, ref: { channelId: string; messageId: string }, track: Track): void {
+  panels.set(player.guildId, { ...ref, track, state: panelState(player), lastEdit: Date.now(), newer: 0, restored: true });
+}
+
+/** A snapshot of the player, for music/snapshot.ts (undefined: no player). */
+function snapshotOf(guildId: string) {
+  const p = manager?.getPlayer(guildId);
+  return p ? buildSnapshot(p, panelRef(guildId)) : undefined;
+}
 /** Guilds with a panel edit in flight (the ticker never stacks edits). */
 const editing = new Set<string>();
 /** Last track-error notice per guild (at most one a minute). */
@@ -72,6 +123,19 @@ export function lookAhead(player: Player): void {
   }).catch((err: unknown) => logError('music look-ahead', err));
 }
 
+/** Every queue change saves the snapshot a moment later (the library wants a class with these methods). */
+class SaveOnQueueChange {
+  tracksAdd(guildId: string): void {
+    scheduleSave(guildId);
+  }
+  tracksRemoved(guildId: string): void {
+    scheduleSave(guildId);
+  }
+  shuffled(guildId: string): void {
+    scheduleSave(guildId);
+  }
+}
+
 export function createLavalink(client: Client): void {
   botClient = client;
   manager = new LavalinkManager({
@@ -81,7 +145,11 @@ export function createLavalink(client: Client): void {
     autoSkip: true,
     // A waiting playlist song reached before it was matched and has no original: play the next one
     autoSkipOnResolveError: true,
-    queueOptions: { maxPreviousTracks: musicRules.historySize },
+    queueOptions: {
+      maxPreviousTracks: musicRules.historySize,
+      // Every queue change saves the snapshot (music/snapshot.ts), a couple of seconds later
+      queueChangesWatcher: new SaveOnQueueChange(),
+    },
     playerOptions: { defaultSearchPlatform: 'scsearch', volumeDecrementer: 1, onDisconnect: { autoReconnect: false, destroyPlayer: true }, onEmptyQueue: { destroyAfterMs: musicRules.idleLeaveMs, autoPlayFunction: (player, track) => autoplayNext(client, player, track as Track | null, { listeners: listenersFor(client, player) ?? 0, note: (text) => postMusicNote(client, player, text) }) },
       // A few broken tracks in a playlist shouldn't kill the player
       maxErrorsPerTime: { threshold: 60_000, maxAmount: musicRules.maxErrorsPerMinute } },
@@ -124,6 +192,7 @@ export function createLavalink(client: Client): void {
     if (isTtsTrack(track)) return;
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
     clearVotes(player.guildId);
+    scheduleSave(player.guildId);
     // The panel shows "autoplay" from the cached option (music/musicSettings.ts): read it now
     void musicOptions(player.guildId).catch(() => undefined);
     // Karaoke has its own panel and voice status (music/karaokeLive.ts)
@@ -159,18 +228,12 @@ export function createLavalink(client: Client): void {
     void clearNowPlaying(client, player.guildId);
     void retirePanel(client, player.guildId, 'The queue has finished.').catch(() => undefined);
   });
-  manager.on('playerDestroy', (player) => {
-    void clearNowPlaying(client, player.guildId);
-    clearLeave(player.guildId);
-    clearHistory(player.guildId);
-    errorNotes.delete(player.guildId);
-    panelQueue.delete(player.guildId);
-    clearVotes(player.guildId);
-    void retirePanel(client, player.guildId, 'Stopped.').catch(() => undefined);
-  });
+  manager.on('playerDestroy', (player) => onPlayerDestroy(client, player));
 
   setInterval(() => refreshTick(client), musicRules.panelRefreshMs).unref();
   wireKaraoke(client, manager);
+  setSnapshotSource(snapshotOf);
+  wireRestore(client, manager);
 }
 
 /**
@@ -232,11 +295,14 @@ async function playFromSoundCloud(client: Client, player: Player, track: Track, 
 export async function initLavalink(client: Client<true>): Promise<void> {
   if (!manager) return;
   try {
+    // Resume the last Lavalink session if there is one: players kept playing meanwhile (music/restore.ts)
+    await useSavedSession(manager);
     await manager.init({ id: client.user.id, username: client.user.username });
   } catch (err) {
     logError('lavalink init', err);
   }
-  sweepVoice(client);
+  // The first sweep waits: players from before a restart are being rebuilt meanwhile (music/restore.ts)
+  setTimeout(() => sweepVoice(client), 45_000).unref();
   setInterval(() => sweepVoice(client), 60_000).unref();
 }
 
@@ -304,6 +370,11 @@ async function postPanel(client: Client, player: Player, track: Track | null): P
   if (!channel || !track) return;
   // Looping the same track: refresh the panel instead of posting a new one each time
   const current = panels.get(player.guildId);
+  // The panel from before a restart: the same song starting again edits it
+  if (current?.restored && current.track.encoded === track.encoded) {
+    current.restored = false;
+    return refreshPanel(client, player);
+  }
   // (unless chat has buried it: then a fresh one is posted)
   if (current && current.track.encoded === track.encoded && player.repeatMode === 'track' && current.newer < musicRules.panelStaleAfter) return refreshPanel(client, player);
   await retirePanel(client, player.guildId, null);
@@ -359,6 +430,8 @@ function refreshTick(client: Client): void {
 export async function refreshPanel(client: Client, player: Player): Promise<void> {
   const p = panels.get(player.guildId);
   const track = player.queue.current;
+  // Every panel refresh (button presses, and every 15 s while playing) also saves the snapshot
+  scheduleSave(player.guildId);
   if (!p || !track || editing.has(player.guildId)) return;
   const ch = client.channels.cache.get(p.channelId);
   if (!ch?.isTextBased()) {
@@ -380,6 +453,7 @@ export async function refreshPanel(client: Client, player: Player): Promise<void
 
 /** Marks a panel edited by a button press (interaction.update), so the ticker doesn't redo it right away. */
 export function notePanelEdited(player: Player): void {
+  scheduleSave(player.guildId);
   const p = panels.get(player.guildId);
   if (p && player.queue.current) Object.assign(p, { state: panelState(player), track: player.queue.current, lastEdit: Date.now() });
 }

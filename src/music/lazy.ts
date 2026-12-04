@@ -54,6 +54,11 @@ export function pendingTrack(song: PendingSong, requester: unknown, search: Sear
 
 export const isPending = (t: unknown): t is UnresolvedTrack => !!t && pending.has(t as object);
 
+/** A waiting song's song and link (music/snapshot.ts saves them; pendingTrack rebuilds it). */
+export function pendingInfo(t: unknown): PendingSong | null {
+  return t ? pending.get(t as object)?.song ?? null : null;
+}
+
 /** Finds the song (once: prefetch and the library share the search). */
 export function matchPending(t: UnresolvedTrack): Promise<Track> {
   const p = pending.get(t);

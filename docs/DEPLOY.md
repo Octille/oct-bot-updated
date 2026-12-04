@@ -354,6 +354,16 @@ DASHBOARD_ALLOWED_USERS=460509056487129090
 - **After changing either file:** run `docker compose up -d`, never `restart`.
 - **Check the API is private:** `curl -m 5 http://34.0.43.199:8094` from a laptop must fail.
 
+## Music through restarts
+
+Music carries on when the bot restarts (a deploy, a crash, `docker compose up -d --force-recreate bot`):
+
+- **Lavalink session resuming:** every Lavalink session is set to keep its players for 120 seconds after the bot disconnects, and the session ID is saved (`player_snapshots`, `_id: lavalink-session`). The new bot process connects with it, Lavalink hands back its players, and each is rebuilt around the song still playing, then rejoins voice with the new Discord session (a short gap while voice reconnects).
+- **Snapshots** (`player_snapshots`, one per server): the queue, recently played, who added each song (IDs), volume, loop, the voice and text channel, the panel message and karaoke. Saved a couple of seconds after each change, every 15 s while playing (the panel refresh) and on shutdown. Deleted when the music stops or the bot leaves; MongoDB drops any left over an hour after its last save. TTS mode isn't saved.
+- **Lavalink restarted** (or the session couldn't resume): each player is rebuilt from its snapshot and the song plays again from where it was. Only where people are still in the voice channel; otherwise the snapshot is dropped.
+- **Shutdown:** SIGTERM saves every player and exits without tearing them down (no "Played" panels, voice statuses kept). `stop_grace_period: 30s` in docker-compose gives it time. `SHUTDOWN_CLEAN_CLOSE=false` in `.env` exits without closing the Discord connection cleanly (the bot may not leave voice at all); it's off by default until it's been tested for a ghost bot in the channel, doubled audio or a stuck voice status.
+- **Deploys:** bot-only deploys don't wait for "nobody playing" any more. Lavalink restarts (application.yml, plugins) still wait.
+
 ## Data requests
 
 The Privacy Policy promises these within 30 days of an email to support@octbot.xyz.

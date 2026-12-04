@@ -60,3 +60,14 @@ export function clearHistory(guildId: string): void {
 export function recentHistory(guildId: string): Track[] {
   return [...(histories.get(guildId)?.past ?? [])];
 }
+
+/** The history as it is (music/snapshot.ts): what's playing now is `last`, before it `past` (newest first). */
+export function historyState(guildId: string): { last: Track | null; past: Track[] } {
+  const h = histories.get(guildId);
+  return { last: h?.last ?? null, past: [...(h?.past ?? [])] };
+}
+
+/** Puts a saved history back after a restart. */
+export function restoreHistory(guildId: string, last: Track | null, past: Track[]): void {
+  histories.set(guildId, { last, past: past.slice(0, musicRules.historySize), fromBack: false });
+}

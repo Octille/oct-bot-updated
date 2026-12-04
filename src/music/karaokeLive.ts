@@ -20,6 +20,7 @@ import { artistsOf } from './strict';
 import { youtubeUsable } from './youtube';
 import { titleIcon } from '../lib/icons';
 import { clearNowPlaying, showStatus } from './voiceStatus';
+import { scheduleSave } from './snapshot';
 
 /**
  * Karaoke's player and Discord side (state and rules: music/karaoke.ts). It uses the server's music
@@ -41,6 +42,7 @@ const playerOf = (s: Session): Player | undefined => lavalink()?.getPlayer(s.gui
 const pendingEdit = new Map<string, NodeJS.Timeout>();
 
 export function refreshKaraokePanel(s: Session): void {
+  scheduleSave(s.guildId);
   if (pendingEdit.has(s.guildId)) return;
   pendingEdit.set(s.guildId, setTimeout(() => {
     pendingEdit.delete(s.guildId);
@@ -150,6 +152,23 @@ export async function endKaraoke(guildId: string, note: string): Promise<void> {
 
 /** A singer's song (tagged when it was queued in nextSinger). */
 export const isKaraokeTrack = (t: Track | null | undefined | { userData?: unknown }) => !!(t?.userData as { karaoke?: string } | undefined)?.karaoke;
+
+/**
+ * After a restart (music/restore.ts): the saved session is live again on its existing panel, and the
+ * song being sung gets its lyrics back.
+ */
+export function adoptKaraoke(client: Client, s: Session): void {
+  botClient = client;
+  startSession(s);
+  if (s.current && !s.lyricsOff && s.current.synced) {
+    const entry = s.current;
+    void findLyrics({ title: entry.song.title, author: entry.song.author, duration: entry.song.duration }).then((r) => {
+      if (s.current === entry) s.lyrics = r.kind === 'found' ? r.lyrics.synced : null;
+      refreshKaraokePanel(s);
+    });
+  } else refreshKaraokePanel(s);
+  showKaraokeStatus(s);
+}
 
 /* ── Turns ────────────────────────────────────────────────────────────────────────────────── */
 

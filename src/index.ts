@@ -1,3 +1,4 @@
+import { saveAllPlayers } from './music/restore';
 import { Client, Events, GatewayCloseCodes, Partials } from 'discord.js';
 import mongoose from 'mongoose';
 import { env } from './config/env';
@@ -7,7 +8,7 @@ import { routeInteraction } from './framework/router';
 import { onReady } from './events/ready';
 import { stopScheduler } from './scheduler';
 import { onMessageCreate } from './events/messageCreate';
-import { checkAlone, createLavalink, notePanelChannelMessage } from './music/manager';
+import { checkAlone, createLavalink, holdPlayers, lavalink, notePanelChannelMessage } from './music/manager';
 import { onLegacyReaction } from './services/legacyReactionRoles';
 import { onGuildCreate, onGuildDelete } from './events/guilds';
 import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
@@ -59,11 +60,17 @@ process.on('unhandledRejection', (err) => logError('unhandledRejection', err));
 
 async function shutdown(signal: string): Promise<void> {
   console.log(`Received ${signal}, shutting down...`);
+  // Music carries on through the restart (music/restore.ts): save every player and leave them as
+  // they are (no "Played" panels, voice statuses kept, Lavalink keeps playing)
+  holdPlayers();
+  await saveAllPlayers(lavalink()).catch((err: unknown) => logError('music snapshot', err));
   stopScheduler();
   stopAudioServer();
   stopVoteWebhook();
   stopDashboardApi();
-  await client?.destroy();
+  // A clean close ends the Discord session (the bot leaves voice and rejoins after the restart, a short
+  // gap); without it the session lingers and the music may not stop at all (tested: docs/DEPLOY.md)
+  if (env.SHUTDOWN_CLEAN_CLOSE !== 'false') await client?.destroy();
   await mongoose.disconnect();
   process.exit(0);
 }

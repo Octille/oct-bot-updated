@@ -25,6 +25,8 @@ const schema = z.object({
   ALERT_WEBHOOK_URL: z.string().url().optional(),
   /** Karaoke's vocal filter: "level,monoLevel,filterBand,filterWidth" (music/karaoke.ts); unset = 1,1,220,100. */
   KARAOKE_FILTER: z.string().regex(/^\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*$/).optional(),
+  /** false: on shutdown, exit without closing the Discord connection cleanly (music/restore.ts, docs/DEPLOY.md). */
+  SHUTDOWN_CLEAN_CLOSE: z.enum(['true', 'false']).default('true'),
   /** Lyrics from LRCLIB (music/lyrics.ts); false turns /lyrics and the dashboard's lyrics off. */
   LYRICS_ENABLED: z.enum(['true', 'false']).default('true'),
   /** The website (octbot.xyz): /dashboard and /help link to it. */

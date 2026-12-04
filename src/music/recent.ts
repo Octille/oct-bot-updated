@@ -4,7 +4,7 @@ import { songOfTrack } from './lyricsView';
 
 /**
  * Each user's last songs from /play, offered when its query box is empty. In memory only (gone when
- * OctBot restarts), like the queue: nothing about music is saved. A song is kept as our own
+ * OctBot restarts; unlike the player, it isn't in the restart snapshot, music/snapshot.ts). A song is kept as our own
  * suggestion text ("Title - Artist [m:ss]"), which /play reads back as that exact song.
  */
 export const recentRules = { perUser: 10, maxUsers: 5_000 } as const;

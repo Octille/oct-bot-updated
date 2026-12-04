@@ -36,6 +36,8 @@ services:
       mongo: { condition: service_healthy, required: false }
     networks: [default, tts, web]
     # Connected to Discord? (services/monitor.ts; /health on the internal audio server)
+    # On a deploy the bot saves every music player before it stops (music/restore.ts): give it time
+    stop_grace_period: 30s
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
