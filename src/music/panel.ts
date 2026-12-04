@@ -43,6 +43,46 @@ export function savedSong(track: Track): string {
   return `🎵 **${escapeTitle(song.title)}** · ${escapeTitle(song.author)}${link ? `\n${link}` : ''}`;
 }
 
+/** The service a link opens in, for the Save card's button. */
+export function linkService(link: string): string {
+  const host = (() => {
+    try {
+      return new URL(link).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  })();
+  if (host.endsWith('spotify.com')) return 'Spotify';
+  if (host.endsWith('soundcloud.com')) return 'SoundCloud';
+  if (host.endsWith('apple.com')) return 'Apple Music';
+  if (host.endsWith('bandcamp.com')) return 'Bandcamp';
+  if (host.endsWith('deezer.com')) return 'Deezer';
+  return 'your browser';
+}
+
+/**
+ * The Save button's card (DMs, or only-you when they're closed): artwork, the song (its original title
+ * and artist for matched songs), length, the server it was saved from, and a button to open it.
+ * `note`: a line under it ("Your DMs are closed…").
+ */
+export function savedSongCard(track: Track, serverName: string, note?: string): PanelPayload {
+  const song = (track.userData as { match?: { song?: { title: string; author: string } } } | undefined)?.match?.song ?? track.info;
+  const link = trackLink(track);
+  const head = text([
+    `-# ${titleIcon('music')} Saved song`,
+    `### ${escapeTitle(song.title)}`,
+    escapeTitle(song.author),
+    `-# ${track.info.isStream ? 'Live' : formatTime(track.info.duration ?? 0)} · from **${escapeTitle(serverName)}**`,
+  ].join('\n'));
+  const container = new ContainerBuilder().setAccentColor(BRAND);
+  const art = track.info.artworkUrl;
+  if (art) container.addSectionComponents(new SectionBuilder().addTextDisplayComponents(head).setThumbnailAccessory(new ThumbnailBuilder().setURL(art).setDescription(song.title.slice(0, 1024))));
+  else container.addTextDisplayComponents(head);
+  if (link) container.addActionRowComponents(actionRow(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(`Open in ${linkService(link)}`).setURL(link)));
+  if (note) container.addTextDisplayComponents(text(`-# ${note}`));
+  return { components: [container], flags: MessageFlags.IsComponentsV2, allowedMentions: { parse: [] } };
+}
+
 /** The title as a link when there's one to show (see trackLink), else plain. */
 export function linkedTitle(track: Track): string {
   const link = trackLink(track);

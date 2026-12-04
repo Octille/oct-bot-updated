@@ -24,7 +24,7 @@ import { clearQueue, dedupe, duplicatePositions, jumpTo, moveTrack, removeAt, re
 import { enqueue } from '../src/music/play';
 import { decideSkip, skipVotes, votesNeeded, clearVotes } from '../src/music/voteSkip';
 import { autoplayNext, pickSimilar } from '../src/music/autoplay';
-import { savedSong } from '../src/music/panel';
+import { linkService, savedSong, savedSongCard } from '../src/music/panel';
 import { endSession, karaokeRefusal, newSession, startSession } from '../src/music/karaoke';
 import { changeSchema, CHANGE_LABELS, valueOf } from '../src/services/guildSettings';
 import { getCommandList } from '../src/framework/commandList';
@@ -196,6 +196,20 @@ describe('Save, karaoke, settings, the command', () => {
   it('Save sends "Title · Artist" and the link players see (Spotify, never YouTube)', () => {
     const matched = t('F.N (Official Audio)', { match: { title: 'F.N', author: 'Lil Tjay' }, link: 'https://open.spotify.com/track/abc' });
     expect(savedSong(matched)).toBe('🎵 **F.N** · Lil Tjay\nhttps://open.spotify.com/track/abc');
+  });
+
+  it('the Save card: the song\'s own title and artist, length, server, artwork and an "Open in Spotify" button', () => {
+    const matched = { ...t('F.N (Official Audio)', { match: { title: 'F.N', author: 'Lil Tjay' }, link: 'https://open.spotify.com/track/abc' }), info: { ...t('x').info, title: 'F.N (Official Audio)', sourceName: 'youtube', artworkUrl: 'https://i.scdn.co/image/abc' } } as Track;
+    const card = JSON.stringify(savedSongCard(matched, 'Test Server').components);
+    expect(card).toContain('### F.N');
+    expect(card).not.toContain('Official Audio');
+    expect(card).toContain('3:20 · from **Test Server**');
+    expect(card).toContain('https://i.scdn.co/image/abc');
+    expect(card).toContain('"label":"Open in Spotify","url":"https://open.spotify.com/track/abc"');
+    expect(card).not.toContain('youtube');
+    const closed = JSON.stringify(savedSongCard(matched, 'S', 'Your DMs are closed, so here it is (only you can see this).').components);
+    expect(closed).toContain('Your DMs are closed');
+    expect([linkService('https://soundcloud.com/a/b'), linkService('https://music.apple.com/x'), linkService('https://x.bandcamp.com/track/y')]).toEqual(['SoundCloud', 'Apple Music', 'Bandcamp']);
   });
 
   it('during karaoke: playnext and dedupe are refused like the other queue changes; replay and history are fine', () => {

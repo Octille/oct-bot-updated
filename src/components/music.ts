@@ -22,7 +22,7 @@ import { UserError } from '../lib/errors';
 import { icon, titleIcon } from '../lib/icons';
 import { back, cycleLoop, parsePosition, setVolume, shuffle, skipAs, stop, togglePause } from '../music/actions';
 import { isCurrentPanel, lavalink, leaveCheck, listenersFor, notePanelEdited, refreshPanel, voiceCheck } from '../music/manager';
-import { controlsView, escapeTitle, formatTime, nowPlayingPanel, panelState, queuePage, savedSong } from '../music/panel';
+import { controlsView, escapeTitle, formatTime, nowPlayingPanel, panelState, queuePage, savedSongCard } from '../music/panel';
 import { ANYONE, makeId } from '../lib/customId';
 import { logError } from '../lib/logger';
 import { btn, NAV, row } from '../ui/kit';
@@ -94,9 +94,11 @@ export const musicPanelHandler = defineComponent({
     const act = controls ? sub : action;
     // Save: the song in your DMs (anyone, no voice-channel rule); closed DMs get it here, only for them
     if (act === 'save') {
-      const text = savedSong(player.queue.current);
-      const sent = await interaction.user.send({ content: `${text}\n-# Saved from **${escapeTitle(interaction.guild?.name ?? 'a server')}**.`, allowedMentions: { parse: [] } }).then(() => true).catch(() => false);
-      await interaction.reply({ content: sent ? `${icon('success')} Sent to your DMs.` : `${text}\n-# Your DMs are closed, so here it is (only you can see this).`, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } });
+      const server = interaction.guild?.name ?? 'a server';
+      const sent = await interaction.user.send(savedSongCard(player.queue.current, server)).then(() => true).catch(() => false);
+      if (sent) return void interaction.reply({ content: `${icon('success')} Sent to your DMs.`, flags: MessageFlags.Ephemeral });
+      const card = savedSongCard(player.queue.current, server, 'Your DMs are closed, so here it is (only you can see this).');
+      await interaction.reply({ ...card, flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
       return;
     }
     if (act === 'queue' || act === 'qp') return queueView(interaction, player, Number(id.args[controls ? 2 : 1] ?? 0) || 0, act === 'qp');
