@@ -3,6 +3,7 @@ import { defineCommand } from '../../framework/types';
 import { resolveChoice, suggest } from '../../music/suggest';
 import { UserError } from '../../lib/errors';
 import { MUSIC_DOWN, NotOriginalError, enqueue, resolveQuery, search, type Found } from '../../music/play';
+import { noteRecent, recentChoices } from '../../music/recent';
 import { leaveTtsFor, musicPreflight, placePanel, playerFor } from '../../music/preflight';
 import { embed } from '../../lib/embeds';
 import { icon, titleIcon } from '../../lib/icons';
@@ -18,7 +19,10 @@ export default defineCommand({
   category: 'music',
   guildOnly: true,
   async autocomplete(interaction) {
-    await interaction.respond(await suggest(interaction.options.getFocused())).catch(() => undefined);
+    const typed = interaction.options.getFocused();
+    // Empty box: your last songs (music/recent.ts)
+    const choices = typed.trim() ? await suggest(typed) : recentChoices(interaction.user.id);
+    await interaction.respond(choices).catch(() => undefined);
   },
   // Not deferred up front, and all replies are private: the now-playing panel is the public message
   async execute({ interaction, client }) {
@@ -73,6 +77,7 @@ export default defineCommand({
       await dropIfIdle();
       throw err;
     });
+    if (kind !== 'file' && found.tracks[0]) noteRecent(interaction.user.id, { track: found.tracks[0], playlist: found.name, query });
     if (!result && !panelNote) return interaction.deleteReply();
     const reply = result ?? embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('success')} Playing **${escapeTitle(found.tracks[0]!.info.title)}**.`);
     if (panelNote) reply.setDescription(`${reply.data.description ?? ''}\n${icon('warning')} ${panelNote}`);

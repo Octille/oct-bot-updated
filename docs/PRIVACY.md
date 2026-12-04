@@ -1,6 +1,6 @@
 # OctBot Privacy Policy
 
-_Last updated: 2 December 2026_
+_Last updated: 3 December 2026_
 
 OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. Nothing is sold or shared.
 
@@ -36,7 +36,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 - Your IP address is used only for a minute at a time, in memory, to stop too many sign-in attempts. It isn't stored.
 - Avatars and server icons on the dashboard load from Discord's own servers.
 
-**Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server. Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
+**Music.** OctBot keeps the queue and recent songs in memory while it's playing in your server, and your last 10 songs from /play so it can suggest them again when you open /play (only you see them; they're gone when OctBot restarts). Nothing about music is saved. To find and play songs, what you type in /play is sent to Spotify, YouTube and YouTube Music, SoundCloud and Deezer. Only the search words are sent, not who typed them.
 
 ## Data from the original OctBot (2021–2022)
 
