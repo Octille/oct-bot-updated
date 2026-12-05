@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { musicRules } from '../content/music';
 import { UserError } from '../lib/errors';
 import { isTtsTrack, modeOf } from '../tts/state';
-import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, playNow, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
+import { back, clearQueue, cycleLoop, dedupe, duplicatePositions, jumpTo, moveTrack, playNow, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
 import { recentHistory } from './history';
 import { lavalink, leaveCheck, listenerIdsFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
 import { escapeTitle, formatTime } from './panel';
@@ -111,6 +111,8 @@ export function musicState(client: Client, guild: Guild, member: GuildMember | n
     autoplay: cachedMusicOptions(guild.id).autoplay,
     voteSkip: cachedMusicOptions(guild.id).voteSkip,
     skipVotes: current ? skipVotes(guild.id, current.encoded) : null,
+    /** What "Remove duplicates" would remove, over the whole queue (not just the rows sent). */
+    duplicates: current || tracks.length ? duplicatePositions(current, tracks).length : 0,
     at: Date.now(),
   };
 }
@@ -217,6 +219,13 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
   if (action.type !== 'stop') void refreshPanel(client, p).catch(() => undefined);
   // The page shows names, not mentions
   return line.replace(`<@${member.id}>`, member.displayName).replace(/\*\*/g, '');
+}
+
+/** The queue past the rows musicState sends: `limit` tracks (at most 100) from `offset` (0 = #1). Positions stay absolute. */
+export function musicQueuePage(client: Client, guild: Guild, offset: number, limit: number) {
+  const tracks = musicPlayer(guild.id)?.queue.tracks ?? [];
+  const from = Math.max(0, offset);
+  return { total: tracks.length, offset: from, tracks: tracks.slice(from, from + Math.min(QUEUE_SHOWN, Math.max(1, limit))).map((t) => trackView(client, t as Track)) };
 }
 
 /** For the server picker: the song and voice channel, or null when nothing (or only TTS) is playing. */

@@ -118,6 +118,28 @@ describe('dashboard music: who can control it', () => {
     expect(world.notes).toEqual([]);
   });
 
+  it('duplicates over the whole queue; the queue past #100 a page at a time (absolute positions, member only)', async () => {
+    const p = world.player as ReturnType<typeof fakePlayer>;
+    // 150 songs, where #120 repeats #3 and #149 repeats what's playing
+    p.queue.tracks.splice(0, p.queue.tracks.length, ...Array.from({ length: 150 }, (_, i) => track(`Song ${i + 1}`)));
+    p.queue.tracks[119] = track('Song 3');
+    p.queue.tracks[148] = track('First');
+    const [, state] = (await route(fakeClient('in-channel'), '/internal/music/state', { session, guildId: GUILD })) as [number, { duplicates: number; queue: unknown[]; queueCount: number }];
+    expect(state.duplicates).toBe(2);
+    expect(state.queue).toHaveLength(100);
+    expect(state.queueCount).toBe(150);
+    const [code, page] = (await route(fakeClient('in-channel'), '/internal/music/queue', { session, guildId: GUILD, offset: 100, limit: 100 })) as [number, { total: number; offset: number; tracks: { title: string }[] }];
+    expect(code).toBe(200);
+    expect(page.total).toBe(150);
+    expect(page.offset).toBe(100);
+    expect(page.tracks).toHaveLength(50);
+    expect(page.tracks[0]!.title).toBe('Song 101'); // offset 100 = #101
+    expect(await status(route(fakeClient('in-channel'), '/internal/music/queue', { session, guildId: GUILD, offset: 0, limit: 101 }))).toBe('ZodError'); // a 400 over HTTP
+    const stranger = sid('q'.repeat(43));
+    await route(null, '/internal/sessions', { id: stranger, userId: '999999999999999998', username: 'x', avatar: null, guildIds: [], csrf: 'c'.repeat(43) });
+    expect(await status(route(fakeClient('not-member'), '/internal/music/queue', { session: stranger, guildId: GUILD, offset: 0, limit: 10 }))).toBe(403);
+  });
+
   it('a member with Manage Channels can control it from anywhere (same as the player buttons)', async () => {
     expect((await act('moderator-elsewhere', { type: 'pause' }))[0]).toBe(200);
   });

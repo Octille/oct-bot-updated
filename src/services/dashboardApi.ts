@@ -16,7 +16,7 @@ import { lyricsEnabled, findLyrics } from '../music/lyrics';
 import { songOfTrack } from '../music/lyricsView';
 import { playingTrack } from '../music/lyricsLookup';
 import type { Track } from 'lavalink-client';
-import { MusicForbidden, musicAction, musicActionSchema, musicSearch, musicState, nowPlayingSummary } from '../music/web';
+import { MusicForbidden, musicAction, musicQueuePage, musicActionSchema, musicSearch, musicState, nowPlayingSummary } from '../music/web';
 import { blockedRewards, setupChecks, setupCounts } from './setupChecks';
 import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
 import { rewardBlocker } from './roles';
@@ -79,6 +79,7 @@ const schemas = {
   musicAction: z.object({ session: sessionId, guildId: snowflake, action: musicActionSchema }),
   musicSearch: z.object({ session: sessionId, guildId: snowflake, q: z.string().max(200) }),
   musicLyrics: z.object({ session: sessionId, guildId: snowflake }),
+  musicQueue: z.object({ session: sessionId, guildId: snowflake, offset: z.number().int().min(0).max(10_000), limit: z.number().int().min(1).max(100) }),
 };
 
 export class HttpError extends Error {
@@ -154,7 +155,7 @@ export async function lyricsView(track: Track | null) {
 }
 
 /** Per-user limits on top of the website's (music pages poll every few seconds). */
-const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40), lyrics: new RateLimiter(40) };
+const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40), lyrics: new RateLimiter(40), queue: new RateLimiter(60) };
 
 /** The parts of a guild the view reads (a real Guild fits; tests pass a plain object). */
 interface GuildFacts {
@@ -359,6 +360,17 @@ export async function route(client: Client | null, path: string, body: unknown):
         if (err instanceof UserError) return [400, { error: plain(guild, err.message), state: musicState(client, guild, member) }];
         throw err;
       }
+    }
+    case '/internal/music/queue': {
+      // The queue past the first 100 (musicState.queue), a page at a time: the music page's rules
+      const b = schemas.musicQueue.parse(body);
+      const s = await liveSession(b.session);
+      if (!userLimits.queue.allow(s.userId)) throw new HttpError(429);
+      if (!client?.isReady()) throw new HttpError(503);
+      const { result, guild } = await memberAccess(client, b.guildId, s.userId, false);
+      if (result === 'no-bot') throw new HttpError(404);
+      if (result === 'not-member' || !guild) throw new HttpError(403);
+      return [200, musicQueuePage(client, guild, b.offset, b.limit)];
     }
     case '/internal/music/lyrics': {
       // Same rules as the music page: anyone in the server; refetched when trackId changes
