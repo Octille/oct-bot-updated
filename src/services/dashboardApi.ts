@@ -21,7 +21,7 @@ import { playingTrack } from '../music/lyricsLookup';
 import type { Track } from 'lavalink-client';
 import { MusicForbidden, musicAction, musicQueuePage, musicActionSchema, musicSearch, musicState, nowPlayingSummary } from '../music/web';
 import { blockedRewards, setupChecks, setupCounts } from './setupChecks';
-import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning } from './guildSettings';
+import { CHANGE_LABELS, SettingsConflict, applyChange, changeSchema, describe, postingWarning, pronunciationChange } from './guildSettings';
 import { rewardBlocker } from './roles';
 import { MODLOG_CATEGORIES, MODLOG_KEYS, canViewAuditLog, modLogCategories } from './auditLog';
 import { RateLimiter } from './votes';
@@ -276,10 +276,13 @@ async function fullView(guild: Guild, member: GuildMember) {
       at: a.at.toISOString(),
       userName: a.userName,
       source: a.source,
-      text: `${CHANGE_LABELS[a.key as keyof typeof CHANGE_LABELS] ?? a.key}${a.level !== null && a.level !== undefined ? ` (level ${a.level})` : ''}: ${plain(guild, describe(a.key, a.before))} → ${plain(guild, describe(a.key, a.after))}`,
+      text: capitalize(pronunciationChange(a.key, a.before, a.after))
+        ?? `${CHANGE_LABELS[a.key as keyof typeof CHANGE_LABELS] ?? a.key}${a.level !== null && a.level !== undefined ? ` (level ${a.level})` : ''}: ${plain(guild, describe(a.key, a.before))} → ${plain(guild, describe(a.key, a.after))}`,
     })),
   };
 }
+
+const capitalize = (s: string | null) => (s ? s[0]!.toUpperCase() + s.slice(1) : null);
 
 /** Answers one (already signature-checked) request: [status, JSON body]. Exported for the tests. */
 export async function route(client: Client | null, path: string, body: unknown): Promise<[number, unknown?]> {

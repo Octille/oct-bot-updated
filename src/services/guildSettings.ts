@@ -497,6 +497,22 @@ export function describe(key: string, value: unknown): string {
   return String(value);
 }
 
+/**
+ * A pronunciation change in words ("added a TTS pronunciation: eyob is said as "ee ob""), for the mod log
+ * and the dashboard's history; null for other settings. Its values are stored as "word → how it sounds".
+ */
+export function pronunciationChange(key: string, before: unknown, after: unknown, bold = false): string | null {
+  if (key !== 'tts.pronunciations.set' && key !== 'tts.pronunciations.remove') return null;
+  const split = (v: unknown) => (typeof v === 'string' && v.includes(' → ') ? { word: v.slice(0, v.indexOf(' → ')), as: v.slice(v.indexOf(' → ') + 3) } : null);
+  const a = split(before);
+  const b = split(after);
+  const word = (w: string) => (bold ? `**${w}**` : `"${w}"`);
+  if (!a && b) return `added a TTS pronunciation: ${word(b.word)} is said as "${b.as}"`;
+  if (a && b) return `changed the TTS pronunciation of ${word(b.word)} from "${a.as}" to "${b.as}"`;
+  if (a && !b) return `removed the TTS pronunciation of ${word(a.word)} (it was said as "${a.as}")`;
+  return null;
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Saves the audit row and posts to the mod log. Never throws: the change itself already succeeded. */
@@ -517,7 +533,7 @@ async function record(guild: Guild, actor: GuildMember, change: Change, before: 
     if (!channel?.isSendable()) return;
     const label = `${CHANGE_LABELS[change.key]}${level !== null ? ` (level ${level})` : ''}`;
     const e = embed('moderation').setTitle(`${titleIcon('settings')} Settings changed`)
-      .setDescription(`<@${actor.id}> changed **${label}** from ${describe(change.key, from)} to ${describe(change.key, to)}.`)
+      .setDescription(`<@${actor.id}> ${pronunciationChange(change.key, from, to, true) ?? `changed **${label}** from ${describe(change.key, from)} to ${describe(change.key, to)}`}.`)
       .setFooter({ text: source === 'web' ? 'On the web dashboard (octbot.xyz)' : 'With /settings or /levels' })
       .setTimestamp();
     await channel.send({ embeds: [e], allowedMentions: { parse: [] } });

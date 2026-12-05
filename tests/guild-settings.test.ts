@@ -21,7 +21,7 @@ vi.mock('../src/services/levels', () => ({ invalidateLevelSettings: fx.levels })
 import { ChannelType, PermissionFlagsBits, PermissionsBitField, type Guild, type GuildMember } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { GuildSettings } from '../src/models/GuildSettings';
-import { SettingsConflict, applyChange, changeSchema, describe as describeValue } from '../src/services/guildSettings';
+import { SettingsConflict, applyChange, changeSchema, describe as describeValue, pronunciationChange } from '../src/services/guildSettings';
 import { SettingsAudit, anonymiseSettingsHistory, deleteServerSettingsHistory } from '../src/models/SettingsAudit';
 import { nextCase } from '../src/services/moderation';
 import { MAX_REWARD_ROLES } from '../src/ui/settings';
@@ -235,6 +235,19 @@ describe('server settings changes (one place for /settings, /levels and the dash
     ]);
     expect(fx.posts).toHaveLength(2); // both went to the (new) mod-log channel
     expect(JSON.stringify(fx.posts[1])).toContain('changed **Gambling** from on to off');
+  });
+
+  it('pronunciation changes read as sentences in the mod log and the history', async () => {
+    await apply({ key: 'modLogChannelId', value: TEXT });
+    await apply({ key: 'tts.pronunciations.set', value: { word: 'Eyob', as: 'ee ob' } });
+    await apply({ key: 'tts.pronunciations.set', value: { word: 'eyob', as: 'ee yob' } });
+    await apply({ key: 'tts.pronunciations.remove', value: { word: 'eyob' } });
+    const posts = fx.posts.slice(1).map((p) => JSON.stringify(p));
+    expect(posts[0]).toContain('added a TTS pronunciation: **eyob** is said as \\"ee ob\\"');
+    expect(posts[1]).toContain('changed the TTS pronunciation of **eyob** from \\"ee ob\\" to \\"ee yob\\"');
+    expect(posts[2]).toContain('removed the TTS pronunciation of **eyob** (it was said as \\"ee yob\\")');
+    expect(pronunciationChange('tts.pronunciations.set', null, 'eyob → ee ob')).toBe('added a TTS pronunciation: "eyob" is said as "ee ob"');
+    expect(pronunciationChange('gamblingEnabled', true, false)).toBeNull();
   });
 
   it('a defaults-only server records true before/after values (voice XP starts on)', async () => {
