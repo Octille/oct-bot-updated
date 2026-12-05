@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.97",
-    "discord.js": "^14.26.2",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.4.5",
-    "lavalink-client": "^2.4.0",
+    "lavalink-client": "^2.11.2",
     "mongoose": "^8.3.1",
     "node-cron": "^4.6.0",
     "tinyld": "1.3.4",
@@ -28,7 +28,7 @@
   "description": "",
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
-    "@tabler/icons": "^3.52.0",
+    "@tabler/icons": "^3.55.0",
     "@types/node": "^20.19.43",
     "mongodb-memory-server": "^11.4.0",
     "tsx": "^4.23.15",
