@@ -2,7 +2,7 @@ import { ChannelType, PermissionFlagsBits, type Guild, type GuildBasedChannel, t
 import { z } from 'zod';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
-import { ttsRules } from '../content/tts';
+import { ANNOUNCE_NAMES, TTS_SPEEDS, ttsRules } from '../content/tts';
 import { embed } from '../lib/embeds';
 import { UserError } from '../lib/errors';
 import { titleIcon } from '../lib/icons';
@@ -47,6 +47,12 @@ export const changeSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('tts.badWordFilter'), value: z.boolean() }),
   z.object({ key: z.literal('tts.channelIds'), value: channelList }),
   z.object({ key: z.literal('tts.defaultVoice'), value: z.string().max(40).nullable() }),
+  z.object({ key: z.literal('tts.allowedRoleIds'), value: z.array(snowflake).max(25) }),
+  z.object({ key: z.literal('tts.announceNames'), value: z.enum(ANNOUNCE_NAMES) }),
+  z.object({ key: z.literal('tts.ignorePrefixes'), value: z.array(z.string().max(20)).max(25) }),
+  z.object({ key: z.literal('tts.maxChars'), value: z.number().int() }),
+  z.object({ key: z.literal('tts.speed'), value: z.enum(TTS_SPEEDS) }),
+  z.object({ key: z.literal('tts.maxQueue'), value: z.number().int() }),
   z.object({ key: z.literal('tts.pronunciations.set'), value: z.object({ word: z.string().max(60), as: z.string().max(80) }) }),
   z.object({ key: z.literal('tts.pronunciations.remove'), value: z.object({ word: z.string().max(60) }) }),
   z.object({ key: z.literal('levels.announce'), value: z.enum(['same', 'channel', 'dm', 'off']) }),
@@ -208,6 +214,48 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       invalidateTtsSettings(id);
       return { message: voice ? `Members who haven't picked a voice are read in **${voiceLabel(voice)}**.` : `Members who haven't picked a voice are read in the built-in default (**${voiceLabel(voiceFor(null))}**).` };
     }
+    case 'tts.allowedRoleIds': {
+      const ids = [...new Set(change.value)];
+      if (ids.length > ttsRules.maxRoles) throw new UserError(`At most ${ttsRules.maxRoles} roles.`);
+      for (const r of ids) {
+        if (r === guild.id) throw new UserError('Pick roles, not @everyone (no roles means everyone).');
+        if (!guild.roles.cache.has(r)) throw new UserError('That role doesn\'t exist in this server any more.');
+      }
+      await save({ $set: { 'tts.allowedRoleIds': ids } });
+      invalidateTtsSettings(id);
+      return { message: ids.length ? `Only members with ${ids.map((r) => `<@&${r}>`).join(', ')} are read aloud and can use \`/tts say\`.` : 'Everyone can use TTS.' };
+    }
+    case 'tts.announceNames':
+      await save({ $set: { 'tts.announceNames': change.value } });
+      invalidateTtsSettings(id);
+      return { message: { always: "The speaker's name is said before every message.", change: "The speaker's name is said when the speaker changes.", never: "Names aren't said, only the messages." }[change.value] };
+    case 'tts.ignorePrefixes': {
+      const prefixes = [...new Set(change.value.map((p) => p.trim()).filter(Boolean))];
+      if (prefixes.length > ttsRules.maxPrefixes) throw new UserError(`At most ${ttsRules.maxPrefixes} prefixes.`);
+      const bad = prefixes.find((p) => p.length > ttsRules.prefixChars || /\s/.test(p));
+      if (bad !== undefined) throw new UserError(`A prefix is up to ${ttsRules.prefixChars} characters, with no spaces.`);
+      await save({ $set: { 'tts.ignorePrefixes': prefixes } });
+      invalidateTtsSettings(id);
+      return { message: prefixes.length ? `Messages starting with ${prefixes.map((p) => `\`${p}\``).join(' ')} aren't read.` : 'No extra prefixes are ignored.' };
+    }
+    case 'tts.maxChars': {
+      const n = change.value;
+      if (n < ttsRules.minMaxChars || n > ttsRules.maxMaxChars) throw new UserError(`Between ${ttsRules.minMaxChars} and ${ttsRules.maxMaxChars} characters.`);
+      await save({ $set: { 'tts.maxChars': n } });
+      invalidateTtsSettings(id);
+      return { message: `Messages are read up to about ${n} characters, then "and more".` };
+    }
+    case 'tts.speed':
+      await save({ $set: { 'tts.speed': change.value } });
+      invalidateTtsSettings(id);
+      return { message: `TTS reads at ${change.value} speed.${change.value === 'fast' ? ' (The standard voices have no fast speed: they read at normal speed.)' : ''}` };
+    case 'tts.maxQueue': {
+      const n = change.value;
+      if (n < 1 || n > ttsRules.maxQueueLimit) throw new UserError(`Between 1 and ${ttsRules.maxQueueLimit} messages.`);
+      await save({ $set: { 'tts.maxQueue': n } });
+      invalidateTtsSettings(id);
+      return { message: `Up to ${n} message${n === 1 ? '' : 's'} wait to be read; beyond that the oldest is dropped.` };
+    }
     case 'tts.pronunciations.set': {
       const word = pronounceKey(change.value.word);
       const as = change.value.as.trim().replace(/\s+/g, ' ');
@@ -361,6 +409,12 @@ export const CHANGE_LABELS: Record<Change['key'], string> = {
   'tts.badWordFilter': 'TTS bad-word filter',
   'tts.channelIds': 'TTS channels',
   'tts.defaultVoice': 'TTS default voice',
+  'tts.allowedRoleIds': 'TTS roles',
+  'tts.announceNames': 'TTS names',
+  'tts.ignorePrefixes': 'TTS ignored prefixes',
+  'tts.maxChars': 'TTS length',
+  'tts.speed': 'TTS speed',
+  'tts.maxQueue': 'TTS queue limit',
   'tts.pronunciations.set': 'TTS pronunciation',
   'tts.pronunciations.remove': 'TTS pronunciation',
   'levels.announce': 'Level-up messages',
@@ -391,6 +445,12 @@ export function valueOf(doc: Saved, change: Change): unknown {
     case 'tts.badWordFilter': return !!doc?.tts?.badWordFilter;
     case 'tts.channelIds': return [...(doc?.tts?.channelIds ?? [])];
     case 'tts.defaultVoice': return doc?.tts?.defaultVoice ?? null;
+    case 'tts.allowedRoleIds': return [...(doc?.tts?.allowedRoleIds ?? [])];
+    case 'tts.announceNames': return doc?.tts?.announceNames ?? 'change';
+    case 'tts.ignorePrefixes': return [...(doc?.tts?.ignorePrefixes ?? [])];
+    case 'tts.maxChars': return doc?.tts?.maxChars ?? 300;
+    case 'tts.speed': return doc?.tts?.speed ?? 'normal';
+    case 'tts.maxQueue': return doc?.tts?.maxQueue ?? ttsRules.maxQueue;
     case 'tts.pronunciations.set':
     case 'tts.pronunciations.remove': {
       const word = pronounceKey(change.value.word);
@@ -429,6 +489,9 @@ export function describe(key: string, value: unknown): string {
   }
   if (key.startsWith('levels.rewards')) return `<@&${String(value)}>`;
   if (key === 'tts.defaultVoice') return voiceLabel(voiceFor(String(value)));
+  if (key === 'tts.allowedRoleIds' && Array.isArray(value)) return value.length ? value.map((r) => `<@&${r}>`).join(' ') : 'everyone';
+  if (key === 'tts.ignorePrefixes' && Array.isArray(value)) return value.length ? value.map((p) => `\`${p}\``).join(' ') : 'none';
+  if (key === 'tts.announceNames') return ({ always: 'always', change: 'when the speaker changes', never: 'never' } as Record<string, string>)[String(value)] ?? String(value);
   if (Array.isArray(value)) return value.length ? value.map((v) => (CHANNEL_KEYS.has(key) ? `<#${v}>` : String(v))).join(' ') : 'none';
   if (CHANNEL_KEYS.has(key)) return `<#${String(value)}>`;
   return String(value);

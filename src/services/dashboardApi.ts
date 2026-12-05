@@ -5,8 +5,10 @@ import { z } from 'zod';
 import { env } from '../config/env';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
-import { ttsRules } from '../content/tts';
-import { builtInVoice, findVoice, offeredVoices, voiceLabel } from '../content/ttsVoices';
+import { ANNOUNCE_NAMES, TTS_SPEEDS, ttsRules } from '../content/tts';
+import { messageContentAvailable } from '../tts/mode';
+import { builtInVoice, findVoice, offeredVoices, usable, voiceLabel } from '../content/ttsVoices';
+import { previewAudio } from '../tts/engine';
 import { UserError } from '../lib/errors';
 import { logError, logInfo } from '../lib/logger';
 import { DashboardSession } from '../models/DashboardSession';
@@ -81,6 +83,7 @@ const schemas = {
   musicSearch: z.object({ session: sessionId, guildId: snowflake, q: z.string().max(200) }),
   musicLyrics: z.object({ session: sessionId, guildId: snowflake }),
   musicQueue: z.object({ session: sessionId, guildId: snowflake, offset: z.number().int().min(0).max(10_000), limit: z.number().int().min(1).max(100) }),
+  ttsPreview: z.object({ session: sessionId, voice: z.string().max(40), speed: z.enum(TTS_SPEEDS).optional() }),
 };
 
 export class HttpError extends Error {
@@ -156,7 +159,7 @@ export async function lyricsView(track: Track | null) {
 }
 
 /** Per-user limits on top of the website's (music pages poll every few seconds). */
-const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40), lyrics: new RateLimiter(40), queue: new RateLimiter(60) };
+const userLimits = { state: new RateLimiter(90), action: new RateLimiter(40), search: new RateLimiter(40), lyrics: new RateLimiter(40), queue: new RateLimiter(60), preview: new RateLimiter(20) };
 
 /** The parts of a guild the view reads (a real Guild fits; tests pass a plain object). */
 interface GuildFacts {
@@ -173,7 +176,13 @@ export function settingsView(guild: GuildFacts, s: Settings, auditLog: boolean |
   const view = {
     gamblingEnabled: s.gamblingEnabled !== false,
     music: { voiceStatus: s.music?.voiceStatus !== false, autoplay: !!s.music?.autoplay, voteSkip: !!s.music?.voteSkip },
-    tts: { enabled: s.tts?.enabled !== false, channelIds: [...(s.tts?.channelIds ?? [])], badWordFilter: !!s.tts?.badWordFilter, defaultVoice: findVoice(s.tts?.defaultVoice)?.key ?? null },
+    tts: {
+      enabled: s.tts?.enabled !== false, channelIds: [...(s.tts?.channelIds ?? [])], badWordFilter: !!s.tts?.badWordFilter, defaultVoice: findVoice(s.tts?.defaultVoice)?.key ?? null,
+      allowedRoleIds: [...(s.tts?.allowedRoleIds ?? [])], announceNames: s.tts?.announceNames ?? 'change', ignorePrefixes: [...(s.tts?.ignorePrefixes ?? [])],
+      maxChars: s.tts?.maxChars ?? ttsRules.maxChars, speed: s.tts?.speed ?? 'normal', maxQueue: s.tts?.maxQueue ?? ttsRules.maxQueue,
+      // This server's own list (built-ins aren't included); change with tts.pronunciations.set / .remove
+      pronunciations: (s.tts?.pronunciations ?? []).flatMap((p) => (p.word && p.as ? [{ word: p.word, as: p.as }] : [])),
+    },
     levels: {
       announce: levels.announce ?? 'same',
       channelId: levels.channelId ?? null,
@@ -244,6 +253,8 @@ async function fullView(guild: Guild, member: GuildMember) {
   const blocked = blockedRewards(guild, view.settings.levels.rewards);
   return {
     ...view,
+    // 'live' when automatic reading of chat works (Discord approved Message Content); else /tts say only
+    features: { tts: messageContentAvailable() ? 'live' : 'soon' },
     settings: { ...view.settings, levels: { ...view.settings.levels, rewards: view.settings.levels.rewards.map((r) => ({ ...r, blocked: blocked.get(r.roleId) ?? null })) } },
     checklist: setupChecks(guild, saved),
     settingsRev: saved.settingsRev ?? 0,
@@ -253,7 +264,13 @@ async function fullView(guild: Guild, member: GuildMember) {
       // The voices for the TTS default-voice picker (change key tts.defaultVoice; null = the built-in default)
       ttsVoices: offeredVoices().map((v) => ({ key: v.key, label: voiceLabel(v), group: v.group, language: v.language })),
       ttsBuiltInVoice: voiceLabel(builtInVoice()),
-      limits: { maxRewardRoles: MAX_REWARD_ROLES, maxServerLevel: MAX_SERVER_LEVEL, maxNoXpChannels: MAX_NO_XP_CHANNELS, maxDropChannels: MAX_DROP_CHANNELS, maxDropsPerHour: dropRules.maxPerHour, maxTtsChannels: ttsRules.maxChannels },
+      limits: {
+        maxRewardRoles: MAX_REWARD_ROLES, maxServerLevel: MAX_SERVER_LEVEL, maxNoXpChannels: MAX_NO_XP_CHANNELS, maxDropChannels: MAX_DROP_CHANNELS, maxDropsPerHour: dropRules.maxPerHour, maxTtsChannels: ttsRules.maxChannels,
+        maxPronunciations: ttsRules.maxPronunciations, maxTtsRoles: ttsRules.maxRoles, maxTtsPrefixes: ttsRules.maxPrefixes, ttsPrefixChars: ttsRules.prefixChars,
+        ttsMaxChars: { min: ttsRules.minMaxChars, max: ttsRules.maxMaxChars }, ttsMaxQueue: { min: 1, max: ttsRules.maxQueueLimit },
+      },
+      ttsSpeeds: TTS_SPEEDS,
+      ttsAnnounceNames: ANNOUNCE_NAMES,
     },
     recent: recent.map((a) => ({
       at: a.at.toISOString(),
@@ -388,6 +405,17 @@ export async function route(client: Client | null, path: string, body: unknown):
       if (result === 'not-member') throw new HttpError(403);
       return [200, await lyricsView(playingTrack(b.guildId))];
     }
+    case '/internal/tts/preview': {
+      // A voice's short sample (our own sentence, never user text) as WAV, for the dashboard's voice picker
+      const b = schemas.ttsPreview.parse(body);
+      const s = await liveSession(b.session);
+      if (!userLimits.preview.allow(s.userId)) throw new HttpError(429);
+      const voice = usable(findVoice(b.voice));
+      if (!voice) throw new HttpError(404);
+      const wav = await previewAudio(voice, b.speed ?? 'normal');
+      if (!wav) throw new HttpError(503);
+      return [200, wav];
+    }
     default:
       throw new HttpError(404);
   }
@@ -427,6 +455,7 @@ export function startDashboardApi(getClient: () => Client | null): void {
       route(getClient(), path, body)
         .then(([status, payload]) => {
           if (payload === undefined) return void res.writeHead(status).end();
+          if (Buffer.isBuffer(payload)) return void res.writeHead(status, { 'content-type': 'audio/wav', 'content-length': payload.length }).end(payload);
           res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(payload));
         })
         .catch((err) => {

@@ -41,6 +41,12 @@ TARGET_RMS_DB = -8.0
 MAX_GAIN_DB = 18.0
 CEILING = 0.97
 LIMITER_SECONDS = 0.005
+# The server's reading speed (/settings): eSpeak's words a minute times this, Piper's phoneme length, Kokoro's speed
+SPEED = {
+    "slow": {"espeak": 0.75, "piper": 1.35, "kokoro": 0.8},
+    "normal": {"espeak": 1.0, "piper": None, "kokoro": 1.0},
+    "fast": {"espeak": 1.3, "piper": 0.8, "kokoro": 1.25},
+}
 
 
 # Memory budget for the Piper engine (loaded voices are unloaded beyond it); docker-compose.yml caps the container higher
@@ -83,9 +89,10 @@ class EspeakEngine:
     def available(self, key):
         return key in self.VOICES
 
-    def speak(self, text, key, timing):
+    def speak(self, text, key, timing, speed="normal"):
         v = self.VOICES[key]
-        cmd = ["espeak-ng", "--stdout", "--stdin", "-b", "1", "-v", v["voice"], "-s", str(v.get("speed", 160)), "-p", str(v.get("pitch", 50))]
+        wpm = round(v.get("speed", 160) * SPEED[speed]["espeak"])
+        cmd = ["espeak-ng", "--stdout", "--stdin", "-b", "1", "-v", v["voice"], "-s", str(wpm), "-p", str(v.get("pitch", 50))]
         t = time.perf_counter()
         out = subprocess.run(cmd, input=text.encode("utf-8"), capture_output=True, timeout=20, check=True, env={"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"}).stdout
         timing["model"] = time.perf_counter() - t
@@ -120,7 +127,7 @@ class KokoroEngine:
 
         self.kokoro = Kokoro.from_session(session(os.environ.get("MODEL", "/models/kokoro.onnx")), os.environ.get("VOICES", "/models/voices.bin"))
 
-    def speak(self, text, key, timing):
+    def speak(self, text, key, timing, speed="normal"):
         """Samples, rate and the voice key used: Kokoro only has the three English voices; others get the default."""
         key = key if key in self.VOICES else self.DEFAULT
         voice = self.VOICES[key]
@@ -130,7 +137,7 @@ class KokoroEngine:
         phonemes = self.kokoro.tokenizer.phonemize(text, lang)
         timing["phonemize"] = time.perf_counter() - t
         t = time.perf_counter()
-        samples, rate = self.kokoro.create(phonemes, voice=voice, is_phonemes=True)
+        samples, rate = self.kokoro.create(phonemes, voice=voice, is_phonemes=True, speed=SPEED[speed]["kokoro"])
         timing["model"] = time.perf_counter() - t
         return samples, rate, key
 
@@ -175,7 +182,7 @@ class PiperEngine:
     def available(self, key):
         return key in self.catalog and os.path.exists(f"{self._path(key)}.onnx")
 
-    def speak(self, text, key, timing):
+    def speak(self, text, key, timing, speed="normal"):
         """Samples, rate and the voice key used. Called under the synthesis lock."""
         key = key if self.available(key) else self.DEFAULT
         t = time.perf_counter()
@@ -185,6 +192,10 @@ class PiperEngine:
             pass
         timing["load"] = time.perf_counter() - t
         t = time.perf_counter()
+        if speed != "normal":
+            from piper.config import SynthesisConfig
+
+            syn = SynthesisConfig(speaker_id=syn.speaker_id if syn else None, length_scale=SPEED[speed]["piper"])
         chunks = list(voice.synthesize(text, syn))  # one per sentence; phonemizing is part of it
         timing["model"] = time.perf_counter() - t
         rate = chunks[0].sample_rate
@@ -249,8 +260,8 @@ class Engines:
             return self.model
         return None
 
-    def speak(self, text, key, timing):
-        return (self.owner(key) or self.owner(self.local_default)).speak(text, key if self.owner(key) else self.local_default, timing)
+    def speak(self, text, key, timing, speed="normal"):
+        return (self.owner(key) or self.owner(self.local_default)).speak(text, key if self.owner(key) else self.local_default, timing, speed)
 
     def available(self):
         return [k for k in [*self.espeak.VOICES, *self.model.VOICES] if self.owner(k)]
@@ -295,11 +306,11 @@ def level_mp3(mp3):
     return out.getvalue(), " ".join(f"{k} {1000 * v:.0f}" for k, v in timing.items())
 
 
-def wav_bytes(text, key):
+def wav_bytes(text, key, speed="normal"):
     """The WAV, and how long each stage took (the x-tts-timing header: durations only)."""
     timing = {}
     with lock:
-        samples, rate, used = engine.speak(text, key, timing)
+        samples, rate, used = engine.speak(text, key, timing, speed if speed in SPEED else "normal")
     t = time.perf_counter()
     level = louder(samples, rate)
     timing["level"] = time.perf_counter() - t
@@ -364,7 +375,7 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 self.send(400)
                 return
-            wav, timing, used = wav_bytes(text, str(data.get("voice")))
+            wav, timing, used = wav_bytes(text, str(data.get("voice")), str(data.get("speed") or "normal"))
             kind = "espeak" if engine.espeak.available(used) else ENGINE if ENGINE == "kokoro" else "piper"
             self.send(200, wav, "audio/wav", {"x-tts-timing": f"{kind} {timing}", "x-tts-voice": used})
         except Exception as err:  # never log the text

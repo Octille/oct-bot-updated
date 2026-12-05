@@ -1,4 +1,4 @@
-import { ttsRules } from '../content/tts';
+import { ttsRules, type AnnounceNames } from '../content/tts';
 import { SAID, type TtsLanguage } from '../content/ttsVoices';
 import { expandSlang, sayNumbers, squeezeRepeats, unshout } from './speech';
 
@@ -49,6 +49,8 @@ export interface CleanOptions {
   pronounce?: (text: string) => string;
   /** The message's language: slang and numbers are English-only steps. Default 'en'. */
   lang?: string;
+  /** The server's length limit (default ttsRules.maxChars). */
+  maxChars?: number;
 }
 
 /**
@@ -84,7 +86,8 @@ export function cleanText(content: string, names: Names = NO_NAMES, opts: CleanO
   if (opts.filter) t = filterBadWords(t);
   t = t.replace(/\s+([,.!?;:])/g, '$1').replace(/\s+/g, ' ').trim();
   if (!/[\p{L}\p{N}]/u.test(t)) return '';
-  return t.length > ttsRules.maxChars ? `${cut(t).replace(/[,;:]$/, '')}, and more.` : t;
+  const max = opts.maxChars ?? ttsRules.maxChars;
+  return t.length > max ? `${cut(t, max).replace(/[,;:]$/, '')}, and more.` : t;
 }
 
 /** A display name as it's said: no emoji or decorations; "someone" when nothing readable is left. */
@@ -93,14 +96,21 @@ export function speakableName(name: string): string {
   return /[\p{L}\p{N}]/u.test(t) ? t.slice(0, 32) : 'someone';
 }
 
+/** A server's own ignored prefixes (/settings → TTS reading): the message starts with one of them, any case. */
+export function hasIgnoredPrefix(content: string, prefixes: readonly string[]): boolean {
+  const t = content.trimStart().toLowerCase();
+  return prefixes.some((p) => p && t.startsWith(p.toLowerCase()));
+}
+
 /**
  * Who said it, when the speaker changed or after a quiet spell. Keeps the last speaker per server
  * (`last` is updated in place).
  */
-export function withSpeaker(last: Map<string, { userId: string; at: number }>, guildId: string, userId: string, name: string, text: string, now = Date.now(), lang: TtsLanguage = 'en'): string {
+export function withSpeaker(last: Map<string, { userId: string; at: number }>, guildId: string, userId: string, name: string, text: string, now = Date.now(), lang: TtsLanguage = 'en', announce: AnnounceNames = 'change'): string {
   const prev = last.get(guildId);
   last.set(guildId, { userId, at: now });
-  if (prev && prev.userId === userId && now - prev.at < ttsRules.speakerResetMs) return text;
+  if (announce === 'never') return text;
+  if (announce === 'change' && prev && prev.userId === userId && now - prev.at < ttsRules.speakerResetMs) return text;
   return `${speakableName(name)} ${SAID[lang]}, ${text}`;
 }
 

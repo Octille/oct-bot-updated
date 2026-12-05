@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
+// Voice previews: a fake sample per voice (the engine isn't running in tests)
+const previews = vi.hoisted(() => ({ calls: [] as string[] }));
+vi.mock('../src/tts/engine', async (orig) => ({
+  ...(await orig<typeof import('../src/tts/engine')>()),
+  previewAudio: vi.fn(async (voice: { key: string }, speed: string) => (previews.calls.push(`${voice.key}|${speed}`), Buffer.from(`RIFF ${voice.key}`))),
+}));
 
 import { createHash } from 'node:crypto';
 import { ChannelType, DiscordAPIError, PermissionFlagsBits, PermissionsBitField, type Client } from 'discord.js';
@@ -129,6 +135,31 @@ describe('dashboard API', () => {
       // This session never had names (made before the website sent them) and a managed server lacks OctBot
       staleLogin: true,
     });
+  });
+
+  it('settings: TTS reading settings, pronunciations, limits and the auto-reading flag', async () => {
+    const id = await signIn();
+    await GuildSettings.create({ _id: GUILD, tts: { allowedRoleIds: ['666666666666666666'], announceNames: 'always', ignorePrefixes: ['~'], maxChars: 200, speed: 'slow', maxQueue: 3, pronunciations: [{ word: 'zylo', as: 'zy low' }] } });
+    const [, view] = (await route(fakeClient(), '/internal/guilds/settings', { session: id, guildId: GUILD })) as [number, Record<string, any>];
+    expect(view.features).toEqual({ tts: 'soon' });
+    expect(view.settings.tts).toMatchObject({ allowedRoleIds: ['666666666666666666'], announceNames: 'always', ignorePrefixes: ['~'], maxChars: 200, speed: 'slow', maxQueue: 3, pronunciations: [{ word: 'zylo', as: 'zy low' }] });
+    expect(view.options.limits).toMatchObject({ maxPronunciations: 100, maxTtsRoles: 5, maxTtsPrefixes: 5, ttsMaxChars: { min: 100, max: 500 }, ttsMaxQueue: { min: 1, max: 20 } });
+    expect(view.options.ttsSpeeds).toEqual(['slow', 'normal', 'fast']);
+  });
+
+  it('TTS voice preview: audio for a voice that can be used, 404 otherwise, 401 signed out, rate-limited', async () => {
+    const id = await signIn();
+    const [code, wav] = (await route(fakeClient(), '/internal/tts/preview', { session: id, voice: 'retro', speed: 'slow' })) as [number, Buffer];
+    expect(code).toBe(200);
+    expect(Buffer.isBuffer(wav) && wav.toString()).toBe('RIFF retro');
+    expect(previews.calls.at(-1)).toBe('retro|slow');
+    // Unknown voices, and standard voices while they're off, aren't previewed
+    expect(await status(route(fakeClient(), '/internal/tts/preview', { session: id, voice: 'nobody' }))).toBe(404);
+    expect(await status(route(fakeClient(), '/internal/tts/preview', { session: id, voice: 'gt-en-us' }))).toBe(404);
+    expect(await status(route(fakeClient(), '/internal/tts/preview', { session: 'f'.repeat(64), voice: 'retro' }))).toBe(401);
+    let limited = false;
+    for (let i = 0; i < 25 && !limited; i++) limited = (await status(route(fakeClient(), '/internal/tts/preview', { session: id, voice: 'robot' }))) === 429;
+    expect(limited).toBe(true);
   });
 
   it('settings: 200 with Manage Server, 403 without it or when not a member, 404 without the bot, 503 while starting', async () => {

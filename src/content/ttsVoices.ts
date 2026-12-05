@@ -174,6 +174,11 @@ export const PREVIEW_TEXT: Record<TtsLanguage, string> = {
   hu: 'Szia, {name} vagyok. Így hangzom, amikor felolvasom az üzeneteidet.',
 };
 
+/** What Preview says in a voice: robot voices introduce themselves as OctBot ("Hi, I'm Male" would sound odd). */
+export function previewText(v: TtsVoice): string {
+  return PREVIEW_TEXT[v.language].replace('{name}', v.group === 'robot' ? 'OctBot' : v.name);
+}
+
 /** "oct said, …" in each language. */
 export const SAID: Record<TtsLanguage, string> = {
   en: 'said', es: 'dijo', fr: 'a dit', de: 'sagt', pt: 'disse', it: 'dice', nl: 'zegt', pl: 'mówi', ru: 'говорит', uk: 'каже', ar: 'يقول',

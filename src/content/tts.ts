@@ -4,6 +4,16 @@ export const ttsRules = {
   maxChars: 300,
   /** Pronunciations a server can add (/tts pronounce). */
   maxPronunciations: 100,
+  /** A server's own limit on the length read (/settings → TTS reading), between these. */
+  minMaxChars: 100,
+  maxMaxChars: 500,
+  /** Roles a server can limit TTS to (empty: everyone). */
+  maxRoles: 5,
+  /** Prefixes a server can ignore (on top of the built-in skips), each this long at most. */
+  maxPrefixes: 5,
+  prefixChars: 5,
+  /** A server's own queue limit, between 1 and this. */
+  maxQueueLimit: 20,
   /** Messages read per member within userWindowMs; more are dropped (a quick second message is still read). */
   userBurst: 3,
   userWindowMs: 10_000,
@@ -52,3 +62,11 @@ export const ttsRules = {
 } as const;
 
 export { DEFAULT_VOICE, TTS_VOICES, voiceFor } from './ttsVoices';
+
+/** How a server reads names: before every message, when the speaker changes (or after a quiet spell), or never. */
+export const ANNOUNCE_NAMES = ['always', 'change', 'never'] as const;
+export type AnnounceNames = (typeof ANNOUNCE_NAMES)[number];
+
+/** Reading speed. The standard voices only have normal and slow; fast reads them at normal speed. */
+export const TTS_SPEEDS = ['slow', 'normal', 'fast'] as const;
+export type TtsSpeed = (typeof TTS_SPEEDS)[number];

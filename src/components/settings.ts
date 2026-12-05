@@ -14,7 +14,8 @@ import { icon } from '../lib/icons';
 import { getGuildSettings } from '../models/GuildSettings';
 import { applyChange, type Change } from '../services/guildSettings';
 import { roleBlocker } from '../services/roles';
-import { MAX_SERVER_LEVEL, isSection, settingsScreen, type Section } from '../ui/settings';
+import { MAX_SERVER_LEVEL, QUEUE_CHOICES, decodePrefixes, isSection, settingsScreen, type Section } from '../ui/settings';
+import { ttsRules } from '../content/tts';
 import { canViewAuditLog, isModLogCategory } from '../services/auditLog';
 import { blockedRewards } from '../services/setupChecks';
 
@@ -69,6 +70,14 @@ export const settingsHandler = defineComponent({
       ));
       return;
     }
+    if (section === 'ttsread' && action === 'pfx' && interaction.isButton()) {
+      await interaction.showModal(new ModalBuilder().setCustomId(makeId('st', owner, 'ttsread', 'pfxset')).setTitle('Ignored prefixes').addComponents(
+        new ActionRowBuilder<ModalActionRowComponentBuilder>().addComponents(new TextInputBuilder().setCustomId('prefixes')
+          .setLabel(`Up to ${ttsRules.maxPrefixes}, separated by spaces (empty: none)`).setPlaceholder('! //').setStyle(TextInputStyle.Short)
+          .setRequired(false).setMaxLength(60).setValue(decodePrefixes(arg))),
+      ));
+      return;
+    }
     const s = (await getGuildSettings(guild.id))!;
     // Each control turns into one explicit change; services/guildSettings.ts checks and saves it
     const change = ((): Change | null => {
@@ -100,6 +109,19 @@ export const settingsHandler = defineComponent({
         case 'tts:enable': return { key: 'tts.enabled', value: s.tts?.enabled === false };
         case 'tts:filter': return { key: 'tts.badWordFilter', value: !s.tts?.badWordFilter };
         case 'tts:ttsch': return { key: 'tts.channelIds', value: values };
+        case 'ttsread:roles': return { key: 'tts.allowedRoleIds', value: values };
+        case 'ttsread:names': return values[0] === 'always' || values[0] === 'change' || values[0] === 'never' ? { key: 'tts.announceNames', value: values[0] } : null;
+        case 'ttsread:speed': return values[0] === 'slow' || values[0] === 'normal' || values[0] === 'fast' ? { key: 'tts.speed', value: values[0] } : null;
+        case 'ttsread:len': return { key: 'tts.maxChars', value: Number(values[0]) };
+        case 'ttsread:queue': {
+          // Cycles through the choices: the next one up, back to the first after the last
+          const now = s.tts?.maxQueue ?? ttsRules.maxQueue;
+          return { key: 'tts.maxQueue', value: QUEUE_CHOICES.find((n) => n > now) ?? QUEUE_CHOICES[0] };
+        }
+        case 'ttsread:pfxset': {
+          if (!interaction.isModalSubmit()) return null;
+          return { key: 'tts.ignorePrefixes', value: interaction.fields.getTextInputValue('prefixes').split(/\s+/).filter(Boolean) };
+        }
         case 'tts:voice':
         case 'tts:voicel':
         case 'tts:voicen': return { key: 'tts.defaultVoice', value: values[0] && values[0] !== 'default' ? values[0] : null };

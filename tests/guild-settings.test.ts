@@ -21,7 +21,7 @@ vi.mock('../src/services/levels', () => ({ invalidateLevelSettings: fx.levels })
 import { ChannelType, PermissionFlagsBits, PermissionsBitField, type Guild, type GuildMember } from 'discord.js';
 import { useTestDatabase } from './helpers/db';
 import { GuildSettings } from '../src/models/GuildSettings';
-import { SettingsConflict, applyChange, changeSchema } from '../src/services/guildSettings';
+import { SettingsConflict, applyChange, changeSchema, describe as describeValue } from '../src/services/guildSettings';
 import { SettingsAudit, anonymiseSettingsHistory, deleteServerSettingsHistory } from '../src/models/SettingsAudit';
 import { nextCase } from '../src/services/moderation';
 import { MAX_REWARD_ROLES } from '../src/ui/settings';
@@ -143,6 +143,47 @@ describe('server settings changes (one place for /settings, /levels and the dash
     await apply({ key: 'tts.enabled', value: false });
     expect(fx.exitTts).toHaveBeenCalled();
     expect(fx.idleLeave).toHaveBeenCalledWith(guild.client, G);
+  });
+
+  it('TTS reading settings: roles, names, prefixes, length, speed and queue, each checked', async () => {
+    await apply({ key: 'tts.allowedRoleIds', value: [ROLE_OK, ROLE_OK] });
+    expect((await saved())?.tts?.allowedRoleIds).toEqual([ROLE_OK]);
+    expect(fx.tts).toHaveBeenCalledWith(G);
+    await expect(apply({ key: 'tts.allowedRoleIds', value: [G] })).rejects.toThrow('not @everyone');
+    await expect(apply({ key: 'tts.allowedRoleIds', value: ['300000000000000099'] })).rejects.toThrow("doesn't exist");
+    await expect(apply({ key: 'tts.allowedRoleIds', value: Array.from({ length: 6 }, (_, i) => `30000000000000001${i}`) })).rejects.toThrow('At most 5');
+    await apply({ key: 'tts.allowedRoleIds', value: [] });
+    expect((await saved())?.tts?.allowedRoleIds).toEqual([]);
+
+    await apply({ key: 'tts.announceNames', value: 'never' });
+    expect((await saved())?.tts?.announceNames).toBe('never');
+    expect(() => changeSchema.parse({ key: 'tts.announceNames', value: 'sometimes' })).toThrow();
+    expect(() => changeSchema.parse({ key: 'tts.speed', value: 'warp' })).toThrow();
+
+    await apply({ key: 'tts.ignorePrefixes', value: [' ! ', '//', '!'] });
+    expect((await saved())?.tts?.ignorePrefixes).toEqual(['!', '//']);
+    await expect(apply({ key: 'tts.ignorePrefixes', value: ['toolong'] })).rejects.toThrow('up to 5 characters');
+    await expect(apply({ key: 'tts.ignorePrefixes', value: ['a', 'b', 'c', 'd', 'e', 'f'] })).rejects.toThrow('At most 5');
+
+    await apply({ key: 'tts.maxChars', value: 150 });
+    expect((await saved())?.tts?.maxChars).toBe(150);
+    for (const n of [99, 501]) await expect(apply({ key: 'tts.maxChars', value: n })).rejects.toThrow('Between 100 and 500');
+
+    await apply({ key: 'tts.speed', value: 'slow' });
+    expect((await saved())?.tts?.speed).toBe('slow');
+    expect((await apply({ key: 'tts.speed', value: 'fast' })).message).toContain('no fast speed');
+
+    await apply({ key: 'tts.maxQueue', value: 8 });
+    expect((await saved())?.tts?.maxQueue).toBe(8);
+    for (const n of [0, 21]) await expect(apply({ key: 'tts.maxQueue', value: n })).rejects.toThrow('Between 1 and 20');
+  });
+
+  it('the settings history describes the TTS reading settings in words', () => {
+    expect(describeValue('tts.allowedRoleIds', [])).toBe('everyone');
+    expect(describeValue('tts.allowedRoleIds', ['1'])).toBe('<@&1>');
+    expect(describeValue('tts.ignorePrefixes', ['!', '//'])).toBe('`!` `//`');
+    expect(describeValue('tts.announceNames', 'change')).toBe('when the speaker changes');
+    expect(describeValue('tts.maxQueue', 5)).toBe('5');
   });
 
   it('TTS default voice: a known voice or the built-in one', async () => {

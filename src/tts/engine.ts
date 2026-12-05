@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { env } from '../config/env';
-import { ttsRules } from '../content/tts';
-import { findVoice, googleEnabled, setBuiltInVoice, voiceInLanguage, type TtsVoice } from '../content/ttsVoices';
+import { ttsRules, type TtsSpeed } from '../content/tts';
+import { findVoice, googleEnabled, previewText, setBuiltInVoice, voiceInLanguage, type TtsVoice } from '../content/ttsVoices';
 import { GoogleError, googleSpeech } from './google';
 import { logError, logInfo } from '../lib/logger';
 import { Limiter } from './queue';
@@ -52,8 +52,8 @@ export function describeTiming(t: SpeechTiming, started: number): string {
  * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use the engine. `timing`, when
  * given, gets the engine's start and end.
  */
-export async function synthesize(text: string, voiceKey: string, cancelled: () => boolean = () => false, timing?: SpeechTiming): Promise<Buffer | null> {
-  const key = createHash('sha256').update(`${voiceKey}\n${text}`).digest('base64');
+export async function synthesize(text: string, voiceKey: string, cancelled: () => boolean = () => false, timing?: SpeechTiming, speed: TtsSpeed = 'normal'): Promise<Buffer | null> {
+  const key = createHash('sha256').update(`${voiceKey}\n${speed}\n${text}`).digest('base64');
   const cacheable = ttsRules.cacheEntries > 0 && text.length <= ttsRules.cacheChars;
   const hit = cacheable ? cache.get(key) : undefined;
   if (hit) {
@@ -71,7 +71,7 @@ export async function synthesize(text: string, voiceKey: string, cancelled: () =
     if (timing) timing.engineStart = Date.now();
     const google = findVoice(voiceKey);
     if (google?.group === 'google' && googleEnabled()) {
-      const wav = await fromGoogle(text, google, timing);
+      const wav = await fromGoogle(text, google, timing, speed === 'slow');
       if (wav) return remember(key, cacheable, wav);
       voiceKey = voiceInLanguage(google.language, { ...google, group: 'natural' }).key;
     }
@@ -79,7 +79,7 @@ export async function synthesize(text: string, voiceKey: string, cancelled: () =
       const res = await fetch(`${env.TTS_ENGINE_URL}/synthesize`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, voice: voiceKey }),
+        body: JSON.stringify({ text, voice: voiceKey, speed }),
         signal: AbortSignal.timeout(ttsRules.synthTimeoutMs + text.length * ttsRules.synthMsPerChar),
       });
       if (!res.ok) {
@@ -130,6 +130,27 @@ export function padWav(wav: Buffer, leadMs: number, tailMs: number): Buffer {
   return wav;
 }
 
+/** Preview samples for the dashboard, by voice and speed (our own sentence, no user text); the oldest go first. */
+const previews = new Map<string, Buffer>();
+const MAX_PREVIEWS = 60;
+
+/**
+ * A voice's preview sample as WAV (the dashboard plays it in the browser), or null when the engine is down.
+ * Cached, except when the voice fell back to another one (so it's tried again next time).
+ */
+export async function previewAudio(voice: TtsVoice, speed: TtsSpeed = 'normal'): Promise<Buffer | null> {
+  const key = `${voice.key}|${speed}`;
+  const hit = previews.get(key);
+  if (hit) return hit;
+  const got = await sample(previewText(voice), voice.key, speed);
+  if (!got) return null;
+  if (got.voice === voice.key) {
+    previews.set(key, got.wav);
+    if (previews.size > MAX_PREVIEWS) previews.delete(previews.keys().next().value!);
+  }
+  return got.wav;
+}
+
 function remember(key: string, cacheable: boolean, wav: Buffer): Buffer {
   if (cacheable) {
     cache.set(key, wav);
@@ -145,10 +166,10 @@ let fallbacks = { count: 0, loggedAt: 0 };
  * null when Google failed (the caller falls back to our engine). Logs "fallback used" and why, never the text,
  * at most once a minute.
  */
-async function fromGoogle(text: string, voice: TtsVoice, timing?: SpeechTiming): Promise<Buffer | null> {
+async function fromGoogle(text: string, voice: TtsVoice, timing?: SpeechTiming, slow = false): Promise<Buffer | null> {
   const t = Date.now();
   try {
-    const mp3 = await googleSpeech(text, voice);
+    const mp3 = await googleSpeech(text, voice, fetch, slow);
     const fetched = Date.now();
     const res = await fetch(`${env.TTS_ENGINE_URL}/level`, {
       method: 'POST',
@@ -178,9 +199,9 @@ async function fromGoogle(text: string, voice: TtsVoice, timing?: SpeechTiming):
  * A voice sample for /tts voice's Preview: the WAV and the voice the engine actually used (another one
  * when this voice isn't downloaded yet), or null when the engine is down.
  */
-export async function sample(text: string, voiceKey: string): Promise<{ wav: Buffer; voice: string } | null> {
+export async function sample(text: string, voiceKey: string, speed: TtsSpeed = 'normal'): Promise<{ wav: Buffer; voice: string } | null> {
   const timing: SpeechTiming = { received: Date.now(), cleaned: Date.now() };
-  const wav = await synthesize(text, voiceKey, undefined, timing);
+  const wav = await synthesize(text, voiceKey, undefined, timing, speed);
   return wav ? { wav, voice: timing.voice ?? voiceKey } : null;
 }
 

@@ -8,9 +8,9 @@ vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNo
 // The message handler's world: one server, a player in voice channel "vc", settings and prefs on demand
 const world = vi.hoisted(() => ({
   player: null as unknown,
-  settings: { tts: { enabled: true, channelIds: [] as string[], badWordFilter: false } },
+  settings: { tts: { enabled: true, channelIds: [] as string[], badWordFilter: false } as Record<string, unknown> },
   optOut: new Set<string>(),
-  spoken: [] as { text: string; voice: string; cancelled?: () => boolean }[],
+  spoken: [] as { text: string; voice: string; cancelled?: () => boolean; speed?: string }[],
   /** Synthesis never finishes (the first clip stays "playing", so later ones wait in the queue). */
   hang: false,
 }));
@@ -21,17 +21,17 @@ vi.mock('../src/models/User', () => ({
   User: { findById: (id: string) => ({ lean: async () => ({ settings: { ttsOptOut: world.optOut.has(id), ttsVoice: null } }) }) },
 }));
 vi.mock('../src/tts/engine', () => ({
-  synthesize: vi.fn((text: string, voice: string, cancelled?: () => boolean) => {
-    world.spoken.push({ text, voice, cancelled });
+  synthesize: vi.fn((text: string, voice: string, cancelled?: () => boolean, _timing?: unknown, speed?: string) => {
+    world.spoken.push({ text, voice, cancelled, speed });
     return world.hang ? new Promise(() => undefined) : Promise.resolve(null); // never reaches Lavalink in these tests
   }),
   storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(), describeTiming: vi.fn(), sample: vi.fn(),
 }));
 
 import { buildIntents, fetchAppFlags, hasMessageContent } from '../src/framework/intents';
-import { cleanText, cut, filterBadWords, shouldSkip, speakableName, speechParts, squeezeRepeats, withSpeaker } from '../src/tts/text';
+import { cleanText, cut, filterBadWords, hasIgnoredPrefix, shouldSkip, speakableName, speechParts, squeezeRepeats, withSpeaker } from '../src/tts/text';
 import { ClipQueue, Limiter, UserLimiter } from '../src/tts/queue';
-import { invalidateTtsPrefs, invalidateTtsSettings, onTtsMessage, readsFrom, setMessageContentAvailable } from '../src/tts/mode';
+import { invalidateTtsPrefs, invalidateTtsSettings, mayUseTts, onTtsMessage, readsFrom, setMessageContentAvailable } from '../src/tts/mode';
 import { isTtsTrack, modeOf, setMode } from '../src/tts/state';
 import { leaveBlocker } from '../src/music/manager';
 
@@ -140,8 +140,8 @@ describe('limits', () => {
 
   it('a short queue: the oldest waiting clip goes when full, stale clips are dropped', () => {
     const q = new ClipQueue<number>(3, 20_000);
-    for (const n of [1, 2, 3]) expect(q.push(n, 0)).toBeNull();
-    expect(q.push(4, 0)).toBe(1);
+    for (const n of [1, 2, 3]) expect(q.push(n, 0)).toEqual([]);
+    expect(q.push(4, 0)).toEqual([1]);
     expect(q.next(1_000)).toBe(2);
     q.push(5, 30_000);
     const dropped: number[] = [];
@@ -195,6 +195,43 @@ describe('modes and the /leave rule', () => {
   });
 });
 
+describe('TTS reading settings', () => {
+  it('names: always, when the speaker changes, or never', () => {
+    const last = new Map<string, { userId: string; at: number }>();
+    expect(withSpeaker(last, 'g', 'a', 'Oct', 'one', 0, 'en', 'always')).toBe('Oct said, one');
+    expect(withSpeaker(last, 'g', 'a', 'Oct', 'two', 1, 'en', 'always')).toBe('Oct said, two');
+    expect(withSpeaker(last, 'g', 'a', 'Oct', 'three', 2, 'en', 'change')).toBe('three');
+    expect(withSpeaker(last, 'g', 'b', 'Mira', 'four', 3, 'en', 'never')).toBe('four');
+  });
+
+  it("a server's prefixes are ignored, any case", () => {
+    expect(hasIgnoredPrefix('  ~quiet please', ['~'])).toBe(true);
+    expect(hasIgnoredPrefix('NOTE: hi', ['note:'])).toBe(true);
+    expect(hasIgnoredPrefix('hello', ['~', 'note:'])).toBe(false);
+    expect(hasIgnoredPrefix('hello', [])).toBe(false);
+  });
+
+  it("a server's length limit cuts sooner or later", () => {
+    const long = 'word '.repeat(100);
+    expect(cleanText(long, undefined, { maxChars: 100 }).length).toBeLessThanOrEqual(100 + ', and more.'.length);
+    expect(cleanText(long, undefined, { maxChars: 500 })).toBe(long.trim());
+  });
+
+  it('roles: everyone when none are picked, else members with one of them', () => {
+    expect(mayUseTts({ allowedRoleIds: [] }, [])).toBe(true);
+    expect(mayUseTts({ allowedRoleIds: ['r1', 'r2'] }, ['x', 'r2'])).toBe(true);
+    expect(mayUseTts({ allowedRoleIds: ['r1'] }, ['x'])).toBe(false);
+  });
+
+  it("the queue keeps the server's limit, dropping the oldest", () => {
+    const q = new ClipQueue<number>(5, 20_000);
+    for (const n of [1, 2, 3]) q.push(n, 0, 2);
+    expect(q.size).toBe(2);
+    expect(q.push(4, 0, 2)).toEqual([2]);
+    expect(q.push(5, 0, 1)).toEqual([3, 4]);
+  });
+});
+
 describe('speech parts', () => {
   it('keeps a short message whole, with the speaker name', () => {
     expect(speechParts('oct said, The purple kettle sang softly while seven turtles waited outside.')).toEqual(['oct said, The purple kettle sang softly while seven turtles waited outside.']);
@@ -229,7 +266,7 @@ describe('automatic TTS only reads what it should', () => {
     const voiceStates = new Map([[author, { channelId: o.inVoice === undefined ? 'vc' : o.inVoice }]]);
     return {
       inGuild: () => true, guildId: 'g', channelId: o.channelId ?? 'vc', content, system: false, webhookId: null,
-      author: { id: author, bot: !!o.bot, displayName: 'Oct' }, member: { displayName: 'Oct' },
+      author: { id: author, bot: !!o.bot, displayName: 'Oct' }, member: { displayName: 'Oct', roles: { cache: new Map() } },
       mentions: { members: new Map(), users: new Map() },
       guild: { voiceStates: { cache: voiceStates }, roles: { cache: new Map() }, channels: { cache: new Map() } },
     } as unknown as Message;
@@ -311,6 +348,25 @@ describe('automatic TTS only reads what it should', () => {
     const cancelled = world.spoken.map((s) => s.cancelled?.());
     expect(cancelled).toEqual([false, true, false, false, false, false, false]);
     world.hang = false;
+  });
+
+  it("only reads members with the server's roles, skips its prefixes, and passes its speed", async () => {
+    world.settings = { tts: { enabled: true, channelIds: [], badWordFilter: false, allowedRoleIds: ['vip'], ignorePrefixes: ['~'], speed: 'slow' } };
+    invalidateTtsSettings('g');
+    expect(await read(msg('hello there', { author: 'noroles' }))).toEqual([]);
+    const vip = msg('hello there', { author: 'vip1' }) as unknown as { member: { roles: { cache: Map<string, unknown> } } };
+    vip.member.roles = { cache: new Map([['vip', {}]]) };
+    world.spoken.length = 0;
+    await onTtsMessage(client, vip as unknown as Message);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(world.spoken.map((s) => [s.text, s.speed])).toEqual([['Oct said, hello there', 'slow']]);
+    const quiet = msg('~ not this one', { author: 'vip2' }) as unknown as { member: { roles: { cache: Map<string, unknown> } } };
+    quiet.member.roles = { cache: new Map([['vip', {}]]) };
+    world.spoken.length = 0;
+    await onTtsMessage(client, quiet as unknown as Message);
+    expect(world.spoken).toEqual([]);
+    world.settings = { tts: { enabled: true, channelIds: [], badWordFilter: false } };
+    invalidateTtsSettings('g');
   });
 
   it('the server\'s bad-word filter applies', async () => {

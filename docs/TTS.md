@@ -78,6 +78,16 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
   - `channelIds`: empty means the voice channel's own chat plus the channel `/join` or `/tts on` was used in (so `/join` works without `/settings`)
   - `badWordFilter` (off by default)
 
+**Server reading settings** (2026-12-05; `/settings` → TTS reading, the dashboard, changes `tts.*` in `services/guildSettings.ts`, so they're in the settings history and mod log):
+- `tts.allowedRoleIds`: only members with one of up to 5 roles are read and can use `/tts on` and `/tts say` (empty: everyone).
+- `tts.announceNames`: say the speaker's name `always`, on `change` (default: when the speaker changes or after 30 s) or `never`.
+- `tts.ignorePrefixes`: up to 5 prefixes (5 characters each, no spaces); messages starting with one aren't read. The built-in skips (`//`, other bots' commands like `!play`) always apply too.
+- `tts.maxChars`: 100–500 (default 300), then ", and more."
+- `tts.speed`: slow / normal / fast. eSpeak changes its words a minute (×0.75 / ×1.3), Piper its phoneme length (1.35 / 0.8), Kokoro its speed (0.8 / 1.25); the standard voices only have slow (fast reads at normal).
+- `tts.maxQueue`: 1–20 (default 5); beyond it the oldest waiting messages are dropped, silently.
+- Ducking music under TTS was asked for and skipped (owner's decision): one Lavalink player per server plays one track at a time, so TTS can't play over music; TTS and music stay separate modes.
+- The dashboard API also has the pronunciations (`settings.tts.pronunciations`, changes `tts.pronunciations.set` / `.remove`), `features.tts` (`live` once Message Content works, else `soon`), and `POST /internal/tts/preview` `{ session, voice, speed? }`: a WAV of the voice's preview sentence (no user text), cached per voice and speed (60 at most; a fallback isn't kept), 20 a minute per user.
+
 ## 4. Message Content intent
 
 - Restore the startup check removed in `e033333`: `GET /applications/@me`; request Message Content only if flag bit 18 or 19 is set.

@@ -1,7 +1,7 @@
 import { ButtonBuilder, ButtonStyle, type Client, type BaseMessageOptions, type Message } from 'discord.js';
 import type { Player, Track } from 'lavalink-client';
-import { ttsRules, voiceFor } from '../content/tts';
-import { PREVIEW_TEXT } from '../content/ttsVoices';
+import { ttsRules, voiceFor, type AnnounceNames, type TtsSpeed } from '../content/tts';
+import { previewText } from '../content/ttsVoices';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
 import { ANYONE, makeId } from '../lib/customId';
@@ -15,7 +15,7 @@ import { clipIdOf, describeTiming, forgetClip, padWav, sample, storeClip, synthe
 import { ClipQueue, UserLimiter } from './queue';
 import { clearEmptyQueueTimer, isTtsTrack, modeOf, setMode } from './state';
 import { compilePronunciations, type Pronunciation } from './speech';
-import { cleanText, shouldSkip, speechParts, withSpeaker, type Names } from './text';
+import { cleanText, hasIgnoredPrefix, shouldSkip, speechParts, withSpeaker, type Names } from './text';
 import { chooseVoice } from './voices';
 
 /**
@@ -77,6 +77,13 @@ interface TtsSettings {
   pronunciations: Pronunciation[];
   /** The pronunciations as one replacer (built-ins plus the server's). */
   pronounce: (text: string) => string;
+  /** Only members with one of these roles are read (empty: everyone). */
+  allowedRoleIds: string[];
+  announceNames: AnnounceNames;
+  ignorePrefixes: string[];
+  maxChars: number;
+  speed: TtsSpeed;
+  maxQueue: number;
 }
 const settingsCache = new Map<string, { at: number; s: TtsSettings }>();
 export function invalidateTtsSettings(guildId: string): void {
@@ -87,7 +94,12 @@ export async function ttsSettings(guildId: string): Promise<TtsSettings> {
   if (hit && Date.now() - hit.at < 60_000) return hit.s;
   const t = (await getGuildSettings(guildId))?.tts;
   const pronunciations: Pronunciation[] = (t?.pronunciations ?? []).flatMap((p) => (p.word && p.as ? [{ word: p.word, as: p.as }] : []));
-  const s = { enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter, defaultVoice: t?.defaultVoice ?? null, pronunciations, pronounce: compilePronunciations(pronunciations) };
+  const s: TtsSettings = {
+    enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter, defaultVoice: t?.defaultVoice ?? null,
+    pronunciations, pronounce: compilePronunciations(pronunciations),
+    allowedRoleIds: [...(t?.allowedRoleIds ?? [])], announceNames: (t?.announceNames as AnnounceNames | undefined) ?? 'change', ignorePrefixes: [...(t?.ignorePrefixes ?? [])],
+    maxChars: t?.maxChars ?? ttsRules.maxChars, speed: (t?.speed as TtsSpeed | undefined) ?? 'normal', maxQueue: t?.maxQueue ?? ttsRules.maxQueue,
+  };
   settingsCache.set(guildId, { at: Date.now(), s });
   return s;
 }
@@ -206,14 +218,15 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
  * Queues text to be read in the server. Synthesis of every part starts right away (in order behind other
  * clips); the first part plays as soon as it's ready, the rest follow. `receivedAt` starts the timing log.
  */
-export function speak(client: Client, player: Player, text: string, voiceKey: string | null, receivedAt = Date.now()): void {
+export function speak(client: Client, player: Player, text: string, voiceKey: string | null, receivedAt = Date.now(), how: { speed?: TtsSpeed; maxQueue?: number } = {}): void {
   const s = stateOf(player.guildId);
   const timing: SpeechTiming = { received: receivedAt, cleaned: Date.now() };
   const clip: Clip = { parts: [], cancelled: false, timing };
   // A message dropped before a part's turn skips the engine for that part
-  clip.parts = speechParts(text).map((part, i) => synthesize(part, voiceFor(voiceKey).key, () => clip.cancelled, i === 0 ? timing : undefined));
+  clip.parts = speechParts(text).map((part, i) => synthesize(part, voiceFor(voiceKey).key, () => clip.cancelled, i === 0 ? timing : undefined, how.speed));
   timing.parts = clip.parts.length;
-  cancel(s.queue.push(clip));
+  // Beyond the server's queue limit the oldest waiting messages are dropped, silently
+  s.queue.push(clip, Date.now(), how.maxQueue).forEach(cancel);
   void pump(client, player.guildId).catch((err) => logError('tts', err));
 }
 
@@ -340,6 +353,8 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
   if (!message.content || shouldSkip(message.content)) return;
   const settings = await ttsSettings(message.guildId);
   if (!settings.enabled || !readsFrom(settings, player.voiceChannelId, player.textChannelId).includes(message.channelId)) return;
+  if (hasIgnoredPrefix(message.content, settings.ignorePrefixes)) return;
+  if (settings.allowedRoleIds.length && !mayUseTts(settings, message.member?.roles.cache.keys() ?? [])) return;
   const prefs = await prefsOf(message.author.id);
   if (prefs.optOut || !limiter.allow(`${message.guildId}:${message.author.id}`)) return;
   const name = message.member?.displayName ?? message.author.displayName;
@@ -352,14 +367,22 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
  * English-only). False when nothing is left to say.
  */
 function readOut(client: Client, player: Player, settings: TtsSettings, prefs: Prefs, userId: string, name: string, raw: string, names: Names | undefined, receivedAt: number): boolean {
-  const opts = { filter: settings.badWordFilter, pronounce: settings.pronounce };
+  const opts = { filter: settings.badWordFilter, pronounce: settings.pronounce, maxChars: settings.maxChars };
   const plain = cleanText(raw, names, { ...opts, lang: 'none' });
   if (!plain) return false;
   const voice = chooseVoice(plain, { user: prefs.voice, server: settings.defaultVoice, matchLanguage: prefs.matchLanguage });
   const text = voice.language === 'en' ? cleanText(raw, names, opts) : plain;
   if (!text) return false;
-  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, settings.pronounce(name), text, Date.now(), voice.language), voice.key, receivedAt);
+  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, settings.pronounce(name), text, Date.now(), voice.language, settings.announceNames), voice.key, receivedAt,
+    { speed: settings.speed, maxQueue: settings.maxQueue });
   return true;
+}
+
+/** Whether a member with these roles may use TTS here (the server's roles setting; empty: everyone). */
+export function mayUseTts(settings: Pick<TtsSettings, 'allowedRoleIds'>, roleIds: Iterable<string>): boolean {
+  if (!settings.allowedRoleIds.length) return true;
+  const has = new Set(roleIds);
+  return settings.allowedRoleIds.some((r) => has.has(r));
 }
 
 const previewAt = new Map<string, number>();
@@ -375,8 +398,7 @@ export async function previewVoice(client: Client, guildId: string | null, userI
   previewAt.set(userId, now);
   if (previewAt.size > 5_000) previewAt.clear();
   const voice = voiceFor(key);
-  // Robot voices introduce themselves as OctBot ("Hi, I'm Male" would sound odd)
-  const text = PREVIEW_TEXT[voice.language].replace('{name}', voice.group === 'robot' ? 'OctBot' : voice.name);
+  const text = previewText(voice);
   const player = guildId ? lavalink()?.getPlayer(guildId) : undefined;
   if (player?.connected && modeOf(player) === 'tts' && voiceChannelId && player.voiceChannelId === voiceChannelId) {
     speak(client, player, text, voice.key);
@@ -392,6 +414,7 @@ export async function previewVoice(client: Client, guildId: string | null, userI
 /** /tts say: the same cleaning, speaker name and limits as chat. */
 export async function sayFor(client: Client, player: Player, userId: string, name: string, raw: string, names?: Names, receivedAt = Date.now()): Promise<'ok' | 'limited' | 'empty'> {
   const settings = await ttsSettings(player.guildId);
+  if (hasIgnoredPrefix(raw, settings.ignorePrefixes)) return 'empty';
   if (!limiter.allow(`${player.guildId}:${userId}`)) return 'limited';
   return readOut(client, player, settings, await prefsOf(userId), userId, name, raw, names, receivedAt) ? 'ok' : 'empty';
 }

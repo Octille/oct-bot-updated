@@ -5,7 +5,7 @@ vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNo
 import { audioOf, Backoff, backoff, googleRules, googleSpeech, rpcBody } from '../src/tts/google';
 import { findVoice, googleEnabled, offeredVoices, setBuiltInVoice, voiceFor } from '../src/content/ttsVoices';
 import { chooseVoice } from '../src/tts/voices';
-import { synthesize } from '../src/tts/engine';
+import { previewAudio, synthesize } from '../src/tts/engine';
 import { logInfo } from '../src/lib/logger';
 
 const reply = (b64: string) => `)]}'\n\n123\n[["wrb.fr","jQ1olc","[\\"${b64}\\"]",null,null,null,"generic"]]`;
@@ -89,9 +89,34 @@ describe('when Google fails', () => {
     const wav = await synthesize('una frase inventada para probar', 'gt-es-mx', undefined, timing);
     expect(wav?.toString()).toBe('RIFF local');
     const local = asked.find((a) => a.url.endsWith('/synthesize'))!;
-    expect(JSON.parse(local.body!)).toEqual({ text: 'una frase inventada para probar', voice: 'sharvard' });
+    expect(JSON.parse(local.body!)).toEqual({ text: 'una frase inventada para probar', voice: 'sharvard', speed: 'normal' });
     const notes = vi.mocked(logInfo).mock.calls.map((c) => c[1]);
     expect(notes.some((n) => n.startsWith('Google Translate fallback used (answered 503'))).toBe(true);
     expect(notes.join(' ')).not.toContain('inventada');
+  });
+});
+
+describe('dashboard voice previews', () => {
+  it('are made once per voice and speed (our own sentence), and a fallback isn\'t kept', async () => {
+    const bodies: { text: string; voice: string; speed: string }[] = [];
+    let answerAs: string | null = null;
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: { body?: string }) => {
+      const b = JSON.parse(init!.body!);
+      bodies.push(b);
+      return new Response(Buffer.from(`RIFF ${b.voice}`), { headers: { 'x-tts-voice': answerAs ?? b.voice } });
+    }));
+    const deep = findVoice('deep')!;
+    expect((await previewAudio(deep, 'slow'))?.toString()).toBe('RIFF deep');
+    await previewAudio(deep, 'slow');
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toEqual({ text: "Hi, I'm OctBot. This is how I sound when I read your messages.", voice: 'deep', speed: 'slow' });
+    await previewAudio(deep, 'fast');
+    expect(bodies).toHaveLength(2);
+
+    answerAs = 'robot'; // the engine fell back to another voice
+    const croak = findVoice('croak')!;
+    await previewAudio(croak);
+    await previewAudio(croak);
+    expect(bodies.filter((b) => b.voice === 'croak')).toHaveLength(2);
   });
 });

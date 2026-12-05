@@ -28,8 +28,9 @@ export class GoogleError extends Error {
 const RPC = 'jQ1olc';
 
 /** The form body Translate's page sends: [[["jQ1olc","[text,lang,speed,\"null\"]",null,"generic"]]]. */
-export function rpcBody(text: string, lang: string): string {
-  const rpc = [[[RPC, JSON.stringify([text, lang, null, 'null']), null, 'generic']]];
+export function rpcBody(text: string, lang: string, slow = false): string {
+  // The third value is the speed: true for slow, null for normal (there's no fast)
+  const rpc = [[[RPC, JSON.stringify([text, lang, slow ? true : null, 'null']), null, 'generic']]];
   return `f.req=${encodeURIComponent(JSON.stringify(rpc))}&`;
 }
 
@@ -61,7 +62,7 @@ export class Backoff {
 export const backoff = new Backoff();
 
 /** MP3 for the text in the voice's language and accent. Throws GoogleError (no text in it). */
-export async function googleSpeech(text: string, voice: TtsVoice, fetchFn: typeof fetch = fetch): Promise<Buffer> {
+export async function googleSpeech(text: string, voice: TtsVoice, fetchFn: typeof fetch = fetch, slow = false): Promise<Buffer> {
   const g = voice.google;
   if (!g) throw new GoogleError('not a Google voice', false);
   if (backoff.paused()) throw new GoogleError('paused after a refusal', false);
@@ -74,7 +75,7 @@ export async function googleSpeech(text: string, voice: TtsVoice, fetchFn: typeo
         referer: `https://translate.google.${g.tld}/`,
         'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
       },
-      body: rpcBody(text, g.lang),
+      body: rpcBody(text, g.lang, slow),
       signal: AbortSignal.timeout(googleRules.timeoutMs),
     });
   } catch (err) {

@@ -69,6 +69,18 @@ const guildSettingsSchema = new Schema(
       badWordFilter: { type: Boolean, default: false },
       /** The voice for members who haven't picked one (content/ttsVoices.ts key; null = the built-in default). */
       defaultVoice: { type: String, default: null },
+      /** Only members with one of these roles are read and can use /tts say (empty: everyone; up to ttsRules.maxRoles). */
+      allowedRoleIds: { type: [String], default: [] },
+      /** When the speaker's name is said: always, when the speaker changes (default), never. */
+      announceNames: { type: String, enum: ['always', 'change', 'never'], default: 'change' },
+      /** Messages starting with any of these are never read (on top of the built-in skips). */
+      ignorePrefixes: { type: [String], default: [] },
+      /** Messages are cut after about this many characters ("and more"); ttsRules.minMaxChars–maxMaxChars. */
+      maxChars: { type: Number, default: 300 },
+      /** Reading speed: slow, normal, fast. */
+      speed: { type: String, enum: ['slow', 'normal', 'fast'], default: 'normal' },
+      /** Messages waiting at most; beyond it the oldest is dropped, silently. */
+      maxQueue: { type: Number, default: 5 },
       /** How names and words are said (/tts pronounce): `word` lowercase, at most ttsRules.maxPronunciations. */
       pronunciations: { type: [{ _id: false, word: String, as: String }], default: [] },
     },

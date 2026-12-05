@@ -13,7 +13,7 @@ import { icon } from '../../lib/icons';
 import { User } from '../../models/User';
 import { lavalink, leaveCheck, scheduleIdleLeave } from '../../music/manager';
 import { joinForTts } from '../../tts/connect';
-import { enterTts, exitTts, invalidateTtsPrefs, messageContentAvailable, sayFor, ttsSettings, ttsTitle } from '../../tts/mode';
+import { enterTts, exitTts, invalidateTtsPrefs, mayUseTts, messageContentAvailable, sayFor, ttsSettings, ttsTitle } from '../../tts/mode';
 import { modeOf } from '../../tts/state';
 
 const WAITING = "-# Reading chat automatically is waiting for Discord's approval. Until then, use `/tts say`.";
@@ -109,6 +109,10 @@ export default defineCommand({
     if (!settings.enabled) throw new UserError('TTS is turned off in this server. Admins can turn it on in `/settings`.');
     const member = interaction.member as GuildMember;
     const player = lavalink()?.getPlayer(interaction.guildId!);
+    // The server's roles setting: who can start TTS and use /tts say (off stays open to the /leave rule)
+    if ((sub === 'on' || sub === 'say') && !mayUseTts(settings, member.roles.cache.keys())) {
+      throw new UserError(`Only members with ${settings.allowedRoleIds.map((r) => `<@&${r}>`).join(', ')} can use TTS in this server.`);
+    }
 
     if (sub === 'on') {
       if (player?.connected && modeOf(player) === 'tts') throw new UserError("I'm already in TTS mode.");

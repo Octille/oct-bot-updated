@@ -27,10 +27,11 @@ export class ClipQueue<T> {
   private readonly items: { item: T; at: number }[] = [];
   constructor(private readonly max: number = ttsRules.maxQueue, private readonly maxWaitMs: number = ttsRules.maxWaitMs) {}
 
-  /** Adds a clip; returns the one dropped to make room, if any. */
-  push(item: T, now = Date.now()): T | null {
+  /** Adds a clip; returns the ones dropped to make room (oldest first), within `max` (the server's limit). */
+  push(item: T, now = Date.now(), max: number = this.max): T[] {
     this.items.push({ item, at: now });
-    return this.items.length > this.max ? this.items.shift()!.item : null;
+    const over = Math.max(0, this.items.length - max);
+    return this.items.splice(0, over).map((i) => i.item);
   }
 
   /** The next clip still fresh enough to say; stale ones are passed to `dropped`. */

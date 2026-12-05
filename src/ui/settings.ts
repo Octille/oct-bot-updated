@@ -8,7 +8,7 @@ import {
 } from 'discord.js';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
-import { ttsRules } from '../content/tts';
+import { TTS_SPEEDS, ttsRules } from '../content/tts';
 import { builtInVoice, findVoice, offeredVoices, usable, voiceFor, voiceLabel, type TtsVoice } from '../content/ttsVoices';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
@@ -25,6 +25,7 @@ export const SECTIONS = {
   general: { title: 'General', blurb: 'Gambling on or off' },
   music: { title: 'Music', blurb: 'Now playing in the voice channel status' },
   tts: { title: 'TTS', blurb: 'Read chat aloud in voice channels' },
+  ttsread: { title: 'TTS reading', blurb: 'Who is read, names, speed, length, prefixes, queue' },
   levels: { title: 'Levels', blurb: 'Level-up messages, voice XP, double XP' },
   rewards: { title: 'Level rewards & XP rules', blurb: 'Reward roles and no-XP channels' },
   drops: { title: 'Drops', blurb: 'Random coin drops in chat' },
@@ -51,7 +52,11 @@ export interface Settings {
   modLogEvents?: Partial<Record<ModLogCategory, boolean | null>> | null;
   gamblingEnabled?: boolean | null;
   music?: { voiceStatus?: boolean | null; autoplay?: boolean | null; voteSkip?: boolean | null } | null;
-  tts?: { enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null; defaultVoice?: string | null } | null;
+  tts?: {
+    enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null; defaultVoice?: string | null;
+    allowedRoleIds?: readonly string[]; announceNames?: string | null; ignorePrefixes?: readonly string[]; maxChars?: number | null; speed?: string | null; maxQueue?: number | null;
+    pronunciations?: readonly { word?: string | null; as?: string | null }[];
+  } | null;
 }
 
 const rowOf = (...c: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(c);
@@ -59,6 +64,25 @@ const ch = (id: string | null | undefined) => (id ? `<#${id}>` : 'Not set');
 const role = (id: string | null | undefined) => (id ? `<@&${id}>` : 'Not set');
 const onOff = (on: boolean | null | undefined) => (on ? 'On' : 'Off');
 const TEXT_CHANNELS = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
+
+const NAMES: Record<string, string> = { always: 'Say names: before every message', change: 'Say names: when the speaker changes', never: 'Say names: never' };
+const MAX_CHARS_CHOICES = [100, 150, 200, 300, 400, 500] as const;
+/** The queue limits the Queue button cycles through. */
+export const QUEUE_CHOICES = [1, 2, 3, 5, 8, 10, 15, 20] as const;
+
+/** A one-choice menu showing the current value. */
+function pickOne(customId: string, placeholder: string, choices: readonly (readonly [string, string])[], current: string): StringSelectMenuBuilder {
+  return new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder)
+    .addOptions(choices.map(([value, label]) => ({ label, value, default: value === current })));
+}
+
+/** The current prefixes travel in the button's ID (the modal must open before anything slow), base64url. */
+export function encodePrefixes(prefixes: readonly string[]): string {
+  return Buffer.from(prefixes.join(' ')).toString('base64url');
+}
+export function decodePrefixes(arg: string | undefined): string {
+  return arg ? Buffer.from(arg, 'base64url').toString('utf8') : '';
+}
 
 const MENU_ORDER = (v: TtsVoice) => ({ google: 0, robot: v.language === 'en' ? 1 : 3, natural: 2 })[v.group];
 
@@ -87,6 +111,7 @@ function summary(section: Section, s: Settings): string {
   switch (section) {
     case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
     case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)} · autoplay ${onOff(s.music?.autoplay)} · vote skip ${onOff(s.music?.voteSkip)}`;
+    case 'ttsread': return `${s.tts?.allowedRoleIds?.length ? `${s.tts.allowedRoleIds.length} role${s.tts.allowedRoleIds.length === 1 ? '' : 's'}` : 'Everyone'} · ${s.tts?.speed ?? 'normal'} speed · ${s.tts?.maxChars ?? ttsRules.maxChars} characters`;
     case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : 'where /join is used'}`;
     case 'levels': return `Level-ups: ${s.levels?.announce === 'channel' ? ch(s.levels.channelId) : s.levels?.announce ?? 'same'} · voice XP ${onOff(s.levels?.voiceXp)}`;
     case 'rewards': return `${s.levels?.rewards?.length ?? 0} reward roles · ${s.levels?.noXpChannelIds?.length ?? 0} no-XP channels`;
@@ -159,6 +184,31 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
         // styles, natural voices, robot languages; whatever doesn't fit is still in /tts voice
         ...settingsVoiceMenus(id, section, t?.defaultVoice).map((m) => rowOf(m)),
         rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
+      );
+      break;
+    }
+
+    case 'ttsread': {
+      const t = s.tts;
+      const roles = t?.allowedRoleIds ?? [];
+      const prefixes = t?.ignorePrefixes ?? [];
+      const queue = t?.maxQueue ?? ttsRules.maxQueue;
+      lines.push(
+        `**Who is read:** ${roles.length ? roles.map(role).join(' ') : 'everyone'}`,
+        `**Names:** ${NAMES[t?.announceNames ?? 'change']}`,
+        `**Speed:** ${t?.speed ?? 'normal'}`,
+        `**Longest message read:** about ${t?.maxChars ?? ttsRules.maxChars} characters, then "and more"`,
+        `**Ignored prefixes:** ${prefixes.length ? prefixes.map((p) => `\`${p}\``).join(' ') : 'none'} (other bots' commands like \`!play\` and \`//\` asides are always skipped)`,
+        `**Queue:** up to ${queue} message${queue === 1 ? '' : 's'} wait; beyond that the oldest is dropped`,
+        '-# Roles also limit who can use `/tts on` and `/tts say`. The standard voices have no fast speed (they read at normal).',
+      );
+      components.push(
+        rowOf(new RoleSelectMenuBuilder().setCustomId(id(section, 'roles')).setPlaceholder('Only read members with… (clear = everyone)').setMinValues(0).setMaxValues(ttsRules.maxRoles)
+          .setDefaultRoles(...roles)),
+        rowOf(pickOne(id(section, 'names'), 'Say names…', Object.entries(NAMES), t?.announceNames ?? 'change')),
+        rowOf(pickOne(id(section, 'speed'), 'Speed…', TTS_SPEEDS.map((v) => [v, `Speed: ${v}`]), t?.speed ?? 'normal')),
+        rowOf(pickOne(id(section, 'len'), 'Longest message read…', MAX_CHARS_CHOICES.map((n) => [String(n), `About ${n} characters`]), String(t?.maxChars ?? ttsRules.maxChars))),
+        rowOf(back, btn(id(section, 'pfx', encodePrefixes(prefixes)), 'Ignored prefixes…', NAV), btn(id(section, 'queue'), `Queue: ${queue}`, NAV)),
       );
       break;
     }
