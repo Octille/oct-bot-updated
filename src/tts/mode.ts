@@ -243,6 +243,7 @@ async function pump(client: Client, guildId: string): Promise<void> {
  */
 async function handOver(client: Client, guildId: string, s: GuildTts, clip: Clip): Promise<void> {
   for (let i = 0; i < clip.parts.length; i++) {
+    if (i === 0) clip.timing.turn = Date.now();
     const wav = await clip.parts[i];
     const player = lavalink()?.getPlayer(guildId);
     if (clip.cancelled || !player || modeOf(player) !== 'tts') return;

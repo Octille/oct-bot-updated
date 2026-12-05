@@ -33,6 +33,8 @@ export interface SpeechTiming {
   engine?: string;
   /** The voice the engine used (its x-tts-voice header: the default when the one asked for isn't there). */
   voice?: string;
+  /** When its turn came (the previous message had finished playing). */
+  turn?: number;
   loaded?: number;
   parts?: number;
 }
@@ -40,7 +42,7 @@ export interface SpeechTiming {
 /** One log line: how long each stage took until the first part started playing at `started`. */
 export function describeTiming(t: SpeechTiming, started: number): string {
   const ms = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${b - a}` : '?');
-  return `first audio after ${started - t.received} ms: clean ${ms(t.received, t.cleaned)} · queue ${ms(t.cleaned, t.engineStart)} · engine ${ms(t.engineStart, t.audioReady)} (${t.engine ?? '?'}) · load ${ms(t.audioReady, t.loaded)} · start ${ms(t.loaded, started)} · ${t.parts ?? 1} part(s) · voice ${t.voice ?? '?'}`;
+  return `first audio after ${started - t.received} ms: clean ${ms(t.received, t.cleaned)} · queue ${ms(t.cleaned, t.engineStart)} · engine ${ms(t.engineStart, t.audioReady)} (${t.engine ?? '?'}) · waited for the previous message ${t.turn !== undefined && t.audioReady !== undefined ? Math.max(0, t.turn - t.audioReady) : '?'} · load ${ms(t.turn !== undefined && t.audioReady !== undefined ? Math.max(t.turn, t.audioReady) : t.audioReady, t.loaded)} · start ${ms(t.loaded, started)} · ${t.parts ?? 1} part(s) · voice ${t.voice ?? '?'}`;
 }
 
 /**
