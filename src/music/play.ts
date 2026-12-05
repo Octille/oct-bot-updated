@@ -184,6 +184,37 @@ const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots re
 
 export const SPOTIFY_ONLY_100 = `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to ${musicRules.maxQueue} songs).`;
 
+export interface SongLink { title: string; author: string; duration: number; link?: string }
+
+/** A full playlist can take Lavalink 15–45 s (pages of 100): longer than lavalink-client's 10 s request limit, so it gets its own. */
+export const FULL_PLAYLIST_TIMEOUT_MS = 120_000;
+
+/**
+ * The whole playlist from Lavalink (LavaSrc's partner API), straight from its REST API with a long
+ * timeout. null when it failed (logged without the link or its songs).
+ */
+export async function fullPlaylist(url: string, fetcher: typeof fetch = fetch): Promise<SongLink[] | null> {
+  try {
+    const res = await fetcher(`http://${env.LAVALINK_HOST}:${env.LAVALINK_PORT}/v4/loadtracks?identifier=${encodeURIComponent(url)}`, {
+      headers: { Authorization: env.LAVALINK_PASSWORD },
+      signal: AbortSignal.timeout(FULL_PLAYLIST_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      logError('spotify playlist', new Error(`Lavalink answered ${res.status} loading a full playlist`));
+      return null;
+    }
+    const body = (await res.json()) as { loadType?: string; data?: { tracks?: { info: { title: string; author: string; length: number; uri?: string | null } }[]; message?: string } };
+    if (body.loadType !== 'playlist') {
+      if (body.loadType === 'error') logInfo('spotify playlist', `full load failed: ${scrubQuery(body.data?.message ?? 'unknown', url)}`);
+      return null;
+    }
+    return (body.data?.tracks ?? []).map((t) => ({ title: t.info.title, author: t.info.author, duration: t.info.length, link: t.info.uri ?? undefined }));
+  } catch (err) {
+    logInfo('spotify playlist', `full load failed (${(err as Error).name})`);
+    return null;
+  }
+}
+
 /**
  * The rest of a long Spotify playlist, after the embed page's first `have` songs: the whole list through
  * Lavalink (LavaSrc's partner API with an anonymous token from the spotify-tokener container), then the
@@ -191,18 +222,18 @@ export const SPOTIFY_ONLY_100 = `Spotify only lets OctBot read the first ${EMBED
  * Returns the line for the music channel: how many were added, or the 100-song note when it failed.
  * Playlist contents are never logged.
  */
-export async function loadRestOfPlaylist(player: Player, url: string, user: User, have: number, name: string): Promise<string | null> {
-  const res = await search(player, url, user);
+export async function loadRestOfPlaylist(player: Player, url: string, user: User, have: number, name: string, load: (url: string) => Promise<SongLink[] | null> = fullPlaylist): Promise<string | null> {
+  const songs = await load(url);
   // Stopped (or replaced) while it loaded: nothing to add to
   const live = player.LavalinkManager?.getPlayer as ((id: string) => Player | undefined) | undefined;
   if (live && live.call(player.LavalinkManager, player.guildId) !== player) return null;
-  const list = res.failure ? [] : res.tracks;
+  const list = songs ?? [];
   if (list.length <= have) return `-# ${SPOTIFY_ONLY_100.replace('a playlist', `**${escapeTitle(name)}**`)}`;
   const room = musicRules.maxQueue - player.queue.tracks.length;
   if (room <= 0) return `-# The queue is full (${musicRules.maxQueue}), so the rest of **${escapeTitle(name)}** wasn't added.`;
   const requester = player.LavalinkManager.utils.getTransformedRequester(user);
   const find = searcher(player, user);
-  const extra = list.slice(have, have + room).map((t) => pendingTrack({ info: { title: t.info.title, author: t.info.author, duration: t.info.duration }, link: t.info.uri ?? undefined }, requester, find, 'spotify') as unknown as Track);
+  const extra = list.slice(have, have + room).map((t) => pendingTrack({ info: { title: t.title, author: t.author, duration: t.duration }, link: t.link }, requester, find, 'spotify') as unknown as Track);
   await player.queue.add(extra);
   const left = list.length - have - extra.length;
   return `-# Added **${extra.length}** more songs from **${escapeTitle(name)}** (${have + extra.length} in all${left > 0 ? `; ${left} didn't fit, the queue holds ${musicRules.maxQueue}` : ''}).`;

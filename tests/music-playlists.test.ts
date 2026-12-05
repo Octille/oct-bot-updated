@@ -7,7 +7,7 @@ vi.mock('../src/services/commandStats', () => ({ noteLookup: vi.fn() }));
 
 import { artRules, clearArtCache, fillArtwork, isPending, pendingTrack, prefetch, SongNotFound } from '../src/music/lazy';
 import type { Searcher } from '../src/music/resolve';
-import { enqueue, fromMirror, SPOTIFY_ONLY_100 } from '../src/music/play';
+import { enqueue, FULL_PLAYLIST_TIMEOUT_MS, fromMirror, fullPlaylist, SPOTIFY_ONLY_100 } from '../src/music/play';
 import { clearSpotifyToken, fetchAlbumFromApi, parseEmbedPage } from '../src/music/spotifyEmbed';
 import { resetYouTube } from '../src/music/youtube';
 import { env } from '../src/config/env';
@@ -131,6 +131,18 @@ function fakePlayer(queued = 0, missing: Set<string> = new Set()) {
   return { player, q, calls };
 }
 
+/** fetch for both Spotify's embed page (n songs) and Lavalink's full load (world.full songs, 0 = it fails). */
+function spotifyFetch(n: number) {
+  return vi.fn(async (url: string) => {
+    if (String(url).includes('/v4/loadtracks')) {
+      if (!world.full) return new Response(JSON.stringify({ loadType: 'error', data: { message: 'x' } }));
+      const tracks = Array.from({ length: world.full }, (_, i) => ({ info: { title: `Song ${i + 1}`, author: 'Lil Tjay', length: 200_000, uri: `https://open.spotify.com/track/t${i + 1}` } }));
+      return new Response(JSON.stringify({ loadType: 'playlist', data: { info: { name: 'Big One' }, tracks } }));
+    }
+    return new Response(embedPage(n));
+  });
+}
+
 /** Spotify's embed page for a playlist of n songs. */
 function embedPage(n: number) {
   const trackList = Array.from({ length: n }, (_, i) => ({ uri: `spotify:track:t${i + 1}`, title: `Song ${i + 1}`, subtitle: 'Lil Tjay', duration: 200_000, isPlayable: true }));
@@ -186,7 +198,7 @@ describe('long Spotify playlists: the first 100 now, the rest in the background 
   afterEach(() => { vi.unstubAllGlobals(); world.full = 0; Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'true' }); });
 
   it('the rest is queued after the first 100, waiting to be matched, with a line saying how many', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    vi.stubGlobal('fetch', spotifyFetch(100));
     world.full = 300;
     const { player, q } = fakePlayer();
     const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
@@ -199,7 +211,7 @@ describe('long Spotify playlists: the first 100 now, the rest in the background 
   });
 
   it('only what fits in the queue (500)', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    vi.stubGlobal('fetch', spotifyFetch(100));
     world.full = 700;
     const { player, q } = fakePlayer(150);
     const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
@@ -210,7 +222,7 @@ describe('long Spotify playlists: the first 100 now, the rest in the background 
   });
 
   it('falls back to the 100 when the full list fails, and says so', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    vi.stubGlobal('fetch', spotifyFetch(100));
     world.full = 0;
     const { player, q } = fakePlayer();
     const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
@@ -219,15 +231,25 @@ describe('long Spotify playlists: the first 100 now, the rest in the background 
     expect(q.tracks).toHaveLength(100);
   });
 
+  it('the full load has its own long timeout (a 165-song playlist took 13 s, past lavalink-client\'s 10 s); errors and timeouts fall back', async () => {
+    expect(FULL_PLAYLIST_TIMEOUT_MS).toBeGreaterThanOrEqual(60_000);
+    const seen: (AbortSignal | undefined)[] = [];
+    const slow = vi.fn(async (_u: string, init?: RequestInit) => { seen.push(init?.signal ?? undefined); throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); }) as unknown as typeof fetch;
+    expect(await fullPlaylist('https://open.spotify.com/playlist/x', slow)).toBeNull();
+    expect(seen[0]).toBeInstanceOf(AbortSignal);
+    const notFound = vi.fn(async () => new Response(JSON.stringify({ loadType: 'empty', data: {} }))) as unknown as typeof fetch;
+    expect(await fullPlaylist('https://open.spotify.com/playlist/x', notFound)).toBeNull();
+  });
+
   it('SPOTIFY_FULL_PLAYLISTS=false: the 100 only, with the note right away; shorter playlists never try', async () => {
     Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'false' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    vi.stubGlobal('fetch', spotifyFetch(100));
     const { player } = fakePlayer();
     const off = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
     expect(off.more).toBeUndefined();
     expect(off.note).toBe(SPOTIFY_ONLY_100);
     Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'true' });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(40))));
+    vi.stubGlobal('fetch', spotifyFetch(40));
     const short = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
     expect(short.more).toBeUndefined();
     expect(short.note).toBeUndefined();
