@@ -364,6 +364,15 @@ Music carries on when the bot restarts (a deploy, a crash, `docker compose up -d
 - **Shutdown:** SIGTERM saves every player and exits without tearing them down (no "Played" panels, voice statuses kept). `stop_grace_period: 30s` in docker-compose gives it time. `SHUTDOWN_CLEAN_CLOSE=false` in `.env` exits without closing the Discord connection cleanly (the bot may not leave voice at all); it's off by default until it's been tested for a ghost bot in the channel, doubled audio or a stuck voice status.
 - **Deploys:** bot-only deploys don't wait for "nobody playing" any more. Lavalink restarts (application.yml, plugins) still wait.
 
+## Hosting and billing
+
+- **The VM** (`octbot`, e2-medium, zone northamerica-northeast2-a, static IP `octbot-ip` 34.0.43.199) has been **standard (on-demand)** since 2026-12-04, with automatic restart and live migration. Until then it was a **Spot** VM: Google reclaimed it on 2026-12-04 at 17:28 UTC and everything was down for 6.5 h, since Spot VMs don't restart on their own.
+  - Switching Spot → standard needs the VM stopped, and `gcloud compute instances set-scheduling` can't clear the Spot-only fields, so use the API: `POST …/instances/octbot/setScheduling` with `{"preemptible":false,"provisioningModel":"STANDARD","onHostMaintenance":"MIGRATE","automaticRestart":true,"preemptionNoticeDuration":null,"instanceTerminationAction":null}`.
+  - Don't `docker compose stop bot` before stopping the VM: a stopped container stays stopped after the reboot (`unless-stopped`). Stopping the VM already shuts the bot down cleanly (it saves the music, `stop_grace_period: 30s`).
+- **Free trial ends 2027-02-21; everything stops then unless migrated. Plan the move to Oracle Always Free or OVH VPS-2 by early February.** About CA$45-50 a month on the standard VM; CA$417 credit was left on 2026-12-04.
+- **Alerts:** a budget at CA$10 / 25 / 50 of actual spend (emails the billing account's admins); Cloud Monitoring uptime checks on `https://api.octbot.xyz/health` and `https://octbot.xyz` every 5 minutes, alert "OctBot is down" after two failures in a row, emailing octbotdiscord@gmail.com.
+- **Reboots:** every container has `restart: unless-stopped` and Docker starts on boot, so a reboot brings everything back by itself; music comes back from its snapshots.
+
 ## Spotify playlists
 
 Spotify's official Web API won't let our app read other people's playlists (401/403), and its embed page lists only the first 100 songs. So:
