@@ -44,11 +44,27 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
   }
 }
 
+/**
+ * "tts say": the command with its subcommand group and subcommand. Commands launched from a button
+ * (framework/launch.ts) have no options, so only the name.
+ */
+export function commandName(interaction: ChatInputCommandInteraction, name: string): string {
+  const opts = interaction.options as Partial<ChatInputCommandInteraction['options']>;
+  const part = (get?: (required: false) => string | null) => {
+    try {
+      return typeof get === 'function' ? get.call(opts, false) : null;
+    } catch {
+      return null;
+    }
+  };
+  return [name, part(opts.getSubcommandGroup), part(opts.getSubcommand)].filter(Boolean).join(' ');
+}
+
 /** Runs a slash command (or a button that launches one — see framework/launch.ts). */
 export async function runCommand(interaction: ChatInputCommandInteraction, command = commandRegistry.get(interaction.commandName)): Promise<void> {
   if (!command) return respondError(interaction, 'That command no longer exists.');
   // Counted with its subcommand ("tts say"); `_all` gives the day's distinct players and servers
-  const used = [command.data.name, interaction.options.getSubcommandGroup(false), interaction.options.getSubcommand(false)].filter(Boolean).join(' ');
+  const used = commandName(interaction, command.data.name);
   noteUse(used, { userId: interaction.user.id, guildId: interaction.guildId });
   noteUse('_all', { userId: interaction.user.id, guildId: interaction.guildId });
 
