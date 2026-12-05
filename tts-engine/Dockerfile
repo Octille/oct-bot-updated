@@ -2,7 +2,7 @@
 # Both engines are baked in and TTS_ENGINE picks the one loaded:
 # - kokoro: Kokoro-82M (Apache 2.0, hexgrad/Kokoro-82M) through kokoro-onnx (github.com/thewh1teagle/kokoro-onnx)
 # - piper: Piper (github.com/OHF-Voice/piper1-gpl, GPL-3.0) with three medium voices (MIT models; dataset licences in docs/TTS.md)
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 # eSpeak NG (GPL-3.0), run as a separate program for the classic robotic voices (TTS_ENGINE=espeak)
 RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
 # miniaudio (MIT): decodes the MP3 from Google Translate voices for the loudness step (/level)
