@@ -20,6 +20,6 @@ describe('command usage stats', () => {
     expect(await commandUsage(7, now)).toEqual([{ command: 'fish', uses: 3 }, { command: 'daily', uses: 1 }]);
     expect(await commandUsage(1, now)).toEqual([{ command: 'fish', uses: 2 }, { command: 'daily', uses: 1 }]);
     const doc = await CommandUse.findOne({ command: 'daily' }).lean();
-    expect(Object.keys(doc!).sort()).toEqual(['_id', 'command', 'day', 'uses']);
+    expect(Object.keys(doc!).sort()).toEqual(['_id', 'command', 'day', 'players', 'servers', 'uses']);
   });
 });

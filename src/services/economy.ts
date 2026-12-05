@@ -1,3 +1,4 @@
+import { dayNumber } from '../game/streaks';
 import mongoose, { type ClientSession, type FlattenMaps } from 'mongoose';
 import { User, type UserData } from '../models/User';
 import { refreshBoard } from './boardStats';
@@ -123,24 +124,38 @@ export async function ensureUser(userId: string, session?: ClientSession): Promi
   await createProfile(userId, session);
 }
 
-const touch = (userId: string) =>
-  User.findOneAndUpdate({ _id: userId }, { $set: { lastActiveAt: new Date() } }, { new: true, lean: true });
+/**
+ * Marks the player active (one write): last active, and the activity record behind the Reach report:
+ * first seen, a new day counted once, and the last command or button (`used`, when given).
+ */
+const touch = (userId: string, used?: string, now = new Date()) => {
+  const today = dayNumber(now);
+  return User.findOneAndUpdate({ _id: userId }, [{
+    $set: {
+      lastActiveAt: now,
+      'activity.firstSeenAt': { $ifNull: ['$activity.firstSeenAt', now] },
+      'activity.daysActive': { $cond: [{ $eq: ['$activity.lastSeenDay', today] }, { $ifNull: ['$activity.daysActive', 0] }, { $add: [{ $ifNull: ['$activity.daysActive', 0] }, 1] }] },
+      'activity.lastSeenDay': today,
+      ...(used ? { 'activity.lastCommand': { $literal: used } } : {}),
+    },
+  }], { new: true, lean: true });
+};
 
 /**
  * Loads (creating silently if needed) a profile and marks the user as active.
  * Used by the interaction wrapper for every command and button press.
  */
-export async function loadProfile(userId: string): Promise<Profile> {
-  return (await loadProfileDetailed(userId)).profile;
+export async function loadProfile(userId: string, used?: string): Promise<Profile> {
+  return (await loadProfileDetailed(userId, used)).profile;
 }
 
 /** Like loadProfile, but also says whether the profile was just created (a brand-new player). */
-export async function loadProfileDetailed(userId: string): Promise<{ profile: Profile; created: boolean }> {
-  let user: Profile | null = await touch(userId);
+export async function loadProfileDetailed(userId: string, used?: string): Promise<{ profile: Profile; created: boolean }> {
+  let user: Profile | null = await touch(userId, used);
   let created = false;
   if (!user) {
     created = await createProfile(userId);
-    user = await touch(userId);
+    user = await touch(userId, used);
   }
   if (!user) throw new EconomyError('NO_PROFILE', 'Could not load your profile.');
   return { profile: user, created };

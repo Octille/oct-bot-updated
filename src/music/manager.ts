@@ -17,6 +17,7 @@ import { findSong, matchData, type Searcher } from './resolve';
 import { isYouTube, noteYouTubeError } from './youtube';
 import { book as voiceStatusBook, clearLeftover, clearNowPlaying, looksLikeOurs, showNowPlaying, showStatus, ttsStatusText } from './voiceStatus';
 import { isTtsTrack, modeOf } from '../tts/state';
+import { noteUse } from '../services/commandStats';
 
 /**
  * Music (Lavalink). One manager per process. If Lavalink isn't reachable the rest of the bot works;
@@ -190,6 +191,7 @@ export function createLavalink(client: Client): void {
   // TTS clips (tts/mode.ts) are not music: no panel, history, status or error notes for them
   manager.on('trackStart', (player, track) => {
     if (isTtsTrack(track)) return;
+    noteUse('music.track', { userId: (track?.requester as { id?: string } | undefined)?.id, guildId: player.guildId });
     if (track) recordStart(player.guildId, track, player.repeatMode === 'track');
     clearVotes(player.guildId);
     scheduleSave(player.guildId);

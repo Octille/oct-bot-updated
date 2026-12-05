@@ -14,6 +14,7 @@ import { onGuildCreate, onGuildDelete } from './events/guilds';
 import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
 import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
 import { startAudioServer, stopAudioServer, watchEngineDefault } from './tts/engine';
+import { backfillActivity } from './services/reach';
 import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
 import { startDashboardApi, stopDashboardApi } from './services/dashboardApi';
 import { describeVote, thanksMessage } from './ui/vote';
@@ -138,6 +139,8 @@ connectDatabase()
     checkCrashLoop();
     startAudioServer();
     watchEngineDefault();
+    // Once ever: activity records from the coin log, before anyone's next command updates them
+    await backfillActivity();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
     startDisconnectWatch();
     startDiskWatch();

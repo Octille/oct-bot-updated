@@ -8,6 +8,7 @@ import { ANYONE, makeId } from '../lib/customId';
 import { logError, logInfo } from '../lib/logger';
 import { getGuildSettings } from '../models/GuildSettings';
 import { User } from '../models/User';
+import { noteUse } from '../services/commandStats';
 import { endMusic, lavalink } from '../music/manager';
 import { clearNowPlaying, showStatus, ttsStatusText } from '../music/voiceStatus';
 import { row } from '../ui/kit';
@@ -315,6 +316,7 @@ export function attachTts(client: Client): void {
   });
   // How long the first part of a message took to start (no text; docs/TTS.md, "Speed")
   manager.on('trackStart', (_player, track) => {
+    if (isTtsTrack(track)) noteUse('tts.clip', { guildId: _player.guildId });
     const id = isTtsTrack(track) ? clipIdOf(track?.info.uri) : null;
     const t = id ? timings.get(id) : undefined;
     if (!id || !t) return;

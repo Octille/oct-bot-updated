@@ -186,6 +186,17 @@ const userSchema = new Schema(
     /** Fishdex completion rewards already claimed (percentages). */
     fishdexRewards: { type: [Number], default: [] },
 
+    /**
+     * When the player uses OctBot (services/economy.ts touch; the Reach report): first and last day seen,
+     * how many different days, and the last command or button used. No message content.
+     */
+    activity: {
+      firstSeenAt: { type: Date, default: null },
+      lastSeenDay: { type: Number, default: null },
+      daysActive: { type: Number, default: 0 },
+      lastCommand: { type: String, default: null },
+    },
+
     stats: {
       worked: { type: Number, default: 0 },
       perfectShifts: { type: Number, default: 0 },

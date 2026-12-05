@@ -8,7 +8,7 @@ import { loadProfile, loadProfileDetailed } from '../services/economy';
 import { welcomeHub } from '../ui/handlers';
 import { ensureQuests } from '../services/quests';
 import * as cooldowns from '../services/cooldowns';
-import { noteCommandUse } from '../services/commandStats';
+import { noteUse } from '../services/commandStats';
 import { commandRegistry, componentRegistry } from './registry';
 import { setCommandRunner } from './commandList';
 import { respondError } from './respond';
@@ -47,7 +47,10 @@ export async function routeInteraction(interaction: Interaction): Promise<void> 
 /** Runs a slash command (or a button that launches one — see framework/launch.ts). */
 export async function runCommand(interaction: ChatInputCommandInteraction, command = commandRegistry.get(interaction.commandName)): Promise<void> {
   if (!command) return respondError(interaction, 'That command no longer exists.');
-  noteCommandUse(command.data.name);
+  // Counted with its subcommand ("tts say"); `_all` gives the day's distinct players and servers
+  const used = [command.data.name, interaction.options.getSubcommandGroup(false), interaction.options.getSubcommand(false)].filter(Boolean).join(' ');
+  noteUse(used, { userId: interaction.user.id, guildId: interaction.guildId });
+  noteUse('_all', { userId: interaction.user.id, guildId: interaction.guildId });
 
   let claimedCooldown = false;
   try {
@@ -58,7 +61,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction, comma
       await interaction.deferReply(command.defer === 'ephemeral' ? { flags: MessageFlags.Ephemeral } : {});
     }
 
-    const loaded = await loadProfileDetailed(interaction.user.id);
+    const loaded = await loadProfileDetailed(interaction.user.id, used);
     const created = loaded.created;
     // New quests on the first interaction after a daily/weekly reset
     const profile = await ensureQuests(loaded.profile);
@@ -128,7 +131,9 @@ async function runComponent(interaction: ComponentInteraction): Promise<void> {
   }
 
   try {
-    const profile = await ensureQuests(await loadProfile(interaction.user.id));
+    noteUse(`button:${id.prefix}`, { userId: interaction.user.id, guildId: interaction.guildId });
+    noteUse('_all', { userId: interaction.user.id, guildId: interaction.guildId });
+    const profile = await ensureQuests(await loadProfile(interaction.user.id, `button:${id.prefix}`));
     await handler.execute({ interaction, client: interaction.client, id, profile });
     await announceAchievements(interaction);
   } catch (err) {

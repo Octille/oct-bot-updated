@@ -1,3 +1,4 @@
+import { reachReport } from '../../services/reach';
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { embed } from '../../lib/embeds';
@@ -40,6 +41,8 @@ export default defineCommand({
       .addBooleanOption((o) => o.setName('confirm').setDescription('True to really reset; false shows what would go').setRequired(true)))
     .addSubcommand((s) => s.setName('log').setDescription("A player's latest transactions")
       .addUserOption((o) => o.setName('user').setDescription('Who').setRequired(true)))
+    .addSubcommand((s) => s.setName('reach').setDescription('Who uses OctBot: servers, players, commands, music, return rates')
+      .addIntegerOption((o) => o.setName('days').setDescription('Period (default 7)').addChoices({ name: '7 days', value: 7 }, { name: '14 days', value: 14 }, { name: '30 days', value: 30 })))
     .addSubcommand((s) => s.setName('stats').setDescription('Coins in circulation, created vs destroyed')
       .addIntegerOption((o) => o.setName('days').setDescription('Period (default 7)').addChoices({ name: '24 hours', value: 1 }, { name: '7 days', value: 7 }, { name: '30 days', value: 30 }))),
   category: 'utility',
@@ -85,6 +88,24 @@ export default defineCommand({
       });
       return interaction.editReply({ embeds: [embed('utility').setTitle(`${titleIcon('info')} Transactions › ${user!.username}`)
         .setDescription(lines.length ? lines.join('\n') : 'No transactions yet.')], allowedMentions: { parse: [] } });
+    }
+
+    if (sub === 'reach') {
+      const r = await reachReport(interaction.options.getInteger('days') ?? 7);
+      const pct = (b: { eligible: number; back: number }) => (b.eligible ? `${b.back}/${b.eligible} (${Math.round((b.back / b.eligible) * 100)}%)` : 'not enough data yet');
+      const e = embed('utility').setTitle(`${titleIcon('info')} Reach › last ${r.days} days`)
+        .setDescription([
+          `**Servers:** ${num(interaction.client.guilds.cache.size)} now · ${num(r.joins)} joined · ${num(r.leaves)} left`,
+          `**Players:** ${num(r.newPlayers)} new · ${num(r.veteransBack)} of ${num(r.veterans)} veterans back since the relaunch`,
+          `**Came back** (seen again N+ days after their first): day 1 ${pct(r.returning.d1)} · day 7 ${pct(r.returning.d7)} · day 30 ${pct(r.returning.d30)}`,
+          '-# Counts only. Distinct players and servers per day are counted since 2026-12-05 (a restart can undercount that day).',
+        ].join('\n'))
+        .addFields(
+          { name: 'Per day (uses · players · servers · songs · TTS clips)', value: r.perDay.slice(-14).map((d) => `\`${day(d.day)}\` ${num(d.uses)} · ${num(d.players)} · ${num(d.servers)} · ${num(d.songs)}${d.songServers ? ` in ${num(d.songServers)}` : ''} · ${num(d.ttsClips)}`).join('\n') || '—' },
+          { name: 'Top commands', value: r.topCommands.map((c) => `\`/${c.command}\` ${num(c.uses)}`).join(' · ').slice(0, 1024) || 'No uses counted yet.' },
+          { name: 'Where new players stop (gone 3+ days: last thing used)', value: r.stops.map((s) => `\`${s.command}\` ${num(s.players)}`).join(' · ') || 'Nobody yet.' },
+        );
+      return interaction.editReply({ embeds: [e] });
     }
 
     // stats

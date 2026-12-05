@@ -97,13 +97,15 @@ Gambling is roughly break-even (bets ₪458k, payouts ₪423k). The gathering lo
 
 ### 1.7 Reach: all of OctBot, not just the economy (2026-12-05)
 
-Counts only. Command use has **no history anywhere**: the bot doesn't log commands, and its logs (and Lavalink's) reset on every deploy. So there's no "top 15 commands" yet; the usage counter in section 13.1 is what makes it possible.
+Counts only. Commands are counted per day in `command_uses` since **2026-12-02** (counts only; correction: the first version of this report missed it). The bot's own logs (and Lavalink's) reset on every deploy.
+
+**Top commands, Dec 2–5 (306 uses):** `/play` 120, `/music` 33, `/blackjack` 27, `/tts` 22, `/join` 14, `/coinflip` 7, `/balance` 6, `/beg` 6, `/mine` 6, `/work` 5, `/fish` 5, `/daily` 4, `/help` 4, `/karaoke` 3, `/hunt` 3. Per day: 54, 69, 141, 42. **Music and TTS are about 60% of all use.**
 
 | | |
 |---|---|
 | Servers OctBot is in | **91** (85 had it before 2026, from the original bot) |
 | Joined since the relaunch (Discord's join dates) | **4** (3 in the last 7 days) |
-| Left since the relaunch | unknown: the error-log channel holds no join/leave notices since the relaunch (not set, or unreadable); section 13.1 records both from now on |
+| Left since the relaunch | unknown: `ERROR_LOG_CHANNEL_ID` isn't set in production, so join/leave notices went nowhere; section 13.1 counts both from now on |
 | Servers with members chatting (chat XP), last 7 days | 7 servers, 52 members (passive: it's chat in a server OctBot is in, not use of OctBot) |
 | Servers where admins changed settings, last 7 days | 3 |
 | Warnings, karaoke, AFK, raid hits, last 7 days | none |
