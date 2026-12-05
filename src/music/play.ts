@@ -238,7 +238,8 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
   const rest = songs.slice(at).map((song) => pendingTrack(song, requester, find, source) as unknown as Track);
   // Covers for the waiting Spotify songs arrive in the background (the dashboard's queue shows them)
   void fillArtwork(rest).catch(() => {});
-  const note = spotifyCut ? `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist.` : undefined;
+  // YouTube links are refused (NO_YOUTUBE): Apple Music and SoundCloud playlists load up to the queue's 500
+  const note = spotifyCut ? `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to ${musicRules.maxQueue} songs).` : undefined;
   return { tracks: [first, ...rest], name, skipped: skipped || undefined, total: total > songs.length ? total : undefined, note };
 }
 

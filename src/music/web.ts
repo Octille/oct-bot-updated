@@ -196,6 +196,8 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
       const missing = found.skipped ? ` (${found.skipped} song${found.skipped === 1 ? '' : 's'} couldn't be found)` : '';
       const where = action.next && p.queue.tracks.length > found.tracks.length ? ' to play next' : '';
       did = found.tracks.length > 1 ? `added ${found.tracks.length} tracks${found.name ? ` from **${escapeTitle(found.name)}**` : ''}${where}${missing}` : `added **${escapeTitle(first.info.title)}**${where}`;
+      // The same note as /play (e.g. Spotify's 100-song limit)
+      if (found.note) did += `. ${found.note.replace(/\.$/, '')}`;
       break;
     }
     case 'requeue': {

@@ -364,6 +364,10 @@ Music carries on when the bot restarts (a deploy, a crash, `docker compose up -d
 - **Shutdown:** SIGTERM saves every player and exits without tearing them down (no "Played" panels, voice statuses kept). `stop_grace_period: 30s` in docker-compose gives it time. `SHUTDOWN_CLEAN_CLOSE=false` in `.env` exits without closing the Discord connection cleanly (the bot may not leave voice at all); it's off by default until it's been tested for a ghost bot in the channel, doubled audio or a stuck voice status.
 - **Deploys:** bot-only deploys don't wait for "nobody playing" any more. Lavalink restarts (application.yml, plugins) still wait.
 
+## Later
+
+- **Spotify playlists over 100 songs:** revisit spotify-tokener + LavaSrc `preferPartnerApi` after moving to a server with more RAM; test first, behind `SPOTIFY_FULL_PLAYLISTS`. Tested 2026-12-04: LavaSrc 4.8.3's own anonymous token fails ("No secret found": Spotify moved the TOTP secret), so it needs `customTokenEndpoint` pointing at a self-hosted spotify-tokener (headless Chrome, roughly 300-500 MB). The official Web API can't read other people's playlists for our app (401/403).
+
 ## Data requests
 
 The Privacy Policy promises these within 30 days of an email to support@octbot.xyz.

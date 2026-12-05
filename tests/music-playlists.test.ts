@@ -145,7 +145,7 @@ describe('playlists fill the free queue space, start at once, and say what happe
     expect(utils.isTrack(found.tracks[0]!)).toBe(true);
     expect(found.tracks.slice(1).every(isPending)).toBe(true);
     expect(calls.length).toBeLessThanOrEqual(3); // only the first song was searched
-    expect(found.note).toBe('Spotify only lets OctBot read the first 100 songs of a playlist.');
+    expect(found.note).toBe('Spotify only lets OctBot read the first 100 songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to 500 songs).');
   });
 
   it('the queue holds 500: a long list fills what\'s free ("Added 50 of 100 songs")', async () => {
