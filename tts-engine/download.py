@@ -64,7 +64,8 @@ def main():
     wanted = set()
     got = kept = failed = 0
     for key, voice in catalog["voices"].items():
-        if voice.get("baked"):
+        # Baked into the image, or an eSpeak voice (no file)
+        if voice.get("baked") or "file" not in voice:
             continue
         for kind, suffix in (("config", ".onnx.json"), ("model", ".onnx")):
             name = voice["file"] + suffix
