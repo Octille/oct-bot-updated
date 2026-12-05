@@ -6,6 +6,7 @@ import { findVoice, offeredVoices, TTS_LANGUAGES, usable, voiceFor, voiceLabel }
 import { makeId } from '../../lib/customId';
 import { row } from '../../ui/kit';
 import { applyChange } from '../../services/guildSettings';
+import { economyHint } from '../../services/hints';
 import { BUILT_IN_PRONUNCIATIONS } from '../../tts/speech';
 import { embed } from '../../lib/embeds';
 import { UserError } from '../../lib/errors';
@@ -40,7 +41,7 @@ export default defineCommand({
     const matches = offeredVoices().filter((v) => !q || voiceLabel(v).toLowerCase().includes(q) || v.language === q || TTS_LANGUAGES[v.language].toLowerCase().startsWith(q));
     await interaction.respond(matches.slice(0, 25).map((v) => ({ name: voiceLabel(v), value: v.key })));
   },
-  async execute({ interaction, client }) {
+  async execute({ interaction, client, profile }) {
     const sub = interaction.options.getSubcommand();
     // Every /tts reply is private (deferred ones were deferred privately)
     const reply = (text: string) => {
@@ -150,6 +151,9 @@ export default defineCommand({
     }, receivedAt);
     if (result === 'limited') throw new UserError('Slow down a little: at most 3 messages every 10 seconds are read.');
     if (result === 'empty') throw new UserError("There's nothing to say in that (links, code and emoji aren't read).");
-    return reply(`${icon('success')} Saying it now.`);
+    await reply(`${icon('success')} Saying it now.`);
+    // Sometimes a private economy tip after it (one a day per player, shared with /play; services/hints.ts)
+    await economyHint(interaction, profile);
+    return;
   },
 });

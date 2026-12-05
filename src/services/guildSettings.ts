@@ -21,6 +21,7 @@ import { announceOpened } from '../scheduler/events';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL } from '../ui/settings';
 import { MODLOG_CATEGORIES, MODLOG_KEYS, modLogCategories, type ModLogCategory } from './auditLog';
 import { invalidateGambling } from './gambling';
+import { invalidateHints } from './hints';
 import { invalidateLevelSettings } from './levels';
 import { spawnWeekly } from './raids';
 import { rewardBlocker } from './roles';
@@ -40,6 +41,7 @@ const channelList = z.array(snowflake).max(25);
 
 export const changeSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('gamblingEnabled'), value: z.boolean() }),
+  z.object({ key: z.literal('economyHints'), value: z.boolean() }),
   z.object({ key: z.literal('music.voiceStatus'), value: z.boolean() }),
   z.object({ key: z.literal('music.autoplay'), value: z.boolean() }),
   z.object({ key: z.literal('music.voteSkip'), value: z.boolean() }),
@@ -175,6 +177,11 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       await save({ $set: { gamblingEnabled: change.value } });
       invalidateGambling(id);
       return { message: `Gambling is ${onOff(change.value)}.` };
+
+    case 'economyHints':
+      await save({ $set: { economyHints: change.value } });
+      invalidateHints(id);
+      return { message: change.value ? 'Economy hints are on: after `/play` or `/tts say`, a player sometimes gets a private tip (at most one a day).' : 'Economy hints are off in this server.' };
 
     case 'music.voiceStatus':
       await save({ $set: { 'music.voiceStatus': change.value } });
@@ -402,6 +409,7 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
 /** What each change is called in the audit log, the mod log and on the dashboard. */
 export const CHANGE_LABELS: Record<Change['key'], string> = {
   gamblingEnabled: 'Gambling',
+  economyHints: 'Economy hints',
   'music.voiceStatus': 'Song in the voice channel status',
   'music.autoplay': 'Autoplay',
   'music.voteSkip': 'Vote skip',
@@ -438,6 +446,7 @@ export function valueOf(doc: Saved, change: Change): unknown {
   const l = doc?.levels;
   switch (change.key) {
     case 'gamblingEnabled': return doc?.gamblingEnabled !== false;
+    case 'economyHints': return doc?.economyHints !== false;
     case 'music.voiceStatus': return doc?.music?.voiceStatus !== false;
     case 'music.autoplay': return !!doc?.music?.autoplay;
     case 'music.voteSkip': return !!doc?.music?.voteSkip;

@@ -83,6 +83,7 @@ export const settingsHandler = defineComponent({
     const change = ((): Change | null => {
       switch (`${section}:${action}`) {
         case 'general:gamble': return { key: 'gamblingEnabled', value: !s.gamblingEnabled };
+        case 'general:hints': return { key: 'economyHints', value: s.economyHints === false };
         case 'levels:announce': {
           const where = values[0];
           return where === 'same' || where === 'channel' || where === 'dm' || where === 'off' ? { key: 'levels.announce', value: where } : null;

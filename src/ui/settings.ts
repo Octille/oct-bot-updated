@@ -22,7 +22,7 @@ import { icon } from '../lib/icons';
  * settings. Custom IDs: `st:<owner>:nav[:<section>]` to move, `st:<owner>:<section>:<action>` to change.
  */
 export const SECTIONS = {
-  general: { title: 'General', blurb: 'Gambling on or off' },
+  general: { title: 'General', blurb: 'Gambling and economy hints' },
   music: { title: 'Music', blurb: 'Now playing in the voice channel status' },
   tts: { title: 'TTS', blurb: 'Read chat aloud in voice channels' },
   ttsread: { title: 'TTS reading', blurb: 'Who is read, names, speed, length, prefixes, queue' },
@@ -51,6 +51,7 @@ export interface Settings {
   modLogChannelId?: string | null;
   modLogEvents?: Partial<Record<ModLogCategory, boolean | null>> | null;
   gamblingEnabled?: boolean | null;
+  economyHints?: boolean | null;
   music?: { voiceStatus?: boolean | null; autoplay?: boolean | null; voteSkip?: boolean | null } | null;
   tts?: {
     enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null; defaultVoice?: string | null;
@@ -109,7 +110,7 @@ const toggle = (id: string, label: string, on: boolean | null | undefined) => bt
 /** One-line summary per section for the home screen. */
 function summary(section: Section, s: Settings): string {
   switch (section) {
-    case 'general': return `Gambling ${onOff(s.gamblingEnabled)}`;
+    case 'general': return `Gambling ${onOff(s.gamblingEnabled)} · economy hints ${onOff(s.economyHints !== false)}`;
     case 'music': return `Voice channel status ${onOff(s.music?.voiceStatus !== false)} · autoplay ${onOff(s.music?.autoplay)} · vote skip ${onOff(s.music?.voteSkip)}`;
     case 'ttsread': return `${s.tts?.allowedRoleIds?.length ? `${s.tts.allowedRoleIds.length} role${s.tts.allowedRoleIds.length === 1 ? '' : 's'}` : 'Everyone'} · ${s.tts?.speed ?? 'normal'} speed · ${s.tts?.maxChars ?? ttsRules.maxChars} characters`;
     case 'tts': return s.tts?.enabled === false ? 'Off' : `On · ${s.tts?.channelIds?.length ? `${s.tts.channelIds.length} channel${s.tts.channelIds.length === 1 ? '' : 's'}` : 'where /join is used'}`;
@@ -149,8 +150,11 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
 
   switch (section) {
     case 'general':
-      lines.push(`**Gambling:** ${onOff(s.gamblingEnabled)}`, '-# Casino games (coinflip, slots, blackjack…) for everyone in this server.');
-      components.push(rowOf(back, toggle(id(section, 'gamble'), 'Gambling', s.gamblingEnabled)));
+      lines.push(
+        `**Gambling:** ${onOff(s.gamblingEnabled)}`, '-# Casino games (coinflip, slots, blackjack…) for everyone in this server.',
+        `**Economy hints:** ${onOff(s.economyHints !== false)}`, '-# After `/play` or `/tts say`, a player sometimes gets a private tip like "your daily is ready" (at most one a day).',
+      );
+      components.push(rowOf(back, toggle(id(section, 'gamble'), 'Gambling', s.gamblingEnabled), toggle(id(section, 'hints'), 'Economy hints', s.economyHints !== false)));
       break;
 
     case 'music': {

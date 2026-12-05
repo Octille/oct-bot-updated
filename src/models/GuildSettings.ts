@@ -50,6 +50,8 @@ const guildSettingsSchema = new Schema(
     /** Moderation case numbers (warnings, bans, kicks, timeouts) count up per server. */
     modCaseCounter: { type: Number, default: 0 },
     gamblingEnabled: { type: Boolean, default: true },
+    /** A private economy hint after /play and /tts say, at most once a day per player (services/hints.ts). */
+    economyHints: { type: Boolean, default: true },
 
     music: {
       /** The now-playing song as the bot's voice channel status. */

@@ -27,6 +27,7 @@
   },
   "description": "",
   "devDependencies": {
+    "@iconify-json/game-icons": "1.2.4",
     "@resvg/resvg-js": "^2.6.2",
     "@tabler/icons": "^3.52.0",
     "@types/node": "^20.19.43",

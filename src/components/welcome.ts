@@ -6,6 +6,7 @@ import { icon } from '../lib/icons';
 import { WELCOME_CHESTS } from '../content/welcomeBack';
 import { skipStarter } from '../services/starter';
 import { claimChest } from '../services/welcomeBack';
+import { hintsOff } from '../services/hints';
 import { btn, ids, NAV, row } from '../ui/kit';
 
 /** Getting started's Skip button (`start:<owner>:skip`). */
@@ -41,5 +42,15 @@ export const serverWelcomeHandler = defineComponent({
       return;
     }
     await launchCommand('settings', interaction);
+  },
+});
+
+/** An economy hint's "Don't show these" (`hint:<owner>:off`): no more hints for this player. */
+export const hintOffHandler = defineComponent({
+  prefix: 'hint',
+  async execute({ interaction, id }) {
+    if (!interaction.isButton() || id.args[0] !== 'off') return;
+    await hintsOff(interaction.user.id);
+    await interaction.update({ embeds: [embed('success').setDescription("Got it: no more tips. Servers can turn them off for everyone in `/settings` → General.")], components: [] });
   },
 });

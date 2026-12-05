@@ -1,3 +1,4 @@
+import { economyHint } from '../../services/hints';
 import { MessageFlags, SlashCommandBuilder, type AutocompleteInteraction, type ChatInputCommandInteraction, type Client, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { resolveChoice, suggest } from '../../music/suggest';
@@ -20,8 +21,10 @@ export default defineCommand({
   // Empty box: your last songs (music/recent.ts)
   autocomplete: songAutocomplete,
   // Not deferred up front, and all replies are private: the now-playing panel is the public message
-  async execute({ interaction, client }) {
-    return playQuery(interaction, client, interaction.options.getString('query')?.trim() ?? '');
+  async execute({ interaction, client, profile }) {
+    await playQuery(interaction, client, interaction.options.getString('query')?.trim() ?? '');
+    // Sometimes a private economy tip after it (one a day per player; services/hints.ts)
+    await economyHint(interaction, profile);
   },
 });
 

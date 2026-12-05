@@ -9,6 +9,7 @@ import { welcomeHub } from '../ui/handlers';
 import { ensureQuests } from '../services/quests';
 import * as cooldowns from '../services/cooldowns';
 import { noteUse } from '../services/commandStats';
+import { noteHintFollowed } from '../services/hints';
 import { starterAfter, starterOpen } from '../services/starter';
 import { chestDue, offerChest } from '../services/welcomeBack';
 import { starterPayload } from '../ui/starter';
@@ -99,6 +100,7 @@ export async function runCommand(interaction: ChatInputCommandInteraction, comma
     }
 
     await command.execute({ interaction, client: interaction.client, profile });
+    noteHintFollowed(interaction.user.id, used, interaction.guildId);
     const greeted = await greetNewPlayer(interaction);
     await welcomeBack(interaction, profile);
     await starterNote(interaction, profile, used, ECONOMY.has(command.category), greeted);

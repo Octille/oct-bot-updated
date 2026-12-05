@@ -175,6 +175,7 @@ export function settingsView(guild: GuildFacts, s: Settings, auditLog: boolean |
   const levels: NonNullable<Settings['levels']> = s.levels ?? {};
   const view = {
     gamblingEnabled: s.gamblingEnabled !== false,
+    economyHints: s.economyHints !== false,
     music: { voiceStatus: s.music?.voiceStatus !== false, autoplay: !!s.music?.autoplay, voteSkip: !!s.music?.voteSkip },
     tts: {
       enabled: s.tts?.enabled !== false, channelIds: [...(s.tts?.channelIds ?? [])], badWordFilter: !!s.tts?.badWordFilter, defaultVoice: findVoice(s.tts?.defaultVoice)?.key ?? null,

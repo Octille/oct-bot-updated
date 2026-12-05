@@ -200,6 +200,9 @@ const userSchema = new Schema(
       until: { type: Date, default: null },
     },
 
+    /** The UTC day an economy hint was last shown (one a day, across all servers). */
+    hintDay: { type: Number, default: null },
+
     /** Welcome back (services/welcomeBack.ts). */
     welcomeBack: {
       /** A veteran's first-visit chest is claimed (once ever). */
@@ -309,6 +312,8 @@ const userSchema = new Schema(
 
     settings: {
       dmReminders: { type: Boolean, default: false },
+      /** No economy hints after /play and /tts say (services/hints.ts). */
+      noHints: { type: Boolean, default: false },
       /** UTC hour (0–23) to send reminders; null = the hour they usually claim their daily. */
       remindHour: { type: Number, default: null, min: 0, max: 23 },
       /** DM when they can vote on top.gg again. */
