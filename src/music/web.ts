@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { musicRules } from '../content/music';
 import { UserError } from '../lib/errors';
 import { isTtsTrack, modeOf } from '../tts/state';
-import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
+import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, playNow, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from './actions';
 import { recentHistory } from './history';
 import { lavalink, leaveCheck, listenerIdsFor, nodeReady, postMusicNote, refreshPanel, voiceCheck } from './manager';
 import { escapeTitle, formatTime } from './panel';
@@ -36,6 +36,8 @@ export const musicActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('volume'), value: z.number().int().min(0).max(musicRules.maxVolume) }),
   /** Queue positions are 1-based, like /music. */
   z.object({ type: z.literal('jump'), position: z.number().int().min(1) }),
+  /** Plays that queued song now and keeps the ones above it (jump drops them). */
+  z.object({ type: z.literal('playnow'), position: z.number().int().min(1) }),
   z.object({ type: z.literal('remove'), position: z.number().int().min(1) }),
   z.object({ type: z.literal('move'), from: z.number().int().min(1), to: z.number().int().min(1) }),
   /** `next`: to the front of the queue (playlists in order), like /music playnext. */
@@ -173,6 +175,7 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
     case 'jump': did = lower(await jumpTo(p, action.position)).replace(/^playing (.*) now$/, 'played $1 now'); break;
     case 'remove': did = `${lower(await removeAt(p, action.position))} from the queue`; break;
     case 'move': did = lower(await moveTrack(p, action.from, action.to)); break;
+    case 'playnow': did = lower(await playNow(p, action.position)).replace(/^playing (.*) now$/, 'played $1 now'); break;
     case 'clear': did = lower(await clearQueue(p)); break;
     case 'replay': did = lower(await replay(p)); break;
     case 'dedupe': did = lower(await dedupe(p)); break;

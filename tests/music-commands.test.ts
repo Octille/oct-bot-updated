@@ -20,7 +20,9 @@ vi.mock('../src/music/suggest', async (orig) => ({
   spotifySongs: vi.fn(async () => world.spotify),
 }));
 
-import { clearQueue, dedupe, duplicatePositions, jumpTo, moveTrack, removeAt, replay, skipAs } from '../src/music/actions';
+import { clearQueue, dedupe, duplicatePositions, jumpTo, moveTrack, playNow, removeAt, replay, skipAs } from '../src/music/actions';
+import { clearHistory, recentHistory, recordStart } from '../src/music/history';
+import { pendingTrack, isPending } from '../src/music/lazy';
 import { enqueue } from '../src/music/play';
 import { decideSkip, recountVotes, skipVotes, votesNeeded, clearVotes } from '../src/music/voteSkip';
 import { autoplayNext, pickSimilar } from '../src/music/autoplay';
@@ -91,6 +93,36 @@ describe('queue commands (positions as /music queue shows them)', () => {
     expect(titles(q)).toEqual([]);
     expect(q.queue.current?.info.title).toBe('Now');
     await expect(clearQueue(q)).rejects.toThrow('already empty');
+  });
+
+  it('play now keeps the rest: #4 plays, #1–#3 stay in order, the old song goes to history (jump drops them)', async () => {
+    clearHistory('g1');
+    const p = playerWith('Now', ['A', 'B', 'C', 'D', 'E']);
+    recordStart('g1', p.queue.current as Track, false);
+    // What the library and manager do on a skip: the next song starts and is recorded
+    const skip = p.skip as unknown as ReturnType<typeof vi.fn>;
+    skip.mockImplementation(async () => { p.queue.current = p.queue.tracks.shift() as Track; recordStart('g1', p.queue.current as Track, false); });
+    expect(await playNow(p, 4)).toBe('Playing **D** now.');
+    expect(p.queue.current?.info.title).toBe('D');
+    expect(titles(p)).toEqual(['A', 'B', 'C', 'E']);
+    expect(recentHistory('g1').map((x) => x.info.title)).toEqual(['Now']);
+    // #1 is just a skip; out of range is refused like jump
+    expect(await playNow(p, 1)).toBe('Playing **A** now.');
+    expect(titles(p)).toEqual(['B', 'C', 'E']);
+    await expect(playNow(p, 9)).rejects.toThrow('The queue only has 3 tracks.');
+    // jump still drops the ones above
+    const q = playerWith('Now', ['A', 'B', 'C', 'D']);
+    await jumpTo(q, 3);
+    expect(q.queue.current?.info.title).toBe('C');
+    expect(titles(q)).toEqual(['D']);
+  });
+
+  it('play now works on a waiting playlist song (it\'s matched when it starts)', async () => {
+    const p = playerWith('Now', ['A']);
+    await p.queue.add(pendingTrack({ info: { title: 'Waiting', author: 'Lil Tjay', duration: 200_000 } }, { id: 'u1' }, async () => ({ tracks: [], failure: null }), 'spotify') as unknown as Track);
+    expect(await playNow(p, 2)).toBe('Playing **Waiting** now.');
+    expect(isPending(p.queue.current)).toBe(true); // the library resolves it as it starts (music/lazy.ts)
+    expect(titles(p)).toEqual(['A']);
   });
 
   it('replay restarts the current song', async () => {
@@ -235,7 +267,7 @@ describe('Save, karaoke, settings, the command', () => {
 
   it('during karaoke: playnext and dedupe are refused like the other queue changes; replay and history are fine', () => {
     const s = newSession({ guildId: 'g1', textChannelId: 't', voiceChannelId: 'v', starterId: 'h', lyricsOff: false });
-    for (const a of ['playnext', 'dedupe', 'move', 'clear', 'back']) expect(karaokeRefusal(s, a, 'h', true), a).toMatch(/Karaoke is on/);
+    for (const a of ['playnext', 'dedupe', 'move', 'clear', 'back', 'playnow']) expect(karaokeRefusal(s, a, 'h', true), a).toMatch(/Karaoke is on/);
     for (const a of ['replay', 'history', 'queue']) expect(karaokeRefusal(s, a, 'x', false), a).toBeNull();
   });
 
@@ -250,7 +282,7 @@ describe('Save, karaoke, settings, the command', () => {
   it('/music has every dashboard action; /play keeps exactly one option', () => {
     const music = getCommandList().find((c) => c.data.name === 'music')!.data.toJSON();
     const subs = music.options!.map((o) => o.name);
-    for (const s of ['move', 'clear', 'back', 'history', 'playnext', 'replay', 'dedupe', 'autoplay', 'skip', 'pause', 'stop', 'loop', 'volume', 'seek', 'shuffle', 'remove', 'jump', 'queue']) expect(subs, s).toContain(s);
+    for (const s of ['move', 'clear', 'back', 'history', 'playnext', 'playnow', 'replay', 'dedupe', 'autoplay', 'skip', 'pause', 'stop', 'loop', 'volume', 'seek', 'shuffle', 'remove', 'jump', 'queue']) expect(subs, s).toContain(s);
     expect(subs.length).toBeLessThanOrEqual(25);
     const play = getCommandList().find((c) => c.data.name === 'play')!.data.toJSON();
     expect(play.options!.map((o) => o.name)).toEqual(['query']);

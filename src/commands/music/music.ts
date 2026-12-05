@@ -9,7 +9,7 @@ import { UserError } from '../../lib/errors';
 import { icon, titleIcon } from '../../lib/icons';
 import { logError } from '../../lib/logger';
 import { button, rows } from '../../lib/ui';
-import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, parsePosition, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from '../../music/actions';
+import { back, clearQueue, cycleLoop, dedupe, jumpTo, moveTrack, playNow, parsePosition, removeAt, replay, setVolume, shuffle, skipAs, stop, togglePause } from '../../music/actions';
 import { enqueue } from '../../music/play';
 import { recentHistory } from '../../music/history';
 import { applyChange } from '../../services/guildSettings';
@@ -35,7 +35,9 @@ export default defineCommand({
     .addSubcommand((s) => s.setName('shuffle').setDescription('Shuffle the queue'))
     .addSubcommand((s) => s.setName('remove').setDescription('Remove a track from the queue')
       .addIntegerOption((o) => o.setName('position').setDescription('Its number in the queue').setRequired(true).setMinValue(1)))
-    .addSubcommand((s) => s.setName('jump').setDescription('Skip ahead to a track in the queue')
+    .addSubcommand((s) => s.setName('jump').setDescription('Skip ahead to a track (the ones above it are dropped)')
+      .addIntegerOption((o) => o.setName('position').setDescription('Its number in the queue').setRequired(true).setMinValue(1)))
+    .addSubcommand((s) => s.setName('playnow').setDescription('Play a queued track now and keep the rest of the queue')
       .addIntegerOption((o) => o.setName('position').setDescription('Its number in the queue').setRequired(true).setMinValue(1)))
     .addSubcommand((s) => s.setName('move').setDescription('Move a track to another place in the queue')
       .addIntegerOption((o) => o.setName('from').setDescription('Its number in the queue now').setRequired(true).setMinValue(1))
@@ -100,6 +102,7 @@ export default defineCommand({
       // The same actions as the panel and the dashboard (music/actions.ts)
       case 'remove': text = await removeAt(p, interaction.options.getInteger('position', true)); break;
       case 'jump': text = await jumpTo(p, interaction.options.getInteger('position', true)); break;
+      case 'playnow': text = await playNow(p, interaction.options.getInteger('position', true)); break;
       case 'move': text = await moveTrack(p, interaction.options.getInteger('from', true), interaction.options.getInteger('to', true)); break;
       case 'clear': text = await clearQueue(p); break;
       case 'back': text = await back(p); break;

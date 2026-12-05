@@ -151,6 +151,24 @@ export async function jumpTo(player: Player, position: number): Promise<string> 
   return `Playing **${escapeTitle(title)}** now.`;
 }
 
+/**
+ * Plays the track at `position` now and keeps the rest: it moves to the front, then the current song
+ * is skipped (to history, as any skip). Unlike jumpTo, the songs that were above it stay queued, in order.
+ */
+export async function playNow(player: Player, position: number): Promise<string> {
+  if (karaokeSession(player.guildId)) throw new UserError(KARAOKE_QUEUE);
+  inQueue(player, position);
+  // Read it first: the library's splice returns the track itself (not an array) when it removes one
+  const chosen = player.queue.tracks[position - 1] as Track | undefined;
+  if (!chosen) throw new UserError("That track isn't in the queue any more.");
+  if (position > 1) {
+    await player.queue.splice(position - 1, 1);
+    await player.queue.add(chosen, 0);
+  }
+  await player.skip();
+  return `Playing **${escapeTitle(chosen.info.title)}** now.`;
+}
+
 /** Starts the current song again. */
 export async function replay(player: Player): Promise<string> {
   const t = player.queue.current;

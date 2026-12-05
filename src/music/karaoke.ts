@@ -181,7 +181,7 @@ export function rewardDay(now = new Date()): { day: string; expiresAt: Date } {
 }
 
 /** Music actions that change what plays next: the singer line decides that during karaoke. */
-const QUEUE_ACTIONS = new Set(['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back', 'playnext', 'dedupe']);
+const QUEUE_ACTIONS = new Set(['add', 'requeue', 'jump', 'move', 'remove', 'shuffle', 'loop', 'clear', 'back', 'playnext', 'dedupe', 'playnow']);
 export const KARAOKE_QUEUE = 'Karaoke is on: singers sign up with **Sign up** on the karaoke panel.';
 
 /**
