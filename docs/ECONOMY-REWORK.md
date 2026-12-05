@@ -1,6 +1,6 @@
 # Economy rework (design, not built)
 
-Status: **proposal, waiting for the owner's approval** (2026-12-05). Nothing here is built. The winter event (Dec 18 → Jan 2) and Season 1 timing are not touched.
+Status: **roadmap approved; Phase 1 ("get players in", section 13) proposed, waiting for approval** (2026-12-05). Nothing here is built. The winter event (Dec 18 → Jan 2) and Season 1 timing are not touched.
 
 Rules that don't change: premium never sells coins, crates, odds or casino chances; coins have no real value; every new coin source gets a sink; nothing a player owns today is lost.
 
@@ -94,6 +94,23 @@ Gambling is roughly break-even (bets ₪458k, payouts ₪423k). The gathering lo
 3. **We can't measure progress without a usage log.** Phase 1 adds a privacy-safe daily command counter (counts per command per day, no user IDs) and a per-player "first seen / last seen / days active" record, so the next report can answer where players stop.
 
 ---
+
+### 1.7 Reach: all of OctBot, not just the economy (2026-12-05)
+
+Counts only. Command use has **no history anywhere**: the bot doesn't log commands, and its logs (and Lavalink's) reset on every deploy. So there's no "top 15 commands" yet; the usage counter in section 13.1 is what makes it possible.
+
+| | |
+|---|---|
+| Servers OctBot is in | **91** (85 had it before 2026, from the original bot) |
+| Joined since the relaunch (Discord's join dates) | **4** (3 in the last 7 days) |
+| Left since the relaunch | unknown: the error-log channel holds no join/leave notices since the relaunch (not set, or unreadable); section 13.1 records both from now on |
+| Servers with members chatting (chat XP), last 7 days | 7 servers, 52 members (passive: it's chat in a server OctBot is in, not use of OctBot) |
+| Servers where admins changed settings, last 7 days | 3 |
+| Warnings, karaoke, AFK, raid hits, last 7 days | none |
+| Music today (00:45–21:20 UTC, Lavalink's log) | 94 songs in **2 servers** (73 searches, 97 links) |
+| TTS today | 105 clips in 2 servers (mostly our own testing) |
+
+**Reading:** OctBot sits in 91 servers, but only a handful use it. Of 85 servers inherited from the original bot, almost none are active. Reach and the first experience are the gap.
 
 ## 2. The connected loop
 
@@ -385,27 +402,119 @@ Same renderer as the rank card (`src/lib/cards.ts`, @napi-rs/canvas, Poppins).
 
 ---
 
-## 11. Phases
+## 11. Phases (decided 2026-12-05)
 
-Each phase ships and is tested alone. Balance tests and the income report are updated in every phase that changes income.
+| # | Phase | Notes |
+|---|---|---|
+| **1** | **Get players in** (section 13) | Usage counter, first-run flow, welcome-back chest, economy hints where people already are |
+| **A** | **Item art, in parallel** (section 13.6) | game-icons.net on rarity frames for the existing ~90 items, unique per fish; emoji + cards |
+| 2 | Collection book | as section 5 |
+| 3 | Garden and pet expeditions | as section 3 |
+| 4 | Skills and areas | as section 2.1; veteran skill seeding capped at level 25 |
+| 5 | Materials and crafting | as section 2.2 |
+| 6 | Weekly world events | as section 8, after the winter event |
+| 7 | Server shop | as section 6.2 |
+| later | **Clans and market** | only once **weekly economy players pass ~50** (8 today), measured with the usage counter |
 
-| # | Phase | Why this order | Risk |
-|---|---|---|---|
-| **1** | **Come back** | **Highest impact, lowest risk**, since the data shows the gap is return rate: <ul><li>welcome-back chest and the veterans' "what's new" card</li><li>earned streak freezes</li><li>activity streak</li><li>opt-in reminders (`/remind`)</li><li>the privacy-safe usage counter (section 1.6)</li><li>rare-catch and crate image cards with the new item art for the existing ~90 items</li></ul> | Low: new rewards are about a day's income at most and nothing existing changes. |
-| 2 | Collection book | Pages over existing items, shinies, sets, the collection page image | Low: mostly display; small one-off rewards. |
-| 3 | Garden and pet expeditions | Come-back-later loops | Medium: new income, checked by the income report. |
-| 4 | Skills and areas | New tables per activity, skill seeding from stats | Medium: touches every gathering command; migration of stats. |
-| 5 | Materials and crafting | Tool recipes and upgrades | Medium: changes tool prices; balance tests. |
-| 6 | Weekly world events | Rotating themes and limited sets (after the winter event) | Low–medium. |
-| 7 | Server shop | Admin items, coins destroyed | Low–medium: roles need the usual permission checks. |
-| 8 | Clans | Clan bank, quests, weekly score | Higher: shared money, needs anti-alt and audit logs. |
-| 9 | Market | Auction house with fees and bounds | Highest: the main route for coin laundering; ships last, after the anti-alt data from earlier phases. |
+## 12. Decisions (2026-12-05)
 
-**Outside the economy, and probably the bigger lever:** a one-time "OctBot is back" post in the support server, and a featured `/menu` line for veterans pointing at their converted progress. That needs no code risk and fits the no-nagging rule (no DMs to people who didn't opt in).
+1. Phase 1 is "get players in"; art runs in parallel as its own phase (A).
+2. game-icons.net with credits.
+3. Clans and the market wait until weekly economy players pass ~50.
+4. Veteran skill seeding capped at level 25.
 
-## 12. Open questions for the owner
+## 13. Phase 1 proposal: get players in (not built yet)
 
-1. Phase 1 as proposed (come back, plus item art for existing items), or art as its own phase?
-2. game-icons.net (credit needed) for items, or pay for a custom set later and use Kenney (CC0) meanwhile?
-3. Clans and market: in scope for this rework, or later once more players are active (the data says ~8 a week today)?
-4. Skill seeding cap at level 25 for veterans: OK, or lower or higher?
+### 13.1 Usage counter (privacy-safe)
+
+- **Per command per day:** `usage_daily` documents `{ day, name, count, players, servers }`.
+  - `name` is the command and subcommand (`tts say`), a button or menu screen (`ui:shop`), or an event (`music.track`, `tts.clip`, `server.join`, `server.leave`).
+  - Distinct players and servers are counted in memory for the day and written as **numbers only**, every 5 minutes (a restart can undercount the distinct numbers for that day; the counts themselves are exact).
+  - **No user or server IDs are stored.**
+- **Per profile:** `firstSeenAt` and `daysActive`, the number of distinct days with any command. The privacy policy already lists "stats, and when you were last active", so no policy change.
+  - Backfilled from the coin log for existing profiles.
+  - `lastActiveAt` is fixed for migrated profiles: their migration date stops counting as activity.
+- **Servers:** joins and leaves counted per day, plus the existing notice in the error-log channel. The production `ERROR_LOG_CHANNEL_ID` gets checked, since no notices were found.
+- **Report:** `/eco stats` (owner only) gets a "Reach" page:
+  - servers active 1/7/30 days, players active, top 15 commands (7 and 30 days)
+  - music sessions per day, new players, day-1/7/30 return
+  - where new players stop (last command before 3+ days away)
+
+  `scripts/reach-report.ts` prints the same.
+- Data older than 400 days is deleted.
+
+### 13.2 First run: servers
+
+When OctBot joins a server (once per server ever; `guild_settings.welcomedAt`), it posts **one** message:
+- **Where:** in the server's system channel, else the first text channel where it can post with embeds.
+- **Who it mentions:** nobody (no pings).
+- **Content:**
+  - One line on each of: music, TTS, economy and games, levels, moderation.
+  - "Start here: `/menu`".
+  - The **setup checklist** (the dashboard's checks: mod log, drop channels, TTS channels, level-up messages), shown as ✅ / ⬜.
+  - Buttons: **Open dashboard** (link) and **Setup in Discord** (opens `/settings`, Manage Server only).
+- Servers that already have OctBot get nothing (no catch-up posts to the existing 91).
+
+### 13.3 First run: players (getting started)
+
+On a player's first economy command (new profiles only; veterans skip it), a 4-step chain appears as a one-line footer under that command's result:
+
+| Step | Do | Reward |
+|---|---|---|
+| 1 | `/work` | ₪1,000 |
+| 2 | `/fish` | ₪1,500 |
+| 3 | `/daily` | Common Crate (untradable) |
+| 4 | `/shop` and buy anything | ₪2,000 + "Getting started" done |
+
+- **Total:** about ₪9,000, which is enough for the Wooden Pickaxe (₪2,000) and close to the design target's first 10 minutes.
+- **Display:** each step shows "Getting started 2/4: now try `/fish`" with a **What next** button that opens that command's screen. After step 4 the player sees "Next: `/quests` and `/menu`".
+- **Where it's stored:** `onboarding.step` on the profile, next to today's `crateClaimed`.
+- **Anti-alt:** the crate is untradable, and coin rewards are paid once per profile. The existing anti-alt rules already block new accounts from the riskier rewards.
+- A **Skip** button ends the chain.
+
+### 13.4 Welcome back
+
+- **Who:** converted veterans on their first command since the relaunch (any command, not only economy), and anyone back after 3+ days away.
+- **What they see:** an ephemeral **Welcome back** card with their kept progress:
+  - balance (wallet + bank), level
+  - veteran badge and tier, number of items
+  - the cosmetics from today's one-time veteran welcome (merged into this card)
+- **The chest:** a **Claim** button, chest by days away as in section 4:
+  - Common + ₪5k at 3–6 days, Rare + ₪15k at 7–29 days, Epic + ₪40k at 30+ days.
+  - Veterans' first visit: Epic + ₪40k + a 3-day +25% XP boost.
+  - At most once every 14 days, with the anti-alt rules.
+- **What's new:** one line pointing at `/menu`.
+- **No DMs:** it only appears when the player uses OctBot.
+
+### 13.5 Economy hints where people already are
+
+- After a player's `/play` (or `/tts say`), at most **once per player per day**, the reply gets one extra line, e.g.:
+  - "-# 🎣 While you listen: `/fish` pays ₪ and fills your fishdex"
+  - "-# Your daily reward is ready: `/daily`"
+  - "-# Getting started 2/4: try `/fish`"
+
+  The line is picked from what's useful to that player.
+- **Not on the shared music panel**, because it's seen by everyone and can't be limited per player.
+- **Off switch:** a server setting "Economy hints" (on by default) in `/settings` → General, and on the dashboard (handoff item). Players can't be shown more than one a day across all servers.
+- **Measured:** the usage counter counts hints shown, and whether that player used the hinted command within an hour (as a count only).
+
+### 13.6 Art phase A (parallel)
+
+- **Source:** game-icons.net through `@iconify-json/game-icons`, version 1.2.4. It's CC BY 3.0 and carries each icon's author, so credits are generated automatically.
+- **Mapping:** every existing item (~90: fish, ores and gems, hunt loot, dig finds, crime loot, crates, consumables, pets) gets a hand-picked icon. **Each fish gets its own icon**, with no two items sharing one; a test checks that.
+- **Rendering** (`scripts/icons/build.ts`):
+  - The icon goes in white on a rounded-square gradient frame in its rarity colour (common → mythic).
+  - Sizes: 128 px for emoji, 256 px for cards.
+  - Output goes to `assets/items/` with a hash manifest.
+  - Crates use the same frames until custom art exists.
+- **Emoji:** uploaded as `it_<itemId>_<hash>` by `scripts/icons/sync.ts`, about 90 of the 2,000 slots. Lists and catches use the emoji; Unicode is kept as the fallback if an upload is missing.
+- **Cards:** two new image cards, under 80 ms and under 250 KB:
+  - **rare catch** (epic+ catches)
+  - **crate opening** (rare+ crates)
+- **Credits:** `/help` → About and the website's Credits page (handoff item) list the game-icons.net authors used. The test bot gets the emoji first, then the real bot.
+
+### 13.7 Not in Phase 1
+
+- No DMs to anyone who didn't opt in, and no catch-up posts to existing servers.
+- No balance changes beyond the small one-off rewards above. They're counted in `scripts/income-report.ts` as one-offs.
+- Clans, market, skills, crafting: later phases.
