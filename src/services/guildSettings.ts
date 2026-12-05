@@ -15,7 +15,7 @@ import { invalidateMusicOptions } from '../music/musicSettings';
 import { lavalink, scheduleIdleLeave } from '../music/manager';
 import { exitTts, invalidateTtsSettings } from '../tts/mode';
 import { PRONOUNCE_AS, PRONOUNCE_WORD, pronounceKey } from '../tts/speech';
-import { findVoice, voiceFor, voiceLabel } from '../content/ttsVoices';
+import { findVoice, usable, voiceFor, voiceLabel } from '../content/ttsVoices';
 import { modeOf } from '../tts/state';
 import { announceOpened } from '../scheduler/events';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL } from '../ui/settings';
@@ -202,8 +202,8 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       invalidateTtsSettings(id);
       return { message: change.value ? 'Bad words are read as "beep".' : 'Bad-word filter off.' };
     case 'tts.defaultVoice': {
-      const voice = change.value === null ? null : findVoice(change.value);
-      if (change.value !== null && !voice) throw new UserError("That voice doesn't exist.");
+      const voice = change.value === null ? null : usable(findVoice(change.value));
+      if (change.value !== null && !voice) throw new UserError(findVoice(change.value) ? "Google Translate voices aren't on yet." : "That voice doesn't exist.");
       await save({ $set: { 'tts.defaultVoice': voice?.key ?? null } });
       invalidateTtsSettings(id);
       return { message: voice ? `Members who haven't picked a voice are read in **${voiceLabel(voice)}**.` : `Members who haven't picked a voice are read in the built-in default (**${voiceLabel(voiceFor(null))}**).` };

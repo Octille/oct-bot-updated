@@ -82,7 +82,8 @@ services:
   tts-engine:
     build: ./tts-engine
     restart: unless-stopped
-    # The default voice: espeak (classic robot voice, default), piper (natural) or kokoro: docs/TTS.md, "Voices".
+    # The default voice: espeak (classic robot voice, default), google_translate (Google Translate's voices,
+    # fetched by the bot; needs the privacy policy to say so), piper (natural) or kokoro: docs/TTS.md, "Voices".
     # eSpeak voices are always there; Piper's natural ones too unless it's kokoro
     environment:
       TTS_ENGINE: ${TTS_ENGINE:-espeak}

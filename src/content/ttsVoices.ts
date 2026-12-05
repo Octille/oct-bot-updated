@@ -1,7 +1,9 @@
 /**
  * TTS voices (docs/TTS.md, "Voices"). Keys match tts-engine/voices.json (tests/ttsVoices.test.ts): the
  * speech container maps each key to its voice.
- * - robot: eSpeak NG, the classic robotic text-to-speech (the default), English styles plus one voice per language.
+ * - google: Google Translate's voices (fetched by the bot, tts/google.ts), one per language and accent; only
+ *   offered while the speech container's default is google_translate (googleEnabled()).
+ * - robot: eSpeak NG, the classic robotic text-to-speech, English styles plus one voice per language.
  * - natural: Piper voices (licences allowing commercial use). female, male and british are the first three,
  *   saved by members before more existed.
  */
@@ -17,8 +19,10 @@ export type TtsLanguage = keyof typeof TTS_LANGUAGES;
 export interface TtsVoice {
   key: string;
   name: string;
-  /** robot: eSpeak NG; natural: Piper. */
-  group: 'robot' | 'natural';
+  /** google: Google Translate; robot: eSpeak NG; natural: Piper. */
+  group: 'google' | 'robot' | 'natural';
+  /** Google Translate's language code and the Google domain that picks the accent. */
+  google?: { lang: string; tld: string };
   gender?: 'female' | 'male';
   language: TtsLanguage;
   /** Country or accent, shown after the language. */
@@ -28,7 +32,22 @@ export interface TtsVoice {
 const robot = (key: string, name: string, gender?: 'female' | 'male'): TtsVoice => ({ key, name, group: 'robot', language: 'en', ...(gender ? { gender } : {}) });
 const natural = (key: string, name: string, gender: 'female' | 'male', language: TtsLanguage, accent?: string): TtsVoice => ({ key, name, group: 'natural', gender, language, ...(accent ? { accent } : {}) });
 
+const google = (key: string, language: TtsLanguage, lang: string, tld: string, accent?: string): TtsVoice => ({ key, name: TTS_LANGUAGES[language], group: 'google', language, google: { lang, tld }, ...(accent ? { accent } : {}) });
+
+/** Google Translate: the accents it offers for English, Spanish, French and Portuguese, one voice for the rest. */
+const GOOGLE_VOICES: TtsVoice[] = [
+  google('gt-en-us', 'en', 'en', 'com', 'US'), google('gt-en-gb', 'en', 'en', 'co.uk', 'UK'), google('gt-en-au', 'en', 'en', 'com.au', 'Australia'),
+  google('gt-en-in', 'en', 'en', 'co.in', 'India'), google('gt-en-ca', 'en', 'en', 'ca', 'Canada'), google('gt-en-ie', 'en', 'en', 'ie', 'Ireland'),
+  google('gt-en-za', 'en', 'en', 'co.za', 'South Africa'),
+  google('gt-es-es', 'es', 'es', 'es', 'Spain'), google('gt-es-mx', 'es', 'es', 'com.mx', 'Mexico'), google('gt-es-us', 'es', 'es', 'us', 'US'),
+  google('gt-fr-fr', 'fr', 'fr', 'fr', 'France'), google('gt-fr-ca', 'fr', 'fr', 'ca', 'Canada'),
+  google('gt-pt-br', 'pt', 'pt', 'com.br', 'Brazil'), google('gt-pt-pt', 'pt', 'pt', 'pt', 'Portugal'),
+  ...(['de', 'it', 'nl', 'pl', 'ru', 'uk', 'ar', 'tr', 'hi', 'ko', 'vi', 'id', 'sv', 'cs', 'el', 'ro', 'hu'] as const).map((l) => google(`gt-${l}`, l, l, 'com')),
+  google('gt-zh', 'zh', 'zh-CN', 'com'),
+];
+
 export const TTS_VOICES: readonly TtsVoice[] = [
+  ...GOOGLE_VOICES,
   robot('robot', 'Male', 'male'),
   robot('robot-female', 'Female', 'female'),
   robot('robot-female2', 'Female 2', 'female'),
@@ -74,12 +93,31 @@ export function setBuiltInVoice(key: string): void {
   if (findVoice(key)) builtIn = key;
 }
 
+/**
+ * Google Translate voices are used only while the speech container's default is one of them
+ * (TTS_ENGINE=google_translate): that's the switch, so message text never goes to Google otherwise.
+ */
+export function googleEnabled(): boolean {
+  return builtIn.startsWith('gt-');
+}
+
+/** A voice that can be used now (Google ones only while enabled). */
+export function usable(v: TtsVoice | undefined): TtsVoice | undefined {
+  return v && (v.group !== 'google' || googleEnabled()) ? v : undefined;
+}
+
+/** The voices to offer: Google first (while enabled), then robot, then natural. */
+export function offeredVoices(): TtsVoice[] {
+  return TTS_VOICES.filter((v) => usable(v));
+}
+
 export function builtInVoice(): TtsVoice {
   return findVoice(builtIn) ?? findVoice(DEFAULT_VOICE)!;
 }
 
-/** "Robot · Male", "Robot · Spanish", "Natural · Spanish (Spain) · Dave (male)". */
+/** "Google · English (UK)", "Robot · Male", "Robot · Spanish", "Natural · Spanish (Spain) · Dave (male)". */
 export function voiceLabel(v: TtsVoice): string {
+  if (v.group === 'google') return `Google · ${v.name}${v.accent ? ` (${v.accent})` : ''}`;
   if (v.group === 'robot') return `Robot · ${v.name}`;
   return `Natural · ${TTS_LANGUAGES[v.language]}${v.accent ? ` (${v.accent})` : ''} · ${v.name} (${v.gender})`;
 }
@@ -89,12 +127,19 @@ export function findVoice(key: string | null | undefined): TtsVoice | undefined 
 }
 
 export function voiceFor(key: string | null | undefined): TtsVoice {
-  return findVoice(key) ?? builtInVoice();
+  return usable(findVoice(key)) ?? builtInVoice();
 }
 
-/** A voice for `lang` in the same group as `like` (a natural one when there is one), preferring its gender. */
+/**
+ * A voice for `lang` in the same group as `like`: Google's (its first accent), a natural one of the same
+ * gender when there is one, else the robot voice for that language.
+ */
 export function voiceInLanguage(lang: TtsLanguage, like: TtsVoice): TtsVoice {
-  if (like.group === 'natural') {
+  if (like.group === 'google') {
+    const g = usable(GOOGLE_VOICES.find((v) => v.language === lang));
+    if (g) return g;
+  }
+  if (like.group === 'natural' || like.group === 'google') {
     const speakers = TTS_VOICES.filter((v) => v.group === 'natural' && v.language === lang);
     const match = speakers.find((v) => v.gender === like.gender) ?? speakers[0];
     if (match) return match;

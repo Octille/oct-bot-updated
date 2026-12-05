@@ -2,7 +2,7 @@ import { ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCom
 import { defineCommand } from '../../framework/types';
 import { musicRules } from '../../content/music';
 import { ttsRules } from '../../content/tts';
-import { findVoice, TTS_LANGUAGES, TTS_VOICES, voiceFor, voiceLabel } from '../../content/ttsVoices';
+import { findVoice, offeredVoices, TTS_LANGUAGES, usable, voiceFor, voiceLabel } from '../../content/ttsVoices';
 import { makeId } from '../../lib/customId';
 import { row } from '../../ui/kit';
 import { applyChange } from '../../services/guildSettings';
@@ -37,7 +37,7 @@ export default defineCommand({
   guildOnly: true,
   async autocomplete(interaction) {
     const q = interaction.options.getFocused().toLowerCase().trim();
-    const matches = TTS_VOICES.filter((v) => !q || voiceLabel(v).toLowerCase().includes(q) || v.language === q || TTS_LANGUAGES[v.language].toLowerCase().startsWith(q));
+    const matches = offeredVoices().filter((v) => !q || voiceLabel(v).toLowerCase().includes(q) || v.language === q || TTS_LANGUAGES[v.language].toLowerCase().startsWith(q));
     await interaction.respond(matches.slice(0, 25).map((v) => ({ name: voiceLabel(v), value: v.key })));
   },
   async execute({ interaction, client }) {
@@ -59,7 +59,7 @@ export default defineCommand({
     if (sub === 'voice') {
       const picked = interaction.options.getString('voice');
       const match = interaction.options.getBoolean('match_language');
-      const chosen = picked === null ? null : findVoice(picked);
+      const chosen = picked === null ? null : usable(findVoice(picked));
       if (picked !== null && !chosen) throw new UserError('Pick a voice from the list (start typing a language or a name).');
       // Three database calls before the answer: acknowledge first, so a slow moment can't run out Discord's 3 s
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -72,7 +72,7 @@ export default defineCommand({
       }
       const u = await User.findById(interaction.user.id, { 'settings.ttsVoice': 1, 'settings.ttsMatchLanguage': 1 }).lean();
       const server = interaction.guildId ? (await ttsSettings(interaction.guildId)).defaultVoice : null;
-      const mine = findVoice(u?.settings?.ttsVoice);
+      const mine = usable(findVoice(u?.settings?.ttsVoice));
       const voice = mine ?? voiceFor(server);
       const lines = [
         `${chosen ? `${icon('success')} ` : ''}Your voice: **${voiceLabel(voice)}**${mine ? '' : " (this server's default)"}`,

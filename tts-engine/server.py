@@ -3,8 +3,9 @@
 Two kinds of voices, picked by the request's `voice` key (src/content/ttsVoices.ts, voices.json):
 - eSpeak NG (GPL-3.0, run as a separate program): the classic robotic voices, in many languages. Always on.
 - A neural model: Piper (natural voices, loaded on demand) or, with TTS_ENGINE=kokoro, Kokoro-82M.
-TTS_ENGINE picks the default: "espeak" (production: the robot voice; Piper voices still on request),
-"piper" (Cori) or "kokoro". The x-tts-voice header says which voice was used (the default when the one
+TTS_ENGINE picks the default: "google_translate" (Google Translate's voices: the bot fetches them, this
+container only levels them through /level, so it stays offline), "espeak" (the robot voice), "piper"
+(Cori) or "kokoro". The x-tts-voice header says which voice was used (the default when the one
 asked for isn't available).
 
 Text is only held while it's turned into speech: nothing is stored, and nothing about a request is
@@ -237,7 +238,9 @@ class Engines:
     def __init__(self):
         self.espeak = EspeakEngine()
         self.model = KokoroEngine() if ENGINE == "kokoro" else PiperEngine(pin_default=ENGINE == "piper")
-        self.DEFAULT = self.espeak.DEFAULT if ENGINE == "espeak" else self.model.DEFAULT
+        self.DEFAULT = "gt-en-us" if ENGINE == "google_translate" else self.espeak.DEFAULT if ENGINE == "espeak" else self.model.DEFAULT
+        # What this container speaks when asked for a voice it doesn't have (Google voices are the bot's)
+        self.local_default = self.DEFAULT if self.owner(self.DEFAULT) else self.model.DEFAULT if isinstance(self.model, PiperEngine) else self.espeak.DEFAULT
 
     def owner(self, key):
         if self.espeak.available(key):
@@ -247,7 +250,7 @@ class Engines:
         return None
 
     def speak(self, text, key, timing):
-        return (self.owner(key) or self.owner(self.DEFAULT)).speak(text, key if self.owner(key) else self.DEFAULT, timing)
+        return (self.owner(key) or self.owner(self.local_default)).speak(text, key if self.owner(key) else self.local_default, timing)
 
     def available(self):
         return [k for k in [*self.espeak.VOICES, *self.model.VOICES] if self.owner(k)]
@@ -256,7 +259,7 @@ class Engines:
         return self.model.cache.loaded() if isinstance(self.model, PiperEngine) else list(self.model.VOICES)
 
     def warm_up(self):
-        self.owner(self.DEFAULT).warm_up()
+        self.owner(self.local_default).warm_up()
 
     def sweep(self):
         if isinstance(self.model, PiperEngine):
@@ -266,6 +269,30 @@ class Engines:
 engine = Engines()
 # One synthesis at a time: onnxruntime already uses every core it's given
 lock = threading.Lock()
+
+
+MAX_AUDIO = 2 * 1024 * 1024
+
+
+def level_mp3(mp3):
+    """MP3 (Google Translate's voices, fetched by the bot) as WAV at the same loudness as our own voices."""
+    import miniaudio
+
+    timing = {}
+    t = time.perf_counter()
+    decoded = miniaudio.decode(mp3, output_format=miniaudio.SampleFormat.FLOAT32, nchannels=1, sample_rate=24000)
+    samples = np.frombuffer(decoded.samples, dtype=np.float32)
+    timing["decode"] = time.perf_counter() - t
+    t = time.perf_counter()
+    level = louder(samples, 24000)
+    timing["level"] = time.perf_counter() - t
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(24000)
+        wav.writeframes((np.clip(level, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+    return out.getvalue(), " ".join(f"{k} {1000 * v:.0f}" for k, v in timing.items())
 
 
 def wav_bytes(text, key):
@@ -312,6 +339,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send(404)
 
     def do_POST(self):
+        if self.path == "/level":
+            try:
+                length = int(self.headers.get("content-length") or 0)
+                if length <= 0 or length > MAX_AUDIO:
+                    self.send(413)
+                    return
+                wav, timing = level_mp3(self.rfile.read(length))
+                self.send(200, wav, "audio/wav", {"x-tts-timing": f"level {timing}"})
+            except Exception as err:  # noqa: BLE001 - the audio is never logged either
+                sys.stderr.write(f"level failed: {type(err).__name__}\n")
+                self.send(500)
+            return
         if self.path != "/synthesize":
             self.send(404)
             return

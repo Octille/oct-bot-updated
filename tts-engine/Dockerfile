@@ -5,7 +5,8 @@
 FROM python:3.12-slim-bookworm
 # eSpeak NG (GPL-3.0), run as a separate program for the classic robotic voices (TTS_ENGINE=espeak)
 RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir "kokoro-onnx==0.6.1" "piper-tts==1.8.0"
+# miniaudio (MIT): decodes the MP3 from Google Translate voices for the loudness step (/level)
+RUN pip install --no-cache-dir "kokoro-onnx==0.6.1" "piper-tts==1.8.0" "miniaudio==1.73"
 # The int8 model: the fastest Kokoro build on the VM's CPU (fp32 is about 2x slower there; docs/TTS.md, "Speed")
 ARG MODEL_FILE=kokoro-v1.0.int8.onnx
 ADD https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/${MODEL_FILE} /models/kokoro.onnx

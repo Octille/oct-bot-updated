@@ -1,6 +1,6 @@
 // The larger model: the light one misread Swedish as Italian, confidently (about 85 MB more, ~1.6 ms a message)
 import { detectAll } from 'tinyld/heavy';
-import { findVoice, TTS_LANGUAGES, voiceFor, voiceInLanguage, type TtsLanguage, type TtsVoice } from '../content/ttsVoices';
+import { findVoice, TTS_LANGUAGES, usable, voiceFor, voiceInLanguage, type TtsLanguage, type TtsVoice } from '../content/ttsVoices';
 
 /**
  * Which voice reads a message (docs/TTS.md, "Voices"): the member's own, else the server's default,
@@ -35,11 +35,11 @@ export interface VoiceChoice {
 }
 
 export function chooseVoice(text: string, c: VoiceChoice): TtsVoice {
-  const base = findVoice(c.user) ?? voiceFor(c.server);
+  const base = usable(findVoice(c.user)) ?? voiceFor(c.server);
   if (!c.matchLanguage) return base;
   const lang = detectLanguage(text);
   if (!lang || lang === base.language) return base;
-  const server = findVoice(c.server);
+  const server = usable(findVoice(c.server));
   if (server?.language === lang) return server;
   return voiceInLanguage(lang, base);
 }

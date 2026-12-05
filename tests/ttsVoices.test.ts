@@ -9,8 +9,10 @@ const engine = JSON.parse(readFileSync(join(__dirname, '../tts-engine/voices.jso
 
 describe('TTS voice catalogue', () => {
   it('matches the speech container (tts-engine/voices.json): robot voices are eSpeak, natural ones Piper', () => {
-    expect(TTS_VOICES.map((v) => v.key).sort()).toEqual(Object.keys(engine.voices).sort());
-    for (const v of TTS_VOICES) {
+    // Google voices are fetched by the bot, not the speech container
+    const local = TTS_VOICES.filter((v) => v.group !== 'google');
+    expect(local.map((v) => v.key).sort()).toEqual(Object.keys(engine.voices).sort());
+    for (const v of local) {
       const e = engine.voices[v.key]!;
       if (v.group === 'robot') expect(e.espeak?.voice, v.key).toBeTruthy();
       // Downloaded natural voices are pinned by checksum; the first three are in the image
@@ -34,10 +36,8 @@ describe('TTS voice catalogue', () => {
       expect(SAID[lang as keyof typeof SAID]).toBeTruthy();
     }
     expect(new Set(TTS_VOICES.map((v) => v.key)).size).toBe(TTS_VOICES.length);
-    // /settings' three default-voice menus: 25 options each at most (the first also has "built in")
-    expect(TTS_VOICES.filter((v) => v.group === 'robot' && v.language === 'en').length).toBeLessThanOrEqual(24);
-    expect(TTS_VOICES.filter((v) => v.group === 'robot' && v.language !== 'en').length).toBeLessThanOrEqual(25);
-    expect(TTS_VOICES.filter((v) => v.group === 'natural').length).toBeLessThanOrEqual(25);
+    // Every Google voice has a language code and a Google domain
+    for (const v of TTS_VOICES.filter((x) => x.group === 'google')) expect(v.google?.lang && v.google.tld, v.key).toBeTruthy();
   });
 });
 

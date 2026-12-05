@@ -2,7 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { env } from '../config/env';
 import { ttsRules } from '../content/tts';
-import { setBuiltInVoice } from '../content/ttsVoices';
+import { findVoice, googleEnabled, setBuiltInVoice, voiceInLanguage, type TtsVoice } from '../content/ttsVoices';
+import { GoogleError, googleSpeech } from './google';
 import { logError, logInfo } from '../lib/logger';
 import { Limiter } from './queue';
 import { healthResponse } from '../services/monitor';
@@ -68,6 +69,12 @@ export async function synthesize(text: string, voiceKey: string, cancelled: () =
   return synthLimit.run(async () => {
     if (cancelled()) return null;
     if (timing) timing.engineStart = Date.now();
+    const google = findVoice(voiceKey);
+    if (google?.group === 'google' && googleEnabled()) {
+      const wav = await fromGoogle(text, google, timing);
+      if (wav) return remember(key, cacheable, wav);
+      voiceKey = voiceInLanguage(google.language, { ...google, group: 'natural' }).key;
+    }
     try {
       const res = await fetch(`${env.TTS_ENGINE_URL}/synthesize`, {
         method: 'POST',
@@ -85,11 +92,7 @@ export async function synthesize(text: string, voiceKey: string, cancelled: () =
         timing.engine = res.headers.get('x-tts-timing') ?? undefined;
         timing.voice = res.headers.get('x-tts-voice') ?? undefined;
       }
-      if (cacheable) {
-        cache.set(key, wav);
-        if (cache.size > ttsRules.cacheEntries) cache.delete(cache.keys().next().value!);
-      }
-      return wav;
+      return remember(key, cacheable, wav);
     } catch (err) {
       logInfo('tts', `the speech engine is unreachable (${(err as Error).name})`);
       return null;
@@ -125,6 +128,50 @@ export function padWav(wav: Buffer, leadMs: number, tailMs: number): Buffer {
     at += 8 + size + (size % 2);
   }
   return wav;
+}
+
+function remember(key: string, cacheable: boolean, wav: Buffer): Buffer {
+  if (cacheable) {
+    cache.set(key, wav);
+    if (cache.size > ttsRules.cacheEntries) cache.delete(cache.keys().next().value!);
+  }
+  return wav;
+}
+
+let fallbacks = { count: 0, loggedAt: 0 };
+
+/**
+ * A part in a Google Translate voice (tts/google.ts), levelled by the speech container like our own voices;
+ * null when Google failed (the caller falls back to our engine). Logs "fallback used" and why, never the text,
+ * at most once a minute.
+ */
+async function fromGoogle(text: string, voice: TtsVoice, timing?: SpeechTiming): Promise<Buffer | null> {
+  const t = Date.now();
+  try {
+    const mp3 = await googleSpeech(text, voice);
+    const fetched = Date.now();
+    const res = await fetch(`${env.TTS_ENGINE_URL}/level`, {
+      method: 'POST',
+      headers: { 'content-type': 'audio/mpeg' },
+      body: new Uint8Array(mp3),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) throw new GoogleError(`levelling answered ${res.status}`, false);
+    const wav = Buffer.from(await res.arrayBuffer());
+    if (timing) {
+      timing.audioReady = Date.now();
+      timing.engine = `google ${fetched - t} ${res.headers.get('x-tts-timing') ?? ''}`.trim();
+      timing.voice = voice.key;
+    }
+    return wav;
+  } catch (err) {
+    fallbacks.count++;
+    if (Date.now() - fallbacks.loggedAt > 60_000) {
+      logInfo('tts', `Google Translate fallback used (${err instanceof GoogleError ? err.reason : (err as Error).name}${fallbacks.count > 1 ? `; ${fallbacks.count} times since the last note` : ''})`);
+      fallbacks = { count: 0, loggedAt: Date.now() };
+    }
+    return null;
+  }
 }
 
 /**

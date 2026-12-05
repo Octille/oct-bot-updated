@@ -9,7 +9,7 @@ import {
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
-import { builtInVoice, findVoice, TTS_VOICES, voiceFor, voiceLabel, type TtsVoice } from '../content/ttsVoices';
+import { builtInVoice, findVoice, offeredVoices, usable, voiceFor, voiceLabel, type TtsVoice } from '../content/ttsVoices';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
@@ -59,6 +59,15 @@ const ch = (id: string | null | undefined) => (id ? `<#${id}>` : 'Not set');
 const role = (id: string | null | undefined) => (id ? `<@&${id}>` : 'Not set');
 const onOff = (on: boolean | null | undefined) => (on ? 'On' : 'Off');
 const TEXT_CHANNELS = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
+
+const MENU_ORDER = (v: TtsVoice) => ({ google: 0, robot: v.language === 'en' ? 1 : 3, natural: 2 })[v.group];
+
+function settingsVoiceMenus(id: (...args: (string | number)[]) => string, section: string, current: string | null | undefined): StringSelectMenuBuilder[] {
+  const voices = [...offeredVoices()].sort((a, b) => MENU_ORDER(a) - MENU_ORDER(b));
+  const chunks = [voices.slice(0, 24), voices.slice(24, 49), voices.slice(49, 74)].filter((c) => c.length);
+  const builtIn = { label: `Built-in default (${voiceLabel(builtInVoice())})`, value: 'default', default: !usable(findVoice(current)) };
+  return chunks.map((c, i) => voiceMenu(id(section, ['voice', 'voicel', 'voicen'][i]!), `Default voice (${i + 1}/${chunks.length}): ${voiceLabel(c[0]!).split(' · ')[0]}…`, c, current, i === 0 ? builtIn : undefined));
+}
 
 /** A default-voice menu (at most 25 options). */
 function voiceMenu(customId: string, placeholder: string, voices: readonly TtsVoice[], current: string | null | undefined, first?: { label: string; value: string; default: boolean }): StringSelectMenuBuilder {
@@ -139,18 +148,16 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
         `**TTS:** ${onOff(on)}`,
         `**Reads messages typed in:** ${t?.channelIds?.length ? t.channelIds.map((c) => `<#${c}>`).join(' ') : "the voice channel's chat and the channel `/join` was used in"}`,
         `**Bad-word filter:** ${onOff(t?.badWordFilter)}`,
-        `**Default voice:** ${voiceLabel(voiceFor(t?.defaultVoice))}${findVoice(t?.defaultVoice) ? '' : ' (built in)'}`,
+        `**Default voice:** ${voiceLabel(voiceFor(t?.defaultVoice))}${usable(findVoice(t?.defaultVoice)) ? '' : ' (built in)'}`,
         "-# For members who haven't picked one with `/tts voice`. Pronunciations: `/tts pronounce`.",
         "-# `/join` starts TTS mode: I read messages from people in my voice channel. Members can opt out with `/tts me off`. Messages are never saved.",
       );
       components.push(
         rowOf(channelSelect(id(section, 'ttsch'), "Only read from… (clear = where /join was used)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
           [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice])),
-        // Three menus (25 options each at most): robot styles with the built-in default, robot languages, natural voices
-        rowOf(voiceMenu(id(section, 'voice'), 'Default voice: robot', TTS_VOICES.filter((v) => v.group === 'robot' && v.language === 'en'), t?.defaultVoice,
-          { label: `Built-in default (${voiceLabel(builtInVoice())})`, value: 'default', default: !findVoice(t?.defaultVoice) })),
-        rowOf(voiceMenu(id(section, 'voicel'), '…or a robot voice in another language', TTS_VOICES.filter((v) => v.group === 'robot' && v.language !== 'en'), t?.defaultVoice)),
-        rowOf(voiceMenu(id(section, 'voicen'), '…or a natural voice', TTS_VOICES.filter((v) => v.group === 'natural'), t?.defaultVoice)),
+        // Three menus of 25 (the first also has the built-in default), in order: Google (while on), robot
+        // styles, natural voices, robot languages; whatever doesn't fit is still in /tts voice
+        ...settingsVoiceMenus(id, section, t?.defaultVoice).map((m) => rowOf(m)),
         rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
       );
       break;

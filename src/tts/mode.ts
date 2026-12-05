@@ -369,7 +369,7 @@ const previewAt = new Map<string, number>();
  * to OctBot in TTS mode (never over music), else as an audio file only they see. 'busy' when they
  * previewed less than previewMs ago; 'missing' when that voice isn't downloaded yet; null when the engine is down.
  */
-export async function previewVoice(client: Client, guildId: string | null, userId: string, voiceChannelId: string | null, key: string): Promise<'voice' | 'busy' | 'missing' | { wav: Buffer } | null> {
+export async function previewVoice(client: Client, guildId: string | null, userId: string, voiceChannelId: string | null, key: string): Promise<'voice' | 'busy' | 'missing' | { wav: Buffer; fallback?: string } | null> {
   const now = Date.now();
   if (now - (previewAt.get(userId) ?? 0) < ttsRules.previewMs) return 'busy';
   previewAt.set(userId, now);
@@ -384,7 +384,9 @@ export async function previewVoice(client: Client, guildId: string | null, userI
   }
   const got = await sample(text, voice.key);
   if (!got) return null;
-  return got.voice === voice.key ? { wav: got.wav } : 'missing';
+  if (got.voice === voice.key) return { wav: got.wav };
+  // A Google voice that fell back (Google unreachable or refusing): say so, with the fallback's sample
+  return voice.group === 'google' ? { wav: got.wav, fallback: got.voice } : 'missing';
 }
 
 /** /tts say: the same cleaning, speaker name and limits as chat. */

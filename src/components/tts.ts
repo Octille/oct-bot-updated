@@ -21,7 +21,8 @@ export const ttsPanelHandler = defineComponent({
       if (got === 'missing') throw new UserError(`**${voiceLabel(voice)}** is still being downloaded. Try again in a few minutes.`);
       if (!got) throw new UserError("Text-to-speech isn't working right now. Try again in a minute.");
       if (got === 'voice') return void (await interaction.editReply(`🔊 Playing **${voiceLabel(voice)}** in the voice channel.`));
-      await interaction.editReply({ content: `🔊 **${voiceLabel(voice)}**`, files: [new AttachmentBuilder(got.wav, { name: `${voice.key}-preview.wav` })] });
+      const note = got.fallback ? `\n-# Google isn't answering right now, so this is the voice used meanwhile: ${voiceLabel(voiceFor(got.fallback))}.` : '';
+      await interaction.editReply({ content: `🔊 **${voiceLabel(voice)}**${note}`, files: [new AttachmentBuilder(got.wav, { name: `${voice.key}-preview.wav` })] });
       return;
     }
     if (id.args[0] !== 'leave') return;
