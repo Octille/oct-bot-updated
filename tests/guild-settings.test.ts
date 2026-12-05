@@ -145,6 +145,22 @@ describe('server settings changes (one place for /settings, /levels and the dash
     expect(fx.idleLeave).toHaveBeenCalledWith(guild.client, G);
   });
 
+  it('TTS pronunciations: added lowercase, replaced, capped at 100, removed', async () => {
+    await apply({ key: 'tts.pronunciations.set', value: { word: '  Zylo ', as: 'zy low' } });
+    await apply({ key: 'tts.pronunciations.set', value: { word: 'ZYLO', as: 'zye low' } });
+    expect((await saved())?.tts?.pronunciations).toEqual([{ word: 'zylo', as: 'zye low' }]);
+    expect(fx.tts).toHaveBeenCalledWith(G);
+    await expect(apply({ key: 'tts.pronunciations.set', value: { word: '<@123>', as: 'x' } })).rejects.toThrow('The word can have');
+    await expect(apply({ key: 'tts.pronunciations.set', value: { word: 'ok', as: 'https://x.y' } })).rejects.toThrow('How it sounds');
+    await GuildSettings.updateOne({ _id: G }, { $set: { 'tts.pronunciations': Array.from({ length: 100 }, (_, i) => ({ word: `w${i}`, as: 'x' })) } });
+    await expect(apply({ key: 'tts.pronunciations.set', value: { word: 'one more', as: 'x' } })).rejects.toThrow('At most 100');
+    // Replacing one that's there still works when full
+    await apply({ key: 'tts.pronunciations.set', value: { word: 'w5', as: 'double you five' } });
+    await apply({ key: 'tts.pronunciations.remove', value: { word: 'W5' } });
+    expect((await saved())?.tts?.pronunciations?.some((p) => p.word === 'w5')).toBe(false);
+    await expect(apply({ key: 'tts.pronunciations.remove', value: { word: 'nope' } })).rejects.toThrow("There's no pronunciation");
+  });
+
   it('mod-log kinds: the picked ones on, the rest off', async () => {
     await apply({ key: 'modLogEvents', value: ['members', 'voice'] });
     const ev = (await saved())?.modLogEvents;

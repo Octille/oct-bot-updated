@@ -33,6 +33,7 @@ const EXAMPLES: Record<string, string> = {
   avatar: '/avatar user:@friend',
   userinfo: '/userinfo user:@friend',
   rolepanel: '/rolepanel create channel:#roles title:Pick your colours role:@Red',
+  tts: '/tts pronounce word:OctBot as:ock bot',
 };
 
 /** The website, its legal pages (github.com/Octille/octbot-website), the support server and the contact line, on every help page. */

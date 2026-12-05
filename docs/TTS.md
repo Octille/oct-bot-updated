@@ -36,23 +36,24 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 3. The author is in the bot's voice channel, isn't a bot, and hasn't opted out.
 4. The message isn't skipped. Skipped:
    - messages starting with `//`, or with a common bot prefix (`! $ ; % ? .`) directly followed by a letter
-   - code blocks
    - empty messages, and messages with only attachments or stickers
 
-**Cleaning:**
-- links → "a link"
-- user, role and channel mentions → their names (they come with the message, no Members intent needed)
-- custom emoji → their name
-- spoilers → "spoiler"
-- 3 or more repeated letters → one ("noooo" → "no")
-- cut at ~200 characters
+**Cleanup** (`src/tts/text.ts` cleanText, rules in `src/tts/speech.ts`; the same for Piper and Kokoro; message text is never logged), in this order:
+- links → "a link"; code blocks → "some code"; spoilers → "spoiler"
+- user, role and channel mentions → their names (they come with the message, no Members intent needed); custom emoji → their name; Unicode emoji → nothing
+- **pronunciations**, by whole word or phrase, any case: built in (`OctBot` → "ock bot") plus the server's own (`/tts pronounce word as`, Manage Server, up to 100, saved in `GuildSettings.tts.pronunciations` through the settings service, so changes are in the settings history and mod log; `/tts pronounce word` without `as` removes one; `/tts pronunciations` lists them). The server's win over the built-ins. Speaker names get them too.
+- stretched letters: 3 or more → one ("sooo" → "so"), or two for words like good, cool, see, all ("goood" → "good"); runs of 3+ symbols → one
+- English only (skipped for other languages): **slang** (lol, lmao, idk, brb, ngl, tbh, omg, gg, wdym, imo, btw, irl, w/, w/o and about 60 more → spoken words) and **numbers and symbols**: ordinals (2nd), 10k / 1.5m / 2b, times (3:45, 7:00), %, $ € £ (with k/m), "x2" and "3x", #1, & + =, decimals, years (1999, 2026), thousands separators; numbers over 12 digits or starting with 0 are read digit by digit
+- all caps: words of 4+ letters and everyday short words read normally ("WHY ARE YOU" → "why are you"); other short ones stay (acronyms: FBI)
+- bad-word filter (if on)
+- longer than ~300 characters: cut at a word, then ", and more." 
 
 **Speaker name:** "oct said, …" is added when the speaker changes, or when the same speaker talks again after 30 s or more.
 
 **Limits:**
 - Per user: up to 3 messages in 10 s (a quick second message is still read); more are dropped. Changed from 1 every 3 s, which silently dropped back-to-back messages.
 - Per server queue: at most 5 clips. When the queue is full, the oldest waiting clip is dropped. Clips that waited more than 20 s are dropped.
-- Synthesis: at most 2 clips at once across all servers.
+- Synthesis: one part at a time across all servers (the speech container does one at a time anyway).
 - If the speech engine is down, TTS is skipped quietly; one note in the panel at most every 10 minutes.
 
 **Bad-word filter:** optional, off by default. Uses a short built-in list, and matching words are read as "beep".
@@ -70,6 +71,7 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
   | British | `bf_emma` (British pronunciation) |
 
   Piper was the first engine (public-domain/CC0/CC BY voices), but its voices sounded too robotic in testing, so it was replaced (2026-12-02).
+- `/tts pronounce word:<word> as:<how it sounds>` (Manage Server) and `/tts pronunciations`: see Cleanup in §2.
 - `/tts say <text>` reads the text through the same cleaning and limits. If the bot isn't connected, it joins in TTS mode. In music mode it's refused with "use `/tts on`", so it never interrupts music.
 - **`/settings` → TTS** (new `GuildSettings.tts`):
   - `enabled` (on by default)

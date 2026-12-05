@@ -1,18 +1,19 @@
 import { ttsRules } from '../content/tts';
+import { expandSlang, sayNumbers, squeezeRepeats, unshout } from './speech';
+
+export { squeezeRepeats } from './speech';
 
 /**
  * Turning a chat message into something worth saying: what to skip, and how to clean the rest.
  * Pure functions; the names behind mentions come from `Names` (the message carries them).
  */
 
-/** Messages that are never read: "//" asides, bot commands, code. */
+/** Messages that are never read: "//" asides and bot commands (code blocks are read as "some code"). */
 export function shouldSkip(content: string): boolean {
   const t = content.trimStart();
   if (t.startsWith('//')) return true;
   // Another bot's command: a prefix right before a word ("!play", "$bal", ".help", ";;skip")
-  if (/^([!$;%?./])\1?[a-z]/i.test(t)) return true;
-  if (t.includes('```')) return true;
-  return false;
+  return /^([!$;%?./])\1?[a-z]/i.test(t);
 }
 
 export interface Names {
@@ -32,11 +33,6 @@ export function filterBadWords(text: string): string {
   return text.replace(BAD, 'beep');
 }
 
-/** "noooo" → "no", "hmmmm" → "hm", "!!!!" → "!". */
-export function squeezeRepeats(text: string): string {
-  return text.replace(/(\p{L})\1{2,}/gu, '$1').replace(/([!?.,])\1{2,}/g, '$1');
-}
-
 /** Cuts at the last word that fits. */
 export function cut(text: string, max: number = ttsRules.maxChars): string {
   if (text.length <= max) return text;
@@ -45,12 +41,25 @@ export function cut(text: string, max: number = ttsRules.maxChars): string {
   return (space > max / 2 ? head.slice(0, space) : head).trimEnd();
 }
 
+export interface CleanOptions {
+  /** The server's bad-word filter. */
+  filter?: boolean;
+  /** Pronunciations (speech.ts compilePronunciations): built-ins plus the server's own. */
+  pronounce?: (text: string) => string;
+  /** The message's language: slang and numbers are English-only steps. Default 'en'. */
+  lang?: string;
+}
+
 /**
- * Discord markup to plain words: links say "a link", mentions say the name, custom emoji their name,
- * spoilers stay hidden. Returns '' when nothing is left worth saying.
+ * A chat message as words to say (docs/TTS.md, "Cleanup"): Discord markup to plain words (links say
+ * "a link", mentions the name, custom emoji their name, code "some code", spoilers stay hidden),
+ * pronunciations, stretched words, slang, numbers and symbols, shouting; long messages end with "and
+ * more". Returns '' when nothing is left worth saying.
  */
-export function cleanText(content: string, names: Names = NO_NAMES, opts: { filter?: boolean } = {}): string {
+export function cleanText(content: string, names: Names = NO_NAMES, opts: CleanOptions = {}): string {
+  const english = (opts.lang ?? 'en') === 'en';
   let t = content;
+  t = t.replace(/```[\s\S]*?(```|$)/g, ' some code. ');
   t = t.replace(/\|\|[\s\S]*?\|\|/g, ' spoiler ');
   // Masked links say their text; bare links say "a link"
   t = t.replace(/\[([^\]]+)\]\(<?https?:\/\/[^)\s]+>?\)/g, '$1');
@@ -67,11 +76,14 @@ export function cleanText(content: string, names: Names = NO_NAMES, opts: { filt
   t = t.replace(/[*_~`]+/g, '');
   // Emoji, with their skin tones, joiners, keycaps and flags
   t = t.replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u{1F1E6}-\u{1F1FF}‍️⃣]+/gu, ' ');
+  if (opts.pronounce) t = opts.pronounce(t);
   t = squeezeRepeats(t);
+  if (english) t = sayNumbers(expandSlang(t));
+  t = unshout(t);
   if (opts.filter) t = filterBadWords(t);
-  t = t.replace(/\s+/g, ' ').trim();
+  t = t.replace(/\s+([,.!?;:])/g, '$1').replace(/\s+/g, ' ').trim();
   if (!/[\p{L}\p{N}]/u.test(t)) return '';
-  return cut(t);
+  return t.length > ttsRules.maxChars ? `${cut(t).replace(/[,;:]$/, '')}, and more.` : t;
 }
 
 /** A display name as it's said: no emoji or decorations; "someone" when nothing readable is left. */

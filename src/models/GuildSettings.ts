@@ -67,6 +67,8 @@ const guildSettingsSchema = new Schema(
       channelIds: { type: [String], default: [] },
       /** Read the worst words as "beep". */
       badWordFilter: { type: Boolean, default: false },
+      /** How names and words are said (/tts pronounce): `word` lowercase, at most ttsRules.maxPronunciations. */
+      pronunciations: { type: [{ _id: false, word: String, as: String }], default: [] },
     },
 
     /**

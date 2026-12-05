@@ -1,7 +1,9 @@
 /** TTS mode settings (docs/TTS.md). */
 export const ttsRules = {
-  /** Longer messages are cut (at a word) to about this many characters. */
-  maxChars: 200,
+  /** Longer messages are cut (at a word) to about this many characters, then "and more". */
+  maxChars: 300,
+  /** Pronunciations a server can add (/tts pronounce). */
+  maxPronunciations: 100,
   /** Messages read per member within userWindowMs; more are dropped (a quick second message is still read). */
   userBurst: 3,
   userWindowMs: 10_000,

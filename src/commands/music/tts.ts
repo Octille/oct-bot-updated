@@ -1,7 +1,9 @@
-import { MessageFlags, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { musicRules } from '../../content/music';
-import { TTS_VOICES, voiceFor } from '../../content/tts';
+import { TTS_VOICES, ttsRules, voiceFor } from '../../content/tts';
+import { applyChange } from '../../services/guildSettings';
+import { BUILT_IN_PRONUNCIATIONS } from '../../tts/speech';
 import { embed } from '../../lib/embeds';
 import { UserError } from '../../lib/errors';
 import { icon } from '../../lib/icons';
@@ -14,7 +16,7 @@ import { modeOf } from '../../tts/state';
 const WAITING = "-# Reading chat automatically is waiting for Discord's approval. Until then, use `/tts say`.";
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('tts').setDescription('Text-to-speech: read chat aloud in the voice channel')
+  data: new SlashCommandBuilder().setName('tts').setDescription('Text-to-speech: read chat aloud in the voice channel, and how names are said')
     .addSubcommand((s) => s.setName('on').setDescription('Switch to TTS mode (stops the music)'))
     .addSubcommand((s) => s.setName('off').setDescription('Stop reading chat aloud'))
     .addSubcommand((s) => s.setName('say').setDescription('Say something in the voice channel')
@@ -22,7 +24,11 @@ export default defineCommand({
     .addSubcommand((s) => s.setName('me').setDescription('Whether your messages are read aloud (everywhere)')
       .addStringOption((o) => o.setName('read').setDescription('Read my messages?').setRequired(true).addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })))
     .addSubcommand((s) => s.setName('voice').setDescription('Pick the voice your messages are read in')
-      .addStringOption((o) => o.setName('voice').setDescription('Voice').setRequired(true).addChoices(...TTS_VOICES.map((v) => ({ name: v.label, value: v.key }))))),
+      .addStringOption((o) => o.setName('voice').setDescription('Voice').setRequired(true).addChoices(...TTS_VOICES.map((v) => ({ name: v.label, value: v.key })))))
+    .addSubcommand((s) => s.setName('pronounce').setDescription('How a word or name is said in this server (Manage Server)')
+      .addStringOption((o) => o.setName('word').setDescription('The word or name, e.g. OctBot').setRequired(true).setMaxLength(40))
+      .addStringOption((o) => o.setName('as').setDescription('How it sounds, e.g. ock bot. Leave empty to remove the word').setMaxLength(60)))
+    .addSubcommand((s) => s.setName('pronunciations').setDescription("This server's pronunciations")),
   category: 'music',
   guildOnly: true,
   async execute({ interaction, client }) {
@@ -45,6 +51,24 @@ export default defineCommand({
       await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsVoice': v.key } }, { upsert: true });
       invalidateTtsPrefs(interaction.user.id);
       return reply(`${icon('success')} Your messages are read in the **${v.label}** voice.`);
+    }
+
+    if (sub === 'pronounce') {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) throw new UserError('Changing pronunciations needs **Manage Server**.');
+      const word = interaction.options.getString('word', true);
+      const as = interaction.options.getString('as');
+      const result = await applyChange(interaction.guild!, interaction.member as GuildMember,
+        as ? { key: 'tts.pronunciations.set', value: { word, as } } : { key: 'tts.pronunciations.remove', value: { word } });
+      return reply(`${icon('success')} ${result.message}`);
+    }
+    if (sub === 'pronunciations') {
+      const own = (await ttsSettings(interaction.guildId!)).pronunciations;
+      const lines = own.map((p) => `**${p.word}** → ${p.as}`);
+      const builtIn = Object.entries(BUILT_IN_PRONUNCIATIONS).filter(([w]) => !own.some((p) => p.word === w)).map(([w, as]) => `${w} → ${as}`).join(', ');
+      return reply([
+        lines.length ? `${lines.join('\n')}`.slice(0, 3500) : 'No pronunciations yet.',
+        `-# ${own.length}/${ttsRules.maxPronunciations} · Built in: ${builtIn || 'none'} · Members with Manage Server add them with \`/tts pronounce\`.`,
+      ].join('\n'));
     }
 
     const settings = await ttsSettings(interaction.guildId!);

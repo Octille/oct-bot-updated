@@ -14,6 +14,7 @@ import { clearNowPlaying, invalidateVoiceStatusSetting } from '../music/voiceSta
 import { invalidateMusicOptions } from '../music/musicSettings';
 import { lavalink, scheduleIdleLeave } from '../music/manager';
 import { exitTts, invalidateTtsSettings } from '../tts/mode';
+import { PRONOUNCE_AS, PRONOUNCE_WORD, pronounceKey } from '../tts/speech';
 import { modeOf } from '../tts/state';
 import { announceOpened } from '../scheduler/events';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL } from '../ui/settings';
@@ -44,6 +45,8 @@ export const changeSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('tts.enabled'), value: z.boolean() }),
   z.object({ key: z.literal('tts.badWordFilter'), value: z.boolean() }),
   z.object({ key: z.literal('tts.channelIds'), value: channelList }),
+  z.object({ key: z.literal('tts.pronunciations.set'), value: z.object({ word: z.string().max(60), as: z.string().max(80) }) }),
+  z.object({ key: z.literal('tts.pronunciations.remove'), value: z.object({ word: z.string().max(60) }) }),
   z.object({ key: z.literal('levels.announce'), value: z.enum(['same', 'channel', 'dm', 'off']) }),
   z.object({ key: z.literal('levels.channelId'), value: snowflake.nullable() }),
   z.object({ key: z.literal('levels.voiceXp'), value: z.boolean() }),
@@ -196,6 +199,25 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       await save({ $set: { 'tts.badWordFilter': change.value } });
       invalidateTtsSettings(id);
       return { message: change.value ? 'Bad words are read as "beep".' : 'Bad-word filter off.' };
+    case 'tts.pronunciations.set': {
+      const word = pronounceKey(change.value.word);
+      const as = change.value.as.trim().replace(/\s+/g, ' ');
+      if (!PRONOUNCE_WORD.test(word)) throw new UserError('The word can have letters, numbers, spaces and `\' . - _` (up to 40 characters).');
+      if (!PRONOUNCE_AS.test(as)) throw new UserError('How it sounds can have letters, numbers, spaces and `\' , . -` (up to 60 characters).');
+      const list = (current?.tts?.pronunciations ?? []).filter((p) => p.word && p.word !== word);
+      if (list.length >= ttsRules.maxPronunciations) throw new UserError(`At most ${ttsRules.maxPronunciations} pronunciations. Remove one first (\`/tts pronounce\` without **as**).`);
+      await save({ $set: { 'tts.pronunciations': [...list.map((p) => ({ word: p.word, as: p.as })), { word, as }] } });
+      invalidateTtsSettings(id);
+      return { message: `**${word}** is said as "${as}".` };
+    }
+    case 'tts.pronunciations.remove': {
+      const word = pronounceKey(change.value.word);
+      const list = current?.tts?.pronunciations ?? [];
+      if (!list.some((p) => p.word === word)) throw new UserError(`There's no pronunciation for **${word}**. \`/tts pronunciations\` lists them.`);
+      await save({ $pull: { 'tts.pronunciations': { word } } });
+      invalidateTtsSettings(id);
+      return { message: `**${word}** is said the usual way again.` };
+    }
     case 'tts.channelIds': {
       const ids = channels(guild, change.value, TYPES.tts, ttsRules.maxChannels);
       await save({ $set: { 'tts.channelIds': ids } });
@@ -329,6 +351,8 @@ export const CHANGE_LABELS: Record<Change['key'], string> = {
   'tts.enabled': 'TTS',
   'tts.badWordFilter': 'TTS bad-word filter',
   'tts.channelIds': 'TTS channels',
+  'tts.pronunciations.set': 'TTS pronunciation',
+  'tts.pronunciations.remove': 'TTS pronunciation',
   'levels.announce': 'Level-up messages',
   'levels.channelId': 'Level-up channel',
   'levels.voiceXp': 'Voice XP',
@@ -356,6 +380,12 @@ export function valueOf(doc: Saved, change: Change): unknown {
     case 'tts.enabled': return doc?.tts?.enabled !== false;
     case 'tts.badWordFilter': return !!doc?.tts?.badWordFilter;
     case 'tts.channelIds': return [...(doc?.tts?.channelIds ?? [])];
+    case 'tts.pronunciations.set':
+    case 'tts.pronunciations.remove': {
+      const word = pronounceKey(change.value.word);
+      const p = doc?.tts?.pronunciations?.find((x) => x.word === word);
+      return p ? `${word} → ${p.as}` : null;
+    }
     case 'levels.announce': return l?.announce ?? 'same';
     case 'levels.channelId': return l?.channelId ?? null;
     case 'levels.voiceXp': return l?.voiceXp !== false;

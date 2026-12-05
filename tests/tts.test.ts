@@ -68,9 +68,10 @@ describe('Message Content intent', () => {
 });
 
 describe('what is read', () => {
-  it('skips // asides, other bots\' commands and code blocks', () => {
-    for (const t of ['// not for tts', '!play song', '$bal', '.help', '?rank', ';;skip', '/tts', 'look ```js\nx()\n```']) expect(shouldSkip(t), t).toBe(true);
-    for (const t of ['hello', '...okay', '! wow', '?', 'lol!']) expect(shouldSkip(t), t).toBe(false);
+  it('skips // asides and other bots\' commands; code blocks are read as "some code"', () => {
+    for (const t of ['// not for tts', '!play song', '$bal', '.help', '?rank', ';;skip', '/tts']) expect(shouldSkip(t), t).toBe(true);
+    for (const t of ['hello', '...okay', '! wow', '?', 'lol!', 'look ```js\nx()\n```']) expect(shouldSkip(t), t).toBe(false);
+    expect(cleanText('look ```js\nx()\n``` there')).toBe('look some code. there');
   });
 
   it('links, mentions, emoji, spoilers and markdown become words', () => {
@@ -91,19 +92,21 @@ describe('what is read', () => {
     expect(squeezeRepeats('noooo')).toBe('no');
     expect(squeezeRepeats('hmmmm what!!!!')).toBe('hm what!');
     expect(squeezeRepeats('good book')).toBe('good book');
-    expect(cleanText('NOOOOOO wayyyy')).toBe('NO way');
+    expect(squeezeRepeats('sooo goooood ------ ~~~~')).toBe('so good - ~');
+    expect(cleanText('NOOOOOO wayyyy')).toBe('no way');
   });
 
   it('nothing worth saying gives ""', () => {
     for (const t of ['', '   ', '😂🔥', '👍🏽', '🇨🇦', '***', '...']) expect(cleanText(t), t).toBe('');
   });
 
-  it('cuts long messages at a word, around 200 characters', () => {
+  it('cuts long messages at a word after about 300 characters, then says "and more"', () => {
     const long = 'word '.repeat(100);
     const out = cleanText(long);
-    expect(out.length).toBeLessThanOrEqual(200);
-    expect(out.endsWith('word')).toBe(true);
-    expect(cut('a'.repeat(300)).length).toBe(200);
+    expect(out.length).toBeLessThanOrEqual(300 + ', and more.'.length);
+    expect(out.endsWith('word, and more.')).toBe(true);
+    expect(cleanText('word '.repeat(20))).toBe(`${'word '.repeat(19)}word`);
+    expect(cut('a'.repeat(400)).length).toBe(300);
   });
 
   it('the bad-word filter says "beep" (and leaves innocent words alone)', () => {

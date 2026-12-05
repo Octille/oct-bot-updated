@@ -13,6 +13,7 @@ import { row } from '../ui/kit';
 import { clipIdOf, describeTiming, forgetClip, padWav, storeClip, synthesize, type SpeechTiming } from './engine';
 import { ClipQueue, UserLimiter } from './queue';
 import { clearEmptyQueueTimer, isTtsTrack, modeOf, setMode } from './state';
+import { compilePronunciations, type Pronunciation } from './speech';
 import { cleanText, shouldSkip, speechParts, withSpeaker, type Names } from './text';
 
 /**
@@ -65,7 +66,14 @@ function stateOf(guildId: string): GuildTts {
 
 /* ── Settings and preferences (cached; changes invalidate) ─────────────────────────────── */
 
-interface TtsSettings { enabled: boolean; channelIds: string[]; badWordFilter: boolean }
+interface TtsSettings {
+  enabled: boolean;
+  channelIds: string[];
+  badWordFilter: boolean;
+  pronunciations: Pronunciation[];
+  /** The pronunciations as one replacer (built-ins plus the server's). */
+  pronounce: (text: string) => string;
+}
 const settingsCache = new Map<string, { at: number; s: TtsSettings }>();
 export function invalidateTtsSettings(guildId: string): void {
   settingsCache.delete(guildId);
@@ -74,7 +82,8 @@ export async function ttsSettings(guildId: string): Promise<TtsSettings> {
   const hit = settingsCache.get(guildId);
   if (hit && Date.now() - hit.at < 60_000) return hit.s;
   const t = (await getGuildSettings(guildId))?.tts;
-  const s = { enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter };
+  const pronunciations: Pronunciation[] = (t?.pronunciations ?? []).flatMap((p) => (p.word && p.as ? [{ word: p.word, as: p.as }] : []));
+  const s = { enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter, pronunciations, pronounce: compilePronunciations(pronunciations) };
   settingsCache.set(guildId, { at: Date.now(), s });
   return s;
 }
@@ -328,9 +337,9 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
   if (!settings.enabled || !readsFrom(settings, player.voiceChannelId, player.textChannelId).includes(message.channelId)) return;
   const prefs = await prefsOf(message.author.id);
   if (prefs.optOut || !limiter.allow(`${message.guildId}:${message.author.id}`)) return;
-  const text = cleanText(message.content, namesIn(message), { filter: settings.badWordFilter });
+  const text = cleanText(message.content, namesIn(message), { filter: settings.badWordFilter, pronounce: settings.pronounce });
   if (!text) return;
-  const name = message.member?.displayName ?? message.author.displayName;
+  const name = settings.pronounce(message.member?.displayName ?? message.author.displayName);
   speak(client, player, withSpeaker(lastSpeaker, message.guildId, message.author.id, name, text), prefs.voice, receivedAt);
 }
 
@@ -338,9 +347,9 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
 export async function sayFor(client: Client, player: Player, userId: string, name: string, raw: string, names?: Names, receivedAt = Date.now()): Promise<'ok' | 'limited' | 'empty'> {
   const settings = await ttsSettings(player.guildId);
   if (!limiter.allow(`${player.guildId}:${userId}`)) return 'limited';
-  const text = cleanText(raw, names, { filter: settings.badWordFilter });
+  const text = cleanText(raw, names, { filter: settings.badWordFilter, pronounce: settings.pronounce });
   if (!text) return 'empty';
   const prefs = await prefsOf(userId);
-  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, name, text), prefs.voice, receivedAt);
+  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, settings.pronounce(name), text), prefs.voice, receivedAt);
   return 'ok';
 }
