@@ -1,8 +1,8 @@
 # OctBot Privacy Policy
 
-_Last updated: 4 December 2026_
+_Last updated: 5 December 2026_
 
-OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. Nothing is sold or shared.
+OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. OctBot never sells your data. It only shares what a feature needs to work, as described below (for example, song searches go to music services, and text read aloud goes to Google).
 
 ## What OctBot stores
 
@@ -24,7 +24,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **Messages and member lists.** OctBot doesn't download servers' member lists. Apart from TTS mode (below), it doesn't read the text of your messages: it only notices *that* you sent a message, for chat XP (at most once a minute), and who you mentioned, to point out AFK members. The only text it saves is what you type into its own commands, such as warning reasons and AFK notes.
 
-**TTS (text-to-speech) mode.** When a server uses TTS mode, OctBot reads out messages typed by members who are in its voice channel, in that voice channel's text chat and in the channel where `/join` was used (or, if the server's admins picked channels in `/settings`, only in those). Each message is converted to speech and then immediately discarded. Message text is never stored, logged or used for anything else. OctBot only remembers your TTS choices, such as opting out or the voice you picked. You can opt out at any time with `/tts me off`, and a server's admins can turn TTS off for their server.
+**TTS (text-to-speech) mode.** When a server uses TTS mode, OctBot reads out messages typed by members who are in its voice channel, in that voice channel's text chat and in the channel where `/join` was used (or, if the server's admins picked channels in `/settings`, only in those), and the text people give `/tts say`. To turn a message into speech, OctBot sends **the text being read and its language** to Google Translate's text-to-speech service, which sends back the audio. That text includes the member's display name when it's announced ("Alex said, …"), but nothing else about who wrote it: not their Discord ID or account, and not their IP address (the request comes from OctBot's server). Google handles that text under its own [privacy policy](https://policies.google.com/privacy). If Google doesn't answer, the speech is made on OctBot's own server instead. OctBot doesn't store or log message text or the audio, and doesn't use them for anything else. If you turn on "match my message's language", the language is detected on OctBot's own server. OctBot only remembers your TTS choices, such as opting out, the voice you picked and whether to match languages. You can opt out at any time with `/tts me off`, and a server's admins can turn TTS off for their server.
 
 **Feedback.** If you use `/feedback`, what you type is posted to a private channel only the developer can read, with your Discord name and ID, the server you sent it from and the time, so the developer can follow up. OctBot doesn't keep it anywhere else.
 
