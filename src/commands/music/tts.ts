@@ -51,6 +51,7 @@ export default defineCommand({
 
     if (sub === 'me') {
       const read = interaction.options.getString('read', true) === 'on';
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsOptOut': !read } }, { upsert: true });
       invalidateTtsPrefs(interaction.user.id);
       return reply(read ? `${icon('success')} Your messages can be read aloud in TTS mode again.` : `${icon('success')} Your messages won't be read aloud, in any server.`);
@@ -60,6 +61,8 @@ export default defineCommand({
       const match = interaction.options.getBoolean('match_language');
       const chosen = picked === null ? null : findVoice(picked);
       if (picked !== null && !chosen) throw new UserError('Pick a voice from the list (start typing a language or a name).');
+      // Three database calls before the answer: acknowledge first, so a slow moment can't run out Discord's 3 s
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const set: Record<string, unknown> = {};
       if (chosen) set['settings.ttsVoice'] = chosen.key;
       if (match !== null) set['settings.ttsMatchLanguage'] = match;
@@ -76,10 +79,9 @@ export default defineCommand({
         `Match my message's language: **${u?.settings?.ttsMatchLanguage ? 'on' : 'off'}**`,
         "-# With it on, a message clearly in another language (4+ words) is read in a voice for that language. Short messages keep your voice. Language detection runs on OctBot's server and nothing is saved.",
       ];
-      return interaction.reply({
+      return interaction.editReply({
         embeds: [embed('music').setTitle(ttsTitle()).setDescription(lines.join('\n'))],
         components: [row(new ButtonBuilder().setCustomId(makeId('tts', interaction.user.id, 'preview', voice.key)).setLabel('Preview').setEmoji('🔊').setStyle(ButtonStyle.Secondary))],
-        flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] },
       });
     }
@@ -88,6 +90,7 @@ export default defineCommand({
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) throw new UserError('Changing pronunciations needs **Manage Server**.');
       const word = interaction.options.getString('word', true);
       const as = interaction.options.getString('as');
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const result = await applyChange(interaction.guild!, interaction.member as GuildMember,
         as ? { key: 'tts.pronunciations.set', value: { word, as } } : { key: 'tts.pronunciations.remove', value: { word } });
       return reply(`${icon('success')} ${result.message}`);
