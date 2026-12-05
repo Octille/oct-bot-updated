@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { padWav } from '../src/tts/engine';
 import { checkDisk } from '../src/services/monitor';
+import { isStaleAutocomplete } from '../src/framework/router';
 
 /** A 16-bit mono WAV at `rate`, holding `samples`. */
 function wav(rate: number, samples: number[]): Buffer {
@@ -45,5 +46,14 @@ describe('low disk warning', () => {
     expect(checkDisk(1.5, false)).toBe(true);
     expect(checkDisk(1.2, true)).toBe(true);
     expect(checkDisk(null, true)).toBe(false);
+  });
+});
+
+describe('autocomplete errors', () => {
+  it("Discord's dropped suggestions (10062) and 503s aren't logged; other errors are", () => {
+    expect(isStaleAutocomplete({ code: 10062 })).toBe(true);
+    expect(isStaleAutocomplete({ status: 503 })).toBe(true);
+    expect(isStaleAutocomplete(new Error('boom'))).toBe(false);
+    expect(isStaleAutocomplete({ code: 50035, status: 400 })).toBe(false);
   });
 });

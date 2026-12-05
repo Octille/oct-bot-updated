@@ -22,11 +22,21 @@ import { welcomeBackPayload } from '../ui/welcomeBack';
 /** How long to wait before telling someone a collector-managed button has expired. */
 const EXPIRED_GRACE_MS = 2_500;
 
+/** An autocomplete answer Discord no longer wanted (typed on) or couldn't take (503). */
+export function isStaleAutocomplete(err: unknown): boolean {
+  const e = err as { code?: unknown; status?: unknown };
+  return e?.code === 10062 || e?.status === 503;
+}
+
 export async function routeInteraction(interaction: Interaction): Promise<void> {
   if (interaction.isChatInputCommand()) return runCommand(interaction);
   if (interaction.isAutocomplete()) {
     const command = commandRegistry.get(interaction.commandName);
-    await command?.autocomplete?.(interaction).catch((err) => logError(`autocomplete /${interaction.commandName}`, err));
+    await command?.autocomplete?.(interaction).catch((err) => {
+      // Discord drops earlier suggestions while someone types (10062), and sometimes answers 503: nothing to fix
+      if (isStaleAutocomplete(err)) return;
+      logError(`autocomplete /${interaction.commandName}`, err);
+    });
     return;
   }
   if (interaction.isButton() || interaction.isAnySelectMenu() || interaction.isModalSubmit()) {
