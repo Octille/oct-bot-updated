@@ -364,9 +364,13 @@ Music carries on when the bot restarts (a deploy, a crash, `docker compose up -d
 - **Shutdown:** SIGTERM saves every player and exits without tearing them down (no "Played" panels, voice statuses kept). `stop_grace_period: 30s` in docker-compose gives it time. `SHUTDOWN_CLEAN_CLOSE=false` in `.env` exits without closing the Discord connection cleanly (the bot may not leave voice at all); it's off by default until it's been tested for a ghost bot in the channel, doubled audio or a stuck voice status.
 - **Deploys:** bot-only deploys don't wait for "nobody playing" any more. Lavalink restarts (application.yml, plugins) still wait.
 
-## Later
+## Spotify playlists
 
-- **Spotify playlists over 100 songs:** revisit spotify-tokener + LavaSrc `preferPartnerApi` after moving to a server with more RAM; test first, behind `SPOTIFY_FULL_PLAYLISTS`. Tested 2026-12-04: LavaSrc 4.8.3's own anonymous token fails ("No secret found": Spotify moved the TOTP secret), so it needs `customTokenEndpoint` pointing at a self-hosted spotify-tokener (headless Chrome, roughly 300-500 MB). The official Web API can't read other people's playlists for our app (401/403).
+Spotify's official Web API won't let our app read other people's playlists (401/403), and its embed page lists only the first 100 songs. So:
+
+- The bot reads the embed page first (fast) and starts playing. When it has 100 songs, the rest comes in the background through Lavalink: LavaSrc's `preferPartnerApi` (Spotify's web-player API) with an anonymous token from the **spotify-tokener** container (`customTokenEndpoint`, headless Chrome, `mem_limit: 512m`, only Lavalink can reach it). The music channel gets "Added N more songs", or the 100-song note when it failed.
+- **Kill switch:** `SPOTIFY_FULL_PLAYLISTS=false` in `.env`, then `docker compose up -d --force-recreate bot`: back to the 100 only. To also stop Lavalink using the partner API, remove `preferPartnerApi` and `customTokenEndpoint` from `lavalink/application.yml` and restart Lavalink (when nothing is playing).
+- No account or cookie (no `sp_dc`). Spotify's terms don't allow this endpoint; it can break whenever Spotify changes its site. Tested 2026-12-04: LavaSrc 4.8.3's built-in anonymous token fails ("No secret found"), the tokener works.
 
 ## Data requests
 

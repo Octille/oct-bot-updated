@@ -7,12 +7,13 @@ vi.mock('../src/services/commandStats', () => ({ noteLookup: vi.fn() }));
 
 import { artRules, clearArtCache, fillArtwork, isPending, pendingTrack, prefetch, SongNotFound } from '../src/music/lazy';
 import type { Searcher } from '../src/music/resolve';
-import { enqueue, fromMirror } from '../src/music/play';
+import { enqueue, fromMirror, SPOTIFY_ONLY_100 } from '../src/music/play';
 import { clearSpotifyToken, fetchAlbumFromApi, parseEmbedPage } from '../src/music/spotifyEmbed';
 import { resetYouTube } from '../src/music/youtube';
 import { env } from '../src/config/env';
 
 const utils = new ManagerUtils();
+const world = { full: 0 };
 const song = (i: number) => ({ title: `Song ${i}`, author: 'Lil Tjay', duration: 200_000 });
 /** A playable YouTube Music result for a song (what the sources return when it exists). */
 const playable = (title: string, author = 'Lil Tjay', ms = 200_000): Track => ({
@@ -117,6 +118,11 @@ function fakePlayer(queued = 0, missing: Set<string> = new Set()) {
     LavalinkManager: { utils: { getTransformedRequester: (u: { id: string }) => ({ id: u.id }) } },
     async search({ query }: { query: string }) {
       calls.push(query);
+      // The whole playlist through LavaSrc (the partner API): `world.full` songs, or a failure
+      if (query.startsWith('https://open.spotify.com/playlist/')) {
+        if (!world.full) return { loadType: 'error', exception: { message: 'x' }, tracks: [] };
+        return { loadType: 'playlist', playlist: { name: 'Big One' }, tracks: Array.from({ length: world.full }, (_, i) => ({ ...playable(`Song ${i + 1}`), info: { ...playable(`Song ${i + 1}`).info, uri: `https://open.spotify.com/track/t${i + 1}`, sourceName: 'spotify' } })) };
+      }
       const m = /Song \d+/.exec(query);
       return m && !missing.has(m[0]) ? { loadType: 'search', tracks: [playable(m[0])] } : { loadType: 'empty', tracks: [] };
     },
@@ -145,7 +151,7 @@ describe('playlists fill the free queue space, start at once, and say what happe
     expect(utils.isTrack(found.tracks[0]!)).toBe(true);
     expect(found.tracks.slice(1).every(isPending)).toBe(true);
     expect(calls.length).toBeLessThanOrEqual(3); // only the first song was searched
-    expect(found.note).toBe('Spotify only lets OctBot read the first 100 songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to 500 songs).');
+    expect(found.note).toBe('Adding the rest of the playlist in the background.');
   });
 
   it('the queue holds 500: a long list fills what\'s free ("Added 50 of 100 songs")', async () => {
@@ -173,6 +179,58 @@ describe('playlists fill the free queue space, start at once, and say what happe
     const { player } = fakePlayer(1);
     const reply = await enqueue(player, await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user));
     expect(reply!.data.description).toContain('Added **4** songs from **Big One**.');
+  });
+});
+
+describe('long Spotify playlists: the first 100 now, the rest in the background (LavaSrc partner API)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); world.full = 0; Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'true' }); });
+
+  it('the rest is queued after the first 100, waiting to be matched, with a line saying how many', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    world.full = 300;
+    const { player, q } = fakePlayer();
+    const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
+    await q.add(found.tracks);
+    const line = await found.more!(player);
+    expect(q.tracks).toHaveLength(300);
+    expect(q.tracks.slice(100).every(isPending)).toBe(true);
+    expect(q.tracks.map((t) => t.info.title).slice(98, 102)).toEqual(['Song 99', 'Song 100', 'Song 101', 'Song 102']);
+    expect(line).toBe('-# Added **200** more songs from **Big One** (300 in all).');
+  });
+
+  it('only what fits in the queue (500)', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    world.full = 700;
+    const { player, q } = fakePlayer(150);
+    const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
+    await q.add(found.tracks);
+    const line = await found.more!(player);
+    expect(q.tracks).toHaveLength(500);
+    expect(line).toContain('(350 in all; 350 didn\'t fit, the queue holds 500)');
+  });
+
+  it('falls back to the 100 when the full list fails, and says so', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    world.full = 0;
+    const { player, q } = fakePlayer();
+    const found = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
+    await q.add(found.tracks);
+    expect(await found.more!(player)).toBe('-# Spotify only lets OctBot read the first 100 songs of **Big One**. For the whole thing, use an Apple Music or SoundCloud playlist (up to 500 songs).');
+    expect(q.tracks).toHaveLength(100);
+  });
+
+  it('SPOTIFY_FULL_PLAYLISTS=false: the 100 only, with the note right away; shorter playlists never try', async () => {
+    Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'false' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(100))));
+    const { player } = fakePlayer();
+    const off = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
+    expect(off.more).toBeUndefined();
+    expect(off.note).toBe(SPOTIFY_ONLY_100);
+    Object.assign(env, { SPOTIFY_FULL_PLAYLISTS: 'true' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(embedPage(40))));
+    const short = await fromMirror(player, 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M', user);
+    expect(short.more).toBeUndefined();
+    expect(short.note).toBeUndefined();
   });
 });
 

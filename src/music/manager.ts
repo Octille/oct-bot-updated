@@ -328,6 +328,11 @@ export function recentMusicChannels(guildId: string, days = 7, now = Date.now())
 }
 
 /** Posts a line in the channel the music was started from (e.g. what someone did on the web dashboard). Never pings. */
+/** A line in the music channel from background work (no client at hand). */
+export async function noteInMusicChannel(player: Player, text: string): Promise<void> {
+  if (botClient) await postMusicNote(botClient, player, text);
+}
+
 export async function postMusicNote(client: Client, player: Player, text: string): Promise<void> {
   await textChannel(client, player)?.send({ content: text, allowedMentions: { parse: [] } }).catch(() => undefined);
 }

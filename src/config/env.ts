@@ -23,6 +23,8 @@ const schema = z.object({
   WINTER_END: z.string().optional(),
   /** A Discord webhook for monitoring alerts (services/monitor.ts). */
   ALERT_WEBHOOK_URL: z.string().url().optional(),
+  /** Spotify playlists past the embed page's 100 songs, through LavaSrc's partner API (spotify-tokener); false = the 100 only. */
+  SPOTIFY_FULL_PLAYLISTS: z.enum(['true', 'false']).default('true'),
   /** Karaoke's vocal filter: "level,monoLevel,filterBand,filterWidth" (music/karaoke.ts); unset = 1,1,220,100. */
   KARAOKE_FILTER: z.string().regex(/^\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*$/).optional(),
   /** false: on shutdown, exit without closing the Discord connection cleanly (music/restore.ts, docs/DEPLOY.md). */

@@ -107,12 +107,24 @@ services:
       JAVA_OPTS: ${LAVALINK_JAVA_OPTS:--Xmx512m}
     depends_on:
       yt-cipher: { condition: service_started }
+      spotify-tokener: { condition: service_started }
+    networks: [default, spotify]
     volumes:
       - ./lavalink:/opt/Lavalink/custom:ro
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     # Plugins (LavaSrc) download into the container on start. No ports published: only the bot (on this Docker network) can reach Lavalink
     # Heap capped by JAVA_OPTS (-Xmx512m by default); the JVM needs ~300 MB more. The cap keeps a spike from starving the bot.
     mem_limit: 1g
+    logging: *logging
+
+  # Anonymous Spotify web-player tokens for LavaSrc's partner API (github.com/topi314/spotify-tokener, headless Chrome):
+  # Spotify playlists past the embed page's 100 songs (docs/DEPLOY.md "Spotify playlists"). No account or cookie.
+  # Only Lavalink can reach it (the `spotify` network); the bot's SPOTIFY_FULL_PLAYLISTS=false turns its use off.
+  spotify-tokener:
+    image: ghcr.io/topi314/spotify-tokener:master
+    restart: unless-stopped
+    networks: [spotify]
+    mem_limit: 512m
     logging: *logging
 
   # Works out YouTube's signatures for Lavalink's YouTube plugin (github.com/kikkia/yt-cipher). Only Lavalink can reach it.
@@ -181,3 +193,5 @@ networks:
   # Caddy, the website and the bot: the website's way to the bot's private dashboard API (bot:8094).
   # Not internal (Caddy needs the internet for certificates); nothing on it is published except Caddy's 80/443.
   web: {}
+  # Lavalink ↔ spotify-tokener only (not internal: the tokener loads Spotify's site)
+  spotify: {}

@@ -72,9 +72,14 @@ plugins:
       clientSecret: "${SPOTIFY_CLIENT_SECRET:}"
       # Spotify market for search results and links (SPOTIFY_MARKET in .env, default CA)
       countryCode: "${SPOTIFY_MARKET:CA}"
-      playlistLoadLimit: 1
+      # Pages of 100: 5 covers the bot's 500-song queue
+      playlistLoadLimit: 5
       albumLoadLimit: 1
       resolveArtistsInSearch: false
+      # Playlists (and lookups) through Spotify's web-player API with an anonymous token from the
+      # spotify-tokener container: the official API can't read other people's playlists (docs/DEPLOY.md)
+      preferPartnerApi: true
+      customTokenEndpoint: "${SPOTIFY_TOKEN_ENDPOINT:http://spotify-tokener:8080/api/token}"
     applemusic:
       # Leave empty: LavaSrc fetches a token from music.apple.com by itself
       mediaAPIToken: "${APPLE_MUSIC_TOKEN:}"

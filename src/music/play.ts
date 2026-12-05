@@ -11,7 +11,7 @@ import { findText, lookupSong, YTM, type MatchSource, type Searcher } from './re
 import { NO_LIVE, NO_SPOTIFY, NO_YOUTUBE, SEARCH_DOWN, SUPPORTED, classifyQuery, isPreviewOnly, mirrorService, pickMatch, resolvesPublic, type SongInfo } from './sources';
 import { EMBED_PLAYLIST_MAX, fetchSpotifyCollection, parseSpotifyCollection, SpotifyUnreadable } from './spotifyEmbed';
 import { fillArtwork, pendingTrack } from './lazy';
-import { lookAhead } from './manager';
+import { lookAhead, noteInMusicChannel } from './manager';
 import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './suggest';
 
 /**
@@ -24,7 +24,11 @@ import { parseSuggestion, resolveChoice, spotifyEnabled, spotifySongs } from './
  * `note`: shown under the reply (e.g. the original wasn't found). `total`: the songs in the playlist,
  * when more than were queued. Playlist songs after the first can be waiting entries (music/lazy.ts).
  */
-export type Found = { tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string };
+export type Found = {
+  tracks: Track[]; name?: string; skipped?: number; total?: number; note?: string;
+  /** More songs to add after these, in the background (a long Spotify playlist): resolves to the note for the music channel. */
+  more?: (player: Player) => Promise<string | null>;
+};
 
 /**
  * The original song isn't on any source (music/strict.ts): nothing is played. Carries the closest
@@ -155,6 +159,8 @@ export async function enqueue(player: Player, found: Found, opts: { next?: boole
   if (!player.playing && !player.paused) await player.play();
   // Waiting playlist songs: match the next ones now, so the next song doesn't wait for a search
   if (!startsNow) lookAhead(player);
+  // The rest of a long playlist arrives later, with a line in the music channel
+  if (found.more) void found.more(player).then((line) => (line ? noteInMusicChannel(player, line) : undefined)).catch((err: unknown) => logError('spotify playlist', err));
 
   const first = toAdd[0]!;
   // All the songs it had, when the queue's free space cut it short
@@ -175,6 +181,32 @@ export async function enqueue(player: Player, found: Found, opts: { next?: boole
 }
 
 const UNREADABLE = "Couldn't read that Spotify link. Spotify doesn't let bots read private playlists, so try a public one (Spotify-made playlists like Today's Top Hits work too).";
+
+export const SPOTIFY_ONLY_100 = `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to ${musicRules.maxQueue} songs).`;
+
+/**
+ * The rest of a long Spotify playlist, after the embed page's first `have` songs: the whole list through
+ * Lavalink (LavaSrc's partner API with an anonymous token from the spotify-tokener container), then the
+ * songs after `have` are queued as waiting songs (matched as they come up), up to the queue's free space.
+ * Returns the line for the music channel: how many were added, or the 100-song note when it failed.
+ * Playlist contents are never logged.
+ */
+export async function loadRestOfPlaylist(player: Player, url: string, user: User, have: number, name: string): Promise<string | null> {
+  const res = await search(player, url, user);
+  // Stopped (or replaced) while it loaded: nothing to add to
+  const live = player.LavalinkManager?.getPlayer as ((id: string) => Player | undefined) | undefined;
+  if (live && live.call(player.LavalinkManager, player.guildId) !== player) return null;
+  const list = res.failure ? [] : res.tracks;
+  if (list.length <= have) return `-# ${SPOTIFY_ONLY_100.replace('a playlist', `**${escapeTitle(name)}**`)}`;
+  const room = musicRules.maxQueue - player.queue.tracks.length;
+  if (room <= 0) return `-# The queue is full (${musicRules.maxQueue}), so the rest of **${escapeTitle(name)}** wasn't added.`;
+  const requester = player.LavalinkManager.utils.getTransformedRequester(user);
+  const find = searcher(player, user);
+  const extra = list.slice(have, have + room).map((t) => pendingTrack({ info: { title: t.info.title, author: t.info.author, duration: t.info.duration }, link: t.info.uri ?? undefined }, requester, find, 'spotify') as unknown as Track);
+  await player.queue.add(extra);
+  const left = list.length - have - extra.length;
+  return `-# Added **${extra.length}** more songs from **${escapeTitle(name)}** (${have + extra.length} in all${left > 0 ? `; ${left} didn't fit, the queue holds ${musicRules.maxQueue}` : ''}).`;
+}
 
 /** Songs tried for a playlist's first track before giving up (each one with no original is skipped). */
 const FIRST_TRIES = 8;
@@ -239,8 +271,11 @@ export async function fromMirror(player: Player, url: string, user: User): Promi
   // Covers for the waiting Spotify songs arrive in the background (the dashboard's queue shows them)
   void fillArtwork(rest).catch(() => {});
   // YouTube links are refused (NO_YOUTUBE): Apple Music and SoundCloud playlists load up to the queue's 500
-  const note = spotifyCut ? `Spotify only lets OctBot read the first ${EMBED_PLAYLIST_MAX} songs of a playlist. For the whole thing, use an Apple Music or SoundCloud playlist (up to ${musicRules.maxQueue} songs).` : undefined;
-  return { tracks: [first, ...rest], name, skipped: skipped || undefined, total: total > songs.length ? total : undefined, note };
+  // A long Spotify playlist: the embed page's 100 play now; the rest comes in the background (or the note says why not)
+  const full = spotifyCut && env.SPOTIFY_FULL_PLAYLISTS !== 'false';
+  const note = spotifyCut ? (full ? 'Adding the rest of the playlist in the background.' : SPOTIFY_ONLY_100) : undefined;
+  const more = full ? (p: Player) => loadRestOfPlaylist(p, url, user, songs.length, name ?? 'the playlist') : undefined;
+  return { tracks: [first, ...rest], name, skipped: skipped || undefined, total: total > songs.length ? total : undefined, note, more };
 }
 
 /**

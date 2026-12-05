@@ -20,6 +20,7 @@ const base: Env = {
   SITE_URL: 'https://octbot.xyz',
   LYRICS_ENABLED: 'true',
   SHUTDOWN_CLEAN_CLOSE: 'true',
+  SPOTIFY_FULL_PLAYLISTS: 'true',
   DASHBOARD_API_PORT: 8094,
   DASHBOARD_API_HOST: '127.0.0.1',
 };
