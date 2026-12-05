@@ -6,7 +6,7 @@ import { env } from '../config/env';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
-import { DEFAULT_VOICE, findVoice, TTS_VOICES, voiceFor, voiceLabel } from '../content/ttsVoices';
+import { builtInVoice, findVoice, TTS_VOICES, voiceLabel } from '../content/ttsVoices';
 import { UserError } from '../lib/errors';
 import { logError, logInfo } from '../lib/logger';
 import { DashboardSession } from '../models/DashboardSession';
@@ -251,8 +251,8 @@ async function fullView(guild: Guild, member: GuildMember) {
       channels,
       roles: roles.map((r) => ({ ...r, blocked: r.blocked ? plain(guild, r.blocked) : null })),
       // The voices for the TTS default-voice picker (change key tts.defaultVoice; null = the built-in default)
-      ttsVoices: TTS_VOICES.map((v) => ({ key: v.key, label: voiceLabel(v), language: v.language })),
-      ttsBuiltInVoice: voiceLabel(voiceFor(DEFAULT_VOICE)),
+      ttsVoices: TTS_VOICES.map((v) => ({ key: v.key, label: voiceLabel(v), group: v.group, language: v.language })),
+      ttsBuiltInVoice: voiceLabel(builtInVoice()),
       limits: { maxRewardRoles: MAX_REWARD_ROLES, maxServerLevel: MAX_SERVER_LEVEL, maxNoXpChannels: MAX_NO_XP_CHANNELS, maxDropChannels: MAX_DROP_CHANNELS, maxDropsPerHour: dropRules.maxPerHour, maxTtsChannels: ttsRules.maxChannels },
     },
     recent: recent.map((a) => ({

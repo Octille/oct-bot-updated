@@ -82,9 +82,10 @@ services:
   tts-engine:
     build: ./tts-engine
     restart: unless-stopped
-    # kokoro (default, more natural) or piper (much faster on this CPU): docs/TTS.md, "Speed"
+    # The default voice: espeak (classic robot voice, default), piper (natural) or kokoro: docs/TTS.md, "Voices".
+    # eSpeak voices are always there; Piper's natural ones too unless it's kokoro
     environment:
-      TTS_ENGINE: ${TTS_ENGINE:-kokoro}
+      TTS_ENGINE: ${TTS_ENGINE:-espeak}
       # Piper keeps the default voice plus at most MAX_VOICES others loaded, and unloads voices beyond
       # MAX_RSS_MB of memory or unused for VOICE_IDLE_SECONDS (docs/TTS.md, "Voices")
       MAX_VOICES: "2"

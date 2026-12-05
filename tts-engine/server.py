@@ -1,9 +1,11 @@
 """OctBot's text-to-speech server (docs/TTS.md): POST /synthesize {"text", "voice"} -> WAV.
 
-TTS_ENGINE picks the one engine loaded: "piper" (production: Piper medium voices in many languages,
-voices.json, loaded on demand) or "kokoro" (Kokoro-82M, Apache 2.0, through kokoro-onnx: only the three
-English voices). `voice` is the bot's voice key (src/content/ttsVoices.ts); the x-tts-voice header says
-which voice was used (the default when that one isn't available).
+Two kinds of voices, picked by the request's `voice` key (src/content/ttsVoices.ts, voices.json):
+- eSpeak NG (GPL-3.0, run as a separate program): the classic robotic voices, in many languages. Always on.
+- A neural model: Piper (natural voices, loaded on demand) or, with TTS_ENGINE=kokoro, Kokoro-82M.
+TTS_ENGINE picks the default: "espeak" (production: the robot voice; Piper voices still on request),
+"piper" (Cori) or "kokoro". The x-tts-voice header says which voice was used (the default when the one
+asked for isn't available).
 
 Text is only held while it's turned into speech: nothing is stored, and nothing about a request is
 logged (errors log their type, never the text). The WAV is speech only: the bot adds the silence
@@ -13,6 +15,7 @@ around it (src/tts/engine.ts).
 import io
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -25,7 +28,7 @@ import onnxruntime
 # No usage telemetry from onnxruntime (the container has no internet access anyway: docker-compose.yml)
 onnxruntime.disable_telemetry_events()
 
-ENGINE = os.environ.get("TTS_ENGINE", "kokoro")
+ENGINE = os.environ.get("TTS_ENGINE", "espeak")
 MAX_CHARS = 400
 MAX_BODY = 4096
 # Pause between sentences within one request (Piper; Kokoro adds its own)
@@ -63,6 +66,50 @@ def session(path):
     return onnxruntime.InferenceSession(path, options, providers=["CPUExecutionProvider"])
 
 
+def load_catalog():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+class EspeakEngine:
+    """eSpeak NG voices: a voice (language, optionally +variant), words a minute and pitch from voices.json.
+    Runs espeak-ng once per request; the text goes in on stdin, never on the command line."""
+
+    def __init__(self):
+        self.VOICES = {k: v["espeak"] for k, v in load_catalog()["voices"].items() if "espeak" in v}
+        self.DEFAULT = "robot"
+
+    def available(self, key):
+        return key in self.VOICES
+
+    def speak(self, text, key, timing):
+        v = self.VOICES[key]
+        cmd = ["espeak-ng", "--stdout", "--stdin", "-b", "1", "-v", v["voice"], "-s", str(v.get("speed", 160)), "-p", str(v.get("pitch", 50))]
+        t = time.perf_counter()
+        out = subprocess.run(cmd, input=text.encode("utf-8"), capture_output=True, timeout=20, check=True, env={"PATH": os.environ.get("PATH", ""), "HOME": "/tmp"}).stdout
+        timing["model"] = time.perf_counter() - t
+        rate, pcm = read_wav(out)
+        return pcm, rate, key
+
+    def warm_up(self):
+        wav_bytes("Ready.", self.DEFAULT)
+
+
+def read_wav(data):
+    """Rate and samples (-1..1) of 16-bit mono WAV bytes; tolerates the unknown sizes espeak-ng writes to a pipe."""
+    rate, at = 22050, 12
+    while at + 8 <= len(data):
+        cid, size = data[at : at + 4], int.from_bytes(data[at + 4 : at + 8], "little")
+        if cid == b"fmt ":
+            rate = int.from_bytes(data[at + 12 : at + 16], "little")
+        elif cid == b"data":
+            body = data[at + 8 :]
+            body = body[: len(body) // 2 * 2]
+            return rate, np.frombuffer(body, dtype="<i2").astype(np.float32) / 32768
+        at += 8 + size
+    raise ValueError("no audio")
+
+
 class KokoroEngine:
     VOICES = {"female": "af_heart", "male": "am_michael", "british": "bf_emma"}
     DEFAULT = "british"
@@ -86,6 +133,9 @@ class KokoroEngine:
         timing["model"] = time.perf_counter() - t
         return samples, rate, key
 
+    def available(self, key):
+        return key in self.VOICES
+
     def warm_up(self):
         for key in self.VOICES:
             wav_bytes("Ready.", key)
@@ -95,15 +145,15 @@ class PiperEngine:
     """The voices in voices.json, loaded on demand (voicecache.py). Baked voices are in the image; the rest
     are downloaded into /voices (download.py). A voice that isn't there (yet) falls back to the default."""
 
-    def __init__(self):
+    def __init__(self, pin_default):
         from voicecache import VoiceCache
 
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "voices.json"), encoding="utf-8") as f:
-            catalog = json.load(f)
-        self.catalog = catalog["voices"]
+        catalog = load_catalog()
+        self.catalog = {k: v for k, v in catalog["voices"].items() if "file" in v}
         self.DEFAULT = catalog["default"]
         self.VOICES = self.catalog
-        self.cache = VoiceCache(self._load, limit=int(os.environ.get("MAX_VOICES", "2")), idle_seconds=int(os.environ.get("VOICE_IDLE_SECONDS", "1800")), pinned={self.DEFAULT})
+        # The default (Cori) stays loaded only when it's the engine's default (TTS_ENGINE=piper)
+        self.cache = VoiceCache(self._load, limit=int(os.environ.get("MAX_VOICES", "2")), idle_seconds=int(os.environ.get("VOICE_IDLE_SECONDS", "1800")), pinned={self.DEFAULT} if pin_default else set())
 
     def _path(self, key):
         entry = self.catalog[key]
@@ -181,7 +231,39 @@ def louder(samples, rate):
     return np.clip(x * smooth[: x.size], -CEILING, CEILING)
 
 
-engine = PiperEngine() if ENGINE == "piper" else KokoroEngine()
+class Engines:
+    """Sends each request to the engine that has its voice; TTS_ENGINE's default for unknown voices."""
+
+    def __init__(self):
+        self.espeak = EspeakEngine()
+        self.model = KokoroEngine() if ENGINE == "kokoro" else PiperEngine(pin_default=ENGINE == "piper")
+        self.DEFAULT = self.espeak.DEFAULT if ENGINE == "espeak" else self.model.DEFAULT
+
+    def owner(self, key):
+        if self.espeak.available(key):
+            return self.espeak
+        if self.model.available(key):
+            return self.model
+        return None
+
+    def speak(self, text, key, timing):
+        return (self.owner(key) or self.owner(self.DEFAULT)).speak(text, key if self.owner(key) else self.DEFAULT, timing)
+
+    def available(self):
+        return [k for k in [*self.espeak.VOICES, *self.model.VOICES] if self.owner(k)]
+
+    def loaded(self):
+        return self.model.cache.loaded() if isinstance(self.model, PiperEngine) else list(self.model.VOICES)
+
+    def warm_up(self):
+        self.owner(self.DEFAULT).warm_up()
+
+    def sweep(self):
+        if isinstance(self.model, PiperEngine):
+            self.model.sweep()
+
+
+engine = Engines()
 # One synthesis at a time: onnxruntime already uses every core it's given
 lock = threading.Lock()
 
@@ -224,7 +306,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/voices":
             # Which voices can be used now (downloaded), and which are loaded: keys only
             with lock:
-                body = {"available": [k for k in engine.VOICES if ENGINE != "piper" or engine.available(k)], "loaded": engine.cache.loaded() if ENGINE == "piper" else list(engine.VOICES)}
+                body = {"default": engine.DEFAULT, "available": engine.available(), "loaded": engine.loaded()}
             self.send(200, json.dumps(body).encode(), "application/json")
         else:
             self.send(404)
@@ -244,7 +326,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(400)
                 return
             wav, timing, used = wav_bytes(text, str(data.get("voice")))
-            self.send(200, wav, "audio/wav", {"x-tts-timing": f"{ENGINE} {timing}", "x-tts-voice": used})
+            kind = "espeak" if engine.espeak.available(used) else ENGINE if ENGINE == "kokoro" else "piper"
+            self.send(200, wav, "audio/wav", {"x-tts-timing": f"{kind} {timing}", "x-tts-voice": used})
         except Exception as err:  # never log the text
             sys.stderr.write(f"synthesis failed: {type(err).__name__}\n")
             self.send(500)
@@ -253,13 +336,13 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     # The first synthesis is slow (onnxruntime sets itself up), so it happens now, not on someone's message
     engine.warm_up()
-    if ENGINE == "piper":
-        # Voices unused for VOICE_IDLE_SECONDS are unloaded (checked every minute)
-        def sweeper():
-            while True:
-                time.sleep(60)
-                engine.sweep()
 
-        threading.Thread(target=sweeper, daemon=True).start()
+    # Piper voices unused for VOICE_IDLE_SECONDS are unloaded (checked every minute)
+    def sweeper():
+        while True:
+            time.sleep(60)
+            engine.sweep()
+
+    threading.Thread(target=sweeper, daemon=True).start()
     print(f"{ENGINE}: ready, listening on :5000", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 5000), Handler).serve_forever()

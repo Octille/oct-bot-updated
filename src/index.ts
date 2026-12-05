@@ -13,7 +13,7 @@ import { onLegacyReaction } from './services/legacyReactionRoles';
 import { onGuildCreate, onGuildDelete } from './events/guilds';
 import { buildIntents, fetchAppFlags, hasMessageContent } from './framework/intents';
 import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode';
-import { startAudioServer, stopAudioServer } from './tts/engine';
+import { startAudioServer, stopAudioServer, watchEngineDefault } from './tts/engine';
 import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
 import { startDashboardApi, stopDashboardApi } from './services/dashboardApi';
 import { describeVote, thanksMessage } from './ui/vote';
@@ -137,6 +137,7 @@ connectDatabase()
     setHealthSource(() => client);
     checkCrashLoop();
     startAudioServer();
+    watchEngineDefault();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
     startDisconnectWatch();
     startDiskWatch();

@@ -9,7 +9,7 @@ import {
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
-import { DEFAULT_VOICE, findVoice, TTS_VOICES, voiceFor, voiceLabel } from '../content/ttsVoices';
+import { builtInVoice, findVoice, TTS_VOICES, voiceFor, voiceLabel, type TtsVoice } from '../content/ttsVoices';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
@@ -59,6 +59,12 @@ const ch = (id: string | null | undefined) => (id ? `<#${id}>` : 'Not set');
 const role = (id: string | null | undefined) => (id ? `<@&${id}>` : 'Not set');
 const onOff = (on: boolean | null | undefined) => (on ? 'On' : 'Off');
 const TEXT_CHANNELS = [ChannelType.GuildText, ChannelType.GuildAnnouncement] as const;
+
+/** A default-voice menu (at most 25 options). */
+function voiceMenu(customId: string, placeholder: string, voices: readonly TtsVoice[], current: string | null | undefined, first?: { label: string; value: string; default: boolean }): StringSelectMenuBuilder {
+  const options = voices.slice(0, first ? 24 : 25).map((v) => ({ label: voiceLabel(v), value: v.key, default: current === v.key }));
+  return new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).addOptions(...(first ? [first] : []), ...options);
+}
 
 function channelSelect(id: string, placeholder: string, current: string[], max = 1, types: readonly ChannelType[] = TEXT_CHANNELS): ChannelSelectMenuBuilder {
   return new ChannelSelectMenuBuilder().setCustomId(id).setPlaceholder(placeholder).setChannelTypes(...types)
@@ -140,10 +146,11 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
       components.push(
         rowOf(channelSelect(id(section, 'ttsch'), "Only read from… (clear = where /join was used)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
           [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice])),
-        // 25 options at most: the built-in default plus every voice (24 voices at most)
-        rowOf(new StringSelectMenuBuilder().setCustomId(id(section, 'voice')).setPlaceholder('Default voice').addOptions(
-          { label: `Built-in default (${voiceFor(DEFAULT_VOICE).name})`, value: 'default', default: !findVoice(t?.defaultVoice) },
-          ...TTS_VOICES.slice(0, 24).map((v) => ({ label: voiceLabel(v), value: v.key, default: t?.defaultVoice === v.key })))),
+        // Three menus (25 options each at most): robot styles with the built-in default, robot languages, natural voices
+        rowOf(voiceMenu(id(section, 'voice'), 'Default voice: robot', TTS_VOICES.filter((v) => v.group === 'robot' && v.language === 'en'), t?.defaultVoice,
+          { label: `Built-in default (${voiceLabel(builtInVoice())})`, value: 'default', default: !findVoice(t?.defaultVoice) })),
+        rowOf(voiceMenu(id(section, 'voicel'), '…or a robot voice in another language', TTS_VOICES.filter((v) => v.group === 'robot' && v.language !== 'en'), t?.defaultVoice)),
+        rowOf(voiceMenu(id(section, 'voicen'), '…or a natural voice', TTS_VOICES.filter((v) => v.group === 'natural'), t?.defaultVoice)),
         rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
       );
       break;

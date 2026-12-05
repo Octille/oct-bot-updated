@@ -1,8 +1,218 @@
 {
-  "_about": "Piper voices (docs/TTS.md, \"Voices\"). Baked ones are in the image (/piper); the rest are downloaded by download.py into the tts-voices volume (/voices) from rhasspy/piper-voices at this revision, checked against these md5s. Keys must match src/content/ttsVoices.ts (tests/ttsVoices.test.ts).",
+  "_about": "TTS voices (docs/TTS.md, \"Voices\"). eSpeak NG voices (espeak: voice, words a minute, pitch) are the robotic default (TTS_ENGINE=espeak). Piper voices: baked ones are in the image (/piper); the rest are downloaded by download.py into the tts-voices volume (/voices) from rhasspy/piper-voices at this revision, checked against these md5s. \"default\" is the Piper default (TTS_ENGINE=piper). Keys must match src/content/ttsVoices.ts (tests/ttsVoices.test.ts).",
   "revision": "0e65c26a78e9a841beb05f417d0240aca74d38cb",
   "default": "british",
   "voices": {
+    "robot": {
+      "espeak": {
+        "voice": "en-us",
+        "speed": 160,
+        "pitch": 50
+      }
+    },
+    "robot-female": {
+      "espeak": {
+        "voice": "en-us+f3",
+        "speed": 160,
+        "pitch": 55
+      }
+    },
+    "robot-female2": {
+      "espeak": {
+        "voice": "en-us+f1",
+        "speed": 160,
+        "pitch": 50
+      }
+    },
+    "retro": {
+      "espeak": {
+        "voice": "en-us+klatt",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "retro2": {
+      "espeak": {
+        "voice": "en-us+klatt3",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robosoft": {
+      "espeak": {
+        "voice": "en-us+robosoft",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "croak": {
+      "espeak": {
+        "voice": "en-us+croak",
+        "speed": 150,
+        "pitch": 45
+      }
+    },
+    "whisper": {
+      "espeak": {
+        "voice": "en-us+whisper",
+        "speed": 150,
+        "pitch": 50
+      }
+    },
+    "deep": {
+      "espeak": {
+        "voice": "en-us+m3",
+        "speed": 140,
+        "pitch": 25
+      }
+    },
+    "robot-es": {
+      "espeak": {
+        "voice": "es",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-fr": {
+      "espeak": {
+        "voice": "fr-fr",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-de": {
+      "espeak": {
+        "voice": "de",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-pt": {
+      "espeak": {
+        "voice": "pt-br",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-it": {
+      "espeak": {
+        "voice": "it",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-nl": {
+      "espeak": {
+        "voice": "nl",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-pl": {
+      "espeak": {
+        "voice": "pl",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-ru": {
+      "espeak": {
+        "voice": "ru",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-uk": {
+      "espeak": {
+        "voice": "uk",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-ar": {
+      "espeak": {
+        "voice": "ar",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-tr": {
+      "espeak": {
+        "voice": "tr",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-hi": {
+      "espeak": {
+        "voice": "hi",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-zh": {
+      "espeak": {
+        "voice": "cmn",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-ko": {
+      "espeak": {
+        "voice": "ko",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-vi": {
+      "espeak": {
+        "voice": "vi",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-id": {
+      "espeak": {
+        "voice": "id",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-sv": {
+      "espeak": {
+        "voice": "sv",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-cs": {
+      "espeak": {
+        "voice": "cs",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-el": {
+      "espeak": {
+        "voice": "el",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-ro": {
+      "espeak": {
+        "voice": "ro",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
+    "robot-hu": {
+      "espeak": {
+        "voice": "hu",
+        "speed": 155,
+        "pitch": 50
+      }
+    },
     "female": {
       "file": "en_US-ljspeech-medium",
       "baked": true

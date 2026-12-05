@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { env } from '../config/env';
 import { ttsRules } from '../content/tts';
+import { setBuiltInVoice } from '../content/ttsVoices';
 import { logError, logInfo } from '../lib/logger';
 import { Limiter } from './queue';
 import { healthResponse } from '../services/monitor';
@@ -155,6 +156,20 @@ export function forgetClip(id: string): void {
 /** The clip id in a URL we made, or null. */
 export function clipIdOf(url: string | null | undefined): string | null {
   return url?.match(/\/tts\/([0-9a-f-]{36})\.wav$/)?.[1] ?? null;
+}
+
+/**
+ * The built-in default voice follows the speech container's (TTS_ENGINE: the robot voice for espeak, Cori
+ * for piper): asked at startup and every 10 minutes; content/ttsVoices.ts keeps the last answer.
+ */
+export function watchEngineDefault(): void {
+  const ask = () =>
+    fetch(`${env.TTS_ENGINE_URL}/voices`, { signal: AbortSignal.timeout(5_000) })
+      .then((r) => r.json() as Promise<{ default?: string }>)
+      .then((v) => v.default && setBuiltInVoice(v.default))
+      .catch(() => undefined);
+  void ask();
+  setInterval(ask, 10 * 60_000).unref();
 }
 
 let server: Server | null = null;

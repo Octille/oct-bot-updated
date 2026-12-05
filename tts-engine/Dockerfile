@@ -3,6 +3,8 @@
 # - kokoro: Kokoro-82M (Apache 2.0, hexgrad/Kokoro-82M) through kokoro-onnx (github.com/thewh1teagle/kokoro-onnx)
 # - piper: Piper (github.com/OHF-Voice/piper1-gpl, GPL-3.0) with three medium voices (MIT models; dataset licences in docs/TTS.md)
 FROM python:3.12-slim-bookworm
+# eSpeak NG (GPL-3.0), run as a separate program for the classic robotic voices (TTS_ENGINE=espeak)
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir "kokoro-onnx==0.6.1" "piper-tts==1.8.0"
 # The int8 model: the fastest Kokoro build on the VM's CPU (fp32 is about 2x slower there; docs/TTS.md, "Speed")
 ARG MODEL_FILE=kokoro-v1.0.int8.onnx

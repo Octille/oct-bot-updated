@@ -1,56 +1,87 @@
 /**
- * TTS voices (docs/TTS.md, "Voices"): Piper medium voices whose licences allow commercial use. Keys
- * match tts-engine/voices.json (tests/ttsVoices.test.ts): the speech container maps each key to its
- * voice file. female, male and british are the first three (saved by members before more existed).
+ * TTS voices (docs/TTS.md, "Voices"). Keys match tts-engine/voices.json (tests/ttsVoices.test.ts): the
+ * speech container maps each key to its voice.
+ * - robot: eSpeak NG, the classic robotic text-to-speech (the default), English styles plus one voice per language.
+ * - natural: Piper voices (licences allowing commercial use). female, male and british are the first three,
+ *   saved by members before more existed.
  */
 
 export const TTS_LANGUAGES = {
   en: 'English', es: 'Spanish', fr: 'French', de: 'German', pt: 'Portuguese', it: 'Italian',
-  nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', ar: 'Arabic',
+  nl: 'Dutch', pl: 'Polish', ru: 'Russian', uk: 'Ukrainian', ar: 'Arabic', tr: 'Turkish',
+  hi: 'Hindi', zh: 'Chinese', ko: 'Korean', vi: 'Vietnamese', id: 'Indonesian', sv: 'Swedish',
+  cs: 'Czech', el: 'Greek', ro: 'Romanian', hu: 'Hungarian',
 } as const;
 export type TtsLanguage = keyof typeof TTS_LANGUAGES;
 
 export interface TtsVoice {
   key: string;
   name: string;
-  gender: 'female' | 'male';
+  /** robot: eSpeak NG; natural: Piper. */
+  group: 'robot' | 'natural';
+  gender?: 'female' | 'male';
   language: TtsLanguage;
   /** Country or accent, shown after the language. */
   accent?: string;
 }
 
+const robot = (key: string, name: string, gender?: 'female' | 'male'): TtsVoice => ({ key, name, group: 'robot', language: 'en', ...(gender ? { gender } : {}) });
+const natural = (key: string, name: string, gender: 'female' | 'male', language: TtsLanguage, accent?: string): TtsVoice => ({ key, name, group: 'natural', gender, language, ...(accent ? { accent } : {}) });
+
 export const TTS_VOICES: readonly TtsVoice[] = [
-  { key: 'british', name: 'Cori', gender: 'female', language: 'en', accent: 'UK' },
-  { key: 'female', name: 'Linda', gender: 'female', language: 'en', accent: 'US' },
-  { key: 'male', name: 'Joe', gender: 'male', language: 'en', accent: 'US' },
-  { key: 'kristin', name: 'Kristin', gender: 'female', language: 'en', accent: 'US' },
-  { key: 'norman', name: 'Norman', gender: 'male', language: 'en', accent: 'US' },
-  { key: 'alba', name: 'Alba', gender: 'female', language: 'en', accent: 'Scottish' },
-  { key: 'northern', name: 'Northern', gender: 'male', language: 'en', accent: 'northern England' },
-  { key: 'sharvard', name: 'Sharvard', gender: 'female', language: 'es', accent: 'Spain' },
-  { key: 'davefx', name: 'Dave', gender: 'male', language: 'es', accent: 'Spain' },
-  { key: 'ald', name: 'Ald', gender: 'male', language: 'es', accent: 'Mexico' },
-  { key: 'siwis', name: 'Siwis', gender: 'female', language: 'fr' },
-  { key: 'pierre', name: 'Pierre', gender: 'male', language: 'fr' },
-  { key: 'kerstin', name: 'Kerstin', gender: 'female', language: 'de' },
-  { key: 'thorsten', name: 'Thorsten', gender: 'male', language: 'de' },
-  { key: 'faber', name: 'Faber', gender: 'male', language: 'pt', accent: 'Brazil' },
-  { key: 'paola', name: 'Paola', gender: 'female', language: 'it' },
-  { key: 'nathalie', name: 'Nathalie', gender: 'female', language: 'nl', accent: 'Flemish' },
-  { key: 'ronnie', name: 'Ronnie', gender: 'male', language: 'nl', accent: 'Netherlands' },
-  { key: 'gosia', name: 'Gosia', gender: 'female', language: 'pl' },
-  { key: 'darkman', name: 'Darkman', gender: 'male', language: 'pl' },
-  { key: 'dmitri', name: 'Dmitri', gender: 'male', language: 'ru' },
-  { key: 'lada', name: 'Lada', gender: 'female', language: 'uk' },
-  { key: 'clartts', name: 'ClArTTS', gender: 'male', language: 'ar', accent: 'Classical' },
+  robot('robot', 'Male', 'male'),
+  robot('robot-female', 'Female', 'female'),
+  robot('robot-female2', 'Female 2', 'female'),
+  robot('retro', 'Retro (Klatt)'),
+  robot('retro2', 'Retro 2 (Klatt)'),
+  robot('robosoft', 'Robosoft'),
+  robot('croak', 'Croak'),
+  robot('whisper', 'Whisper'),
+  robot('deep', 'Deep and slow', 'male'),
+  ...(Object.keys(TTS_LANGUAGES) as TtsLanguage[]).filter((l) => l !== 'en')
+    .map((l): TtsVoice => ({ key: `robot-${l}`, name: TTS_LANGUAGES[l], group: 'robot', language: l })),
+  natural('british', 'Cori', 'female', 'en', 'UK'),
+  natural('female', 'Linda', 'female', 'en', 'US'),
+  natural('male', 'Joe', 'male', 'en', 'US'),
+  natural('kristin', 'Kristin', 'female', 'en', 'US'),
+  natural('norman', 'Norman', 'male', 'en', 'US'),
+  natural('alba', 'Alba', 'female', 'en', 'Scottish'),
+  natural('northern', 'Northern', 'male', 'en', 'northern England'),
+  natural('sharvard', 'Sharvard', 'female', 'es', 'Spain'),
+  natural('davefx', 'Dave', 'male', 'es', 'Spain'),
+  natural('ald', 'Ald', 'male', 'es', 'Mexico'),
+  natural('siwis', 'Siwis', 'female', 'fr'),
+  natural('pierre', 'Pierre', 'male', 'fr'),
+  natural('kerstin', 'Kerstin', 'female', 'de'),
+  natural('thorsten', 'Thorsten', 'male', 'de'),
+  natural('faber', 'Faber', 'male', 'pt', 'Brazil'),
+  natural('paola', 'Paola', 'female', 'it'),
+  natural('nathalie', 'Nathalie', 'female', 'nl', 'Flemish'),
+  natural('ronnie', 'Ronnie', 'male', 'nl', 'Netherlands'),
+  natural('gosia', 'Gosia', 'female', 'pl'),
+  natural('darkman', 'Darkman', 'male', 'pl'),
+  natural('dmitri', 'Dmitri', 'male', 'ru'),
+  natural('lada', 'Lada', 'female', 'uk'),
+  natural('clartts', 'ClArTTS', 'male', 'ar', 'Classical'),
 ];
 
-/** For members and servers that haven't picked one: Cori starts speaking fastest (docs/TTS.md, "Speed"). */
-export const DEFAULT_VOICE = 'british';
+/** The built-in default: the classic robot voice. The speech container can report another (TTS_ENGINE). */
+export const DEFAULT_VOICE = 'robot';
+let builtIn = DEFAULT_VOICE;
 
-/** "Spanish (Spain) · Dave (male)". */
+/** Set from the speech container's default (tts/engine.ts), when it's a voice we know. */
+export function setBuiltInVoice(key: string): void {
+  if (findVoice(key)) builtIn = key;
+}
+
+export function builtInVoice(): TtsVoice {
+  return findVoice(builtIn) ?? findVoice(DEFAULT_VOICE)!;
+}
+
+/** "Robot · Male", "Robot · Spanish", "Natural · Spanish (Spain) · Dave (male)". */
 export function voiceLabel(v: TtsVoice): string {
-  return `${TTS_LANGUAGES[v.language]}${v.accent ? ` (${v.accent})` : ''} · ${v.name} (${v.gender})`;
+  if (v.group === 'robot') return `Robot · ${v.name}`;
+  return `Natural · ${TTS_LANGUAGES[v.language]}${v.accent ? ` (${v.accent})` : ''} · ${v.name} (${v.gender})`;
 }
 
 export function findVoice(key: string | null | undefined): TtsVoice | undefined {
@@ -58,7 +89,17 @@ export function findVoice(key: string | null | undefined): TtsVoice | undefined 
 }
 
 export function voiceFor(key: string | null | undefined): TtsVoice {
-  return findVoice(key) ?? findVoice(DEFAULT_VOICE)!;
+  return findVoice(key) ?? builtInVoice();
+}
+
+/** A voice for `lang` in the same group as `like` (a natural one when there is one), preferring its gender. */
+export function voiceInLanguage(lang: TtsLanguage, like: TtsVoice): TtsVoice {
+  if (like.group === 'natural') {
+    const speakers = TTS_VOICES.filter((v) => v.group === 'natural' && v.language === lang);
+    const match = speakers.find((v) => v.gender === like.gender) ?? speakers[0];
+    if (match) return match;
+  }
+  return lang === 'en' ? findVoice('robot')! : findVoice(`robot-${lang}`)!;
 }
 
 /** What Preview says, per language ({name} is the voice's name). Made up, short. */
@@ -74,16 +115,27 @@ export const PREVIEW_TEXT: Record<TtsLanguage, string> = {
   ru: 'Привет, я {name}. Вот так я звучу, когда читаю ваши сообщения.',
   uk: 'Привіт, я {name}. Ось так я звучу, коли читаю ваші повідомлення.',
   ar: 'مرحبا، أنا {name}. هكذا يبدو صوتي عندما أقرأ رسائلك.',
+  tr: 'Merhaba, ben {name}. Mesajlarını okurken sesim böyle çıkıyor.',
+  hi: 'नमस्ते, मैं {name} हूँ। जब मैं आपके संदेश पढ़ता हूँ तो मेरी आवाज़ ऐसी होती है।',
+  zh: '你好，我是{name}。我读你的消息时就是这个声音。',
+  ko: '안녕하세요, 저는 {name}입니다. 메시지를 읽을 때 이런 목소리예요.',
+  vi: 'Xin chào, tôi là {name}. Đây là giọng của tôi khi đọc tin nhắn của bạn.',
+  id: 'Halo, saya {name}. Beginilah suara saya saat membaca pesanmu.',
+  sv: 'Hej, jag är {name}. Så här låter jag när jag läser dina meddelanden.',
+  cs: 'Ahoj, jsem {name}. Takhle zním, když čtu tvoje zprávy.',
+  el: 'Γεια σου, είμαι το {name}. Έτσι ακούγομαι όταν διαβάζω τα μηνύματά σου.',
+  ro: 'Salut, sunt {name}. Așa sun când îți citesc mesajele.',
+  hu: 'Szia, {name} vagyok. Így hangzom, amikor felolvasom az üzeneteidet.',
 };
 
 /** "oct said, …" in each language. */
 export const SAID: Record<TtsLanguage, string> = {
   en: 'said', es: 'dijo', fr: 'a dit', de: 'sagt', pt: 'disse', it: 'dice', nl: 'zegt', pl: 'mówi', ru: 'говорит', uk: 'каже', ar: 'يقول',
+  tr: 'diyor ki', hi: 'ने कहा', zh: '说', ko: '님의 말', vi: 'nói', id: 'bilang', sv: 'säger', cs: 'říká', el: 'λέει', ro: 'spune', hu: 'mondja',
 };
 
-/** Credits the voice licences ask for (shown in /help → About and on the website). */
 export const TTS_CREDITS = [
-  'Text-to-speech runs on OctBot\'s own server with [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) and voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (models: MIT).',
+  'Text-to-speech runs on OctBot\'s own server. The robot voices are [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0, run as a separate program); the natural voices are [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (models: MIT).',
   'Many voices are trained from the **Hi-Fi Multi-Speaker English TTS Dataset** (Bakhturina, Lavrukhin, Ginsburg and Zhang, NVIDIA; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): Cori, Alba, Siwis, Kerstin, Faber, Paola, Nathalie, Gosia, Dmitri and Lada.',
   '**Alba**: voice data from the University of Edinburgh DataShare ([dataset](https://datashare.ed.ac.uk/handle/10283/3270), CC BY 4.0). **Siwis**: SIWIS French Speech Synthesis Database ([dataset](https://datashare.is.ed.ac.uk/handle/10283/2353), CC BY 4.0).',
   '**Northern** (male): Google crowdsourced English accents, OpenSLR 83 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). **Pierre**: UPMC Pierre French data, MaryTTS ([dataset](https://github.com/marytts/upmc-pierre-data), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).',

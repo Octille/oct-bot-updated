@@ -375,7 +375,8 @@ export async function previewVoice(client: Client, guildId: string | null, userI
   previewAt.set(userId, now);
   if (previewAt.size > 5_000) previewAt.clear();
   const voice = voiceFor(key);
-  const text = PREVIEW_TEXT[voice.language].replace('{name}', voice.name);
+  // Robot voices introduce themselves as OctBot ("Hi, I'm Male" would sound odd)
+  const text = PREVIEW_TEXT[voice.language].replace('{name}', voice.group === 'robot' ? 'OctBot' : voice.name);
   const player = guildId ? lavalink()?.getPlayer(guildId) : undefined;
   if (player?.connected && modeOf(player) === 'tts' && voiceChannelId && player.voiceChannelId === voiceChannelId) {
     speak(client, player, text, voice.key);
