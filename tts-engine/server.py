@@ -82,7 +82,7 @@ class PiperEngine:
             self.voices[key] = PiperVoice(config=config, session=session(os.path.join(folder, f"{name}.onnx")))
 
     def speak(self, text, key, timing):
-        voice = self.voices.get(key, self.voices["female"])
+        voice = self.voices.get(key, self.voices["british"])
         t = time.perf_counter()
         chunks = list(voice.synthesize(text))  # one per sentence; phonemizing is part of it
         timing["model"] = time.perf_counter() - t

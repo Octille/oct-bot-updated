@@ -27,6 +27,9 @@ vi.mock('../src/tts/engine', () => ({
 
 import { attachTts, sayFor } from '../src/tts/mode';
 import { setMode } from '../src/tts/state';
+import { ttsRules } from '../src/content/tts';
+
+const lead = ttsRules.leadMs;
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -65,14 +68,14 @@ describe('TTS plays a message in parts', () => {
 
     first!.resolve(Buffer.from('A'));
     await tick();
-    expect(played).toEqual(['350|A|0']);
+    expect(played).toEqual([`${lead}|A|0`]);
 
     // Ready while the first part plays: it waits in Lavalink's queue, no lead silence
     player.queue.current = {};
     second!.resolve(Buffer.from('B'));
     await tick();
     expect(player.queue.tracks.map((t) => t.info.uri)).toEqual(['0|B|250']);
-    expect(played).toEqual(['350|A|0']);
+    expect(played).toEqual([`${lead}|A|0`]);
 
     // Lavalink plays it after the first (lavalink-client does that); then the message is done
     await player.play();
@@ -83,10 +86,10 @@ describe('TTS plays a message in parts', () => {
     const [, , third, fourth] = world.parts;
     third!.resolve(Buffer.from('C'));
     await tick();
-    expect(played.at(-1)).toBe('350|C|0');
+    expect(played.at(-1)).toBe(`${lead}|C|0`);
     queueEnd(); // C finished before D was ready
     fourth!.resolve(Buffer.from('D'));
     await tick();
-    expect(played.at(-1)).toBe('350|D|250');
+    expect(played.at(-1)).toBe(`${lead}|D|250`);
   });
 });

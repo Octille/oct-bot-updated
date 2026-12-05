@@ -39,7 +39,7 @@ export const ttsRules = {
   synthTimeoutMs: 5_000,
   synthMsPerChar: 300,
   /** Silence before speech that starts from quiet (Discord drops the first moment of audio after silence), and after a message's last part. */
-  leadMs: 350,
+  leadMs: 200,
   tailMs: 250,
   /** At most one "TTS unavailable" note per server this often. */
   downNoteMs: 10 * 60_000,
@@ -57,8 +57,9 @@ export const TTS_VOICES = [
   { key: 'british', label: 'British' },
 ] as const;
 export type TtsVoiceKey = (typeof TTS_VOICES)[number]['key'];
-export const DEFAULT_VOICE: TtsVoiceKey = 'female';
+/** For members who haven't picked one: Piper's cori starts speaking fastest (docs/TTS.md, "Speed"). */
+export const DEFAULT_VOICE: TtsVoiceKey = 'british';
 
 export function voiceFor(key: string | null | undefined): (typeof TTS_VOICES)[number] {
-  return TTS_VOICES.find((v) => v.key === key) ?? TTS_VOICES[0];
+  return TTS_VOICES.find((v) => v.key === key) ?? TTS_VOICES.find((v) => v.key === DEFAULT_VOICE)!;
 }
