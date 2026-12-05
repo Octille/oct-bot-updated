@@ -25,7 +25,7 @@ vi.mock('../src/tts/engine', () => ({
     world.spoken.push({ text, voice, cancelled });
     return world.hang ? new Promise(() => undefined) : Promise.resolve(null); // never reaches Lavalink in these tests
   }),
-  storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(), describeTiming: vi.fn(),
+  storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(), describeTiming: vi.fn(), sample: vi.fn(),
 }));
 
 import { buildIntents, fetchAppFlags, hasMessageContent } from '../src/framework/intents';

@@ -9,6 +9,7 @@ import {
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
+import { DEFAULT_VOICE, findVoice, TTS_VOICES, voiceFor, voiceLabel } from '../content/ttsVoices';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
@@ -50,7 +51,7 @@ export interface Settings {
   modLogEvents?: Partial<Record<ModLogCategory, boolean | null>> | null;
   gamblingEnabled?: boolean | null;
   music?: { voiceStatus?: boolean | null; autoplay?: boolean | null; voteSkip?: boolean | null } | null;
-  tts?: { enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null } | null;
+  tts?: { enabled?: boolean | null; channelIds?: readonly string[]; badWordFilter?: boolean | null; defaultVoice?: string | null } | null;
 }
 
 const rowOf = (...c: MessageActionRowComponentBuilder[]): Row => new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(c);
@@ -132,11 +133,17 @@ export function settingsScreen(section: Section | 'home', s: Settings, owner: st
         `**TTS:** ${onOff(on)}`,
         `**Reads messages typed in:** ${t?.channelIds?.length ? t.channelIds.map((c) => `<#${c}>`).join(' ') : "the voice channel's chat and the channel `/join` was used in"}`,
         `**Bad-word filter:** ${onOff(t?.badWordFilter)}`,
+        `**Default voice:** ${voiceLabel(voiceFor(t?.defaultVoice))}${findVoice(t?.defaultVoice) ? '' : ' (built in)'}`,
+        "-# For members who haven't picked one with `/tts voice`. Pronunciations: `/tts pronounce`.",
         "-# `/join` starts TTS mode: I read messages from people in my voice channel. Members can opt out with `/tts me off`. Messages are never saved.",
       );
       components.push(
         rowOf(channelSelect(id(section, 'ttsch'), "Only read from… (clear = where /join was used)", [...(t?.channelIds ?? [])], ttsRules.maxChannels,
           [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice])),
+        // 25 options at most: the built-in default plus every voice (24 voices at most)
+        rowOf(new StringSelectMenuBuilder().setCustomId(id(section, 'voice')).setPlaceholder('Default voice').addOptions(
+          { label: `Built-in default (${voiceFor(DEFAULT_VOICE).name})`, value: 'default', default: !findVoice(t?.defaultVoice) },
+          ...TTS_VOICES.slice(0, 24).map((v) => ({ label: voiceLabel(v), value: v.key, default: t?.defaultVoice === v.key })))),
         rowOf(back, toggle(id(section, 'enable'), 'TTS', on), toggle(id(section, 'filter'), 'Bad-word filter', t?.badWordFilter)),
       );
       break;

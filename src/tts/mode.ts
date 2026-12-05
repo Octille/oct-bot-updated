@@ -1,6 +1,7 @@
 import { ButtonBuilder, ButtonStyle, type Client, type BaseMessageOptions, type Message } from 'discord.js';
 import type { Player, Track } from 'lavalink-client';
 import { ttsRules, voiceFor } from '../content/tts';
+import { PREVIEW_TEXT } from '../content/ttsVoices';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
 import { ANYONE, makeId } from '../lib/customId';
@@ -10,11 +11,12 @@ import { User } from '../models/User';
 import { endMusic, lavalink } from '../music/manager';
 import { clearNowPlaying, showStatus, ttsStatusText } from '../music/voiceStatus';
 import { row } from '../ui/kit';
-import { clipIdOf, describeTiming, forgetClip, padWav, storeClip, synthesize, type SpeechTiming } from './engine';
+import { clipIdOf, describeTiming, forgetClip, padWav, sample, storeClip, synthesize, type SpeechTiming } from './engine';
 import { ClipQueue, UserLimiter } from './queue';
 import { clearEmptyQueueTimer, isTtsTrack, modeOf, setMode } from './state';
 import { compilePronunciations, type Pronunciation } from './speech';
 import { cleanText, shouldSkip, speechParts, withSpeaker, type Names } from './text';
+import { chooseVoice } from './voices';
 
 /**
  * TTS mode (docs/TTS.md): reads chat aloud in the bot's voice channel. Message text is only used to
@@ -70,6 +72,8 @@ interface TtsSettings {
   enabled: boolean;
   channelIds: string[];
   badWordFilter: boolean;
+  /** The server's default voice key (null: the built-in default). */
+  defaultVoice: string | null;
   pronunciations: Pronunciation[];
   /** The pronunciations as one replacer (built-ins plus the server's). */
   pronounce: (text: string) => string;
@@ -83,12 +87,12 @@ export async function ttsSettings(guildId: string): Promise<TtsSettings> {
   if (hit && Date.now() - hit.at < 60_000) return hit.s;
   const t = (await getGuildSettings(guildId))?.tts;
   const pronunciations: Pronunciation[] = (t?.pronunciations ?? []).flatMap((p) => (p.word && p.as ? [{ word: p.word, as: p.as }] : []));
-  const s = { enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter, pronunciations, pronounce: compilePronunciations(pronunciations) };
+  const s = { enabled: t?.enabled !== false, channelIds: [...(t?.channelIds ?? [])], badWordFilter: !!t?.badWordFilter, defaultVoice: t?.defaultVoice ?? null, pronunciations, pronounce: compilePronunciations(pronunciations) };
   settingsCache.set(guildId, { at: Date.now(), s });
   return s;
 }
 
-interface Prefs { optOut: boolean; voice: string | null }
+interface Prefs { optOut: boolean; voice: string | null; matchLanguage: boolean }
 const prefsCache = new Map<string, { at: number; p: Prefs }>();
 export function invalidateTtsPrefs(userId: string): void {
   prefsCache.delete(userId);
@@ -96,8 +100,8 @@ export function invalidateTtsPrefs(userId: string): void {
 async function prefsOf(userId: string): Promise<Prefs> {
   const hit = prefsCache.get(userId);
   if (hit && Date.now() - hit.at < 5 * 60_000) return hit.p;
-  const u = await User.findById(userId, { 'settings.ttsOptOut': 1, 'settings.ttsVoice': 1 }).lean();
-  const p = { optOut: !!u?.settings?.ttsOptOut, voice: u?.settings?.ttsVoice ?? null };
+  const u = await User.findById(userId, { 'settings.ttsOptOut': 1, 'settings.ttsVoice': 1, 'settings.ttsMatchLanguage': 1 }).lean();
+  const p = { optOut: !!u?.settings?.ttsOptOut, voice: u?.settings?.ttsVoice ?? null, matchLanguage: !!u?.settings?.ttsMatchLanguage };
   if (prefsCache.size > 5_000) prefsCache.clear();
   prefsCache.set(userId, { at: Date.now(), p });
   return p;
@@ -337,19 +341,53 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
   if (!settings.enabled || !readsFrom(settings, player.voiceChannelId, player.textChannelId).includes(message.channelId)) return;
   const prefs = await prefsOf(message.author.id);
   if (prefs.optOut || !limiter.allow(`${message.guildId}:${message.author.id}`)) return;
-  const text = cleanText(message.content, namesIn(message), { filter: settings.badWordFilter, pronounce: settings.pronounce });
-  if (!text) return;
-  const name = settings.pronounce(message.member?.displayName ?? message.author.displayName);
-  speak(client, player, withSpeaker(lastSpeaker, message.guildId, message.author.id, name, text), prefs.voice, receivedAt);
+  const name = message.member?.displayName ?? message.author.displayName;
+  readOut(client, player, settings, prefs, message.author.id, name, message.content, namesIn(message), receivedAt);
+}
+
+/**
+ * Cleans the text and reads it in the right voice (tts/voices.ts): the language is detected on the text
+ * with its Discord bits removed, and the cleanup follows the voice's language (slang and numbers are
+ * English-only). False when nothing is left to say.
+ */
+function readOut(client: Client, player: Player, settings: TtsSettings, prefs: Prefs, userId: string, name: string, raw: string, names: Names | undefined, receivedAt: number): boolean {
+  const opts = { filter: settings.badWordFilter, pronounce: settings.pronounce };
+  const plain = cleanText(raw, names, { ...opts, lang: 'none' });
+  if (!plain) return false;
+  const voice = chooseVoice(plain, { user: prefs.voice, server: settings.defaultVoice, matchLanguage: prefs.matchLanguage });
+  const text = voice.language === 'en' ? cleanText(raw, names, opts) : plain;
+  if (!text) return false;
+  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, settings.pronounce(name), text, Date.now(), voice.language), voice.key, receivedAt);
+  return true;
+}
+
+const previewAt = new Map<string, number>();
+
+/**
+ * /tts voice's Preview: a short sample in that voice, in the voice channel when the member is listening
+ * to OctBot in TTS mode (never over music), else as an audio file only they see. 'busy' when they
+ * previewed less than previewMs ago; 'missing' when that voice isn't downloaded yet; null when the engine is down.
+ */
+export async function previewVoice(client: Client, guildId: string | null, userId: string, voiceChannelId: string | null, key: string): Promise<'voice' | 'busy' | 'missing' | { wav: Buffer } | null> {
+  const now = Date.now();
+  if (now - (previewAt.get(userId) ?? 0) < ttsRules.previewMs) return 'busy';
+  previewAt.set(userId, now);
+  if (previewAt.size > 5_000) previewAt.clear();
+  const voice = voiceFor(key);
+  const text = PREVIEW_TEXT[voice.language].replace('{name}', voice.name);
+  const player = guildId ? lavalink()?.getPlayer(guildId) : undefined;
+  if (player?.connected && modeOf(player) === 'tts' && voiceChannelId && player.voiceChannelId === voiceChannelId) {
+    speak(client, player, text, voice.key);
+    return 'voice';
+  }
+  const got = await sample(text, voice.key);
+  if (!got) return null;
+  return got.voice === voice.key ? { wav: got.wav } : 'missing';
 }
 
 /** /tts say: the same cleaning, speaker name and limits as chat. */
 export async function sayFor(client: Client, player: Player, userId: string, name: string, raw: string, names?: Names, receivedAt = Date.now()): Promise<'ok' | 'limited' | 'empty'> {
   const settings = await ttsSettings(player.guildId);
   if (!limiter.allow(`${player.guildId}:${userId}`)) return 'limited';
-  const text = cleanText(raw, names, { filter: settings.badWordFilter, pronounce: settings.pronounce });
-  if (!text) return 'empty';
-  const prefs = await prefsOf(userId);
-  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, settings.pronounce(name), text), prefs.voice, receivedAt);
-  return 'ok';
+  return readOut(client, player, settings, await prefsOf(userId), userId, name, raw, names, receivedAt) ? 'ok' : 'empty';
 }

@@ -7,6 +7,7 @@ import { back, ids, row, select } from '../kit';
 import { SUPPORT_EMAIL, SUPPORT_SERVER } from '../../content/support';
 import { env } from '../../config/env';
 import type { ScreenModule } from './types';
+import { TTS_CREDITS } from '../../content/ttsVoices';
 
 const SECTIONS: { category: Category; title: string; blurb: string }[] = [
   { category: 'economy', title: 'Economy', blurb: 'Earn, collect, upgrade and trade coins' },
@@ -64,10 +65,18 @@ function commandsIn(category: Category, permissions?: string | null) {
 export const help: ScreenModule = {
   render(path, ctx) {
     const sections = SECTIONS.filter((s) => commandsIn(s.category, ctx.permissions).length);
-    const picker = select(ids.pick(ctx.owner, ctx.origin, 'help'), 'Pick a category', sections.map((s) => ({
-      label: s.title, value: s.category, description: s.blurb, default: s.category === path[1],
-    })));
+    const picker = select(ids.pick(ctx.owner, ctx.origin, 'help'), 'Pick a category', [
+      ...sections.map((s) => ({ label: s.title, value: s.category, description: s.blurb, default: s.category === path[1] })),
+      { label: 'About', value: 'about', description: 'Credits and licences', default: path[1] === 'about' },
+    ]);
     const section = sections.find((s) => s.category === path[1]);
+
+    if (path[1] === 'about') {
+      return {
+        embeds: [embed('utility').setTitle(`${titleIcon('help')} Help › About`).setDescription(['**Voices and credits**', ...TTS_CREDITS].join('\n\n')).setFooter({ text: CONTACT })],
+        components: [picker, row(back(ctx, 'help'), ...legalButtons())],
+      };
+    }
 
     if (!section) {
       return {

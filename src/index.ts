@@ -18,7 +18,7 @@ import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services
 import { startDashboardApi, stopDashboardApi } from './services/dashboardApi';
 import { describeVote, thanksMessage } from './ui/vote';
 import { embed } from './lib/embeds';
-import { alert, checkCrashLoop, setHealthSource, startDisconnectWatch } from './services/monitor';
+import { alert, checkCrashLoop, setHealthSource, startDisconnectWatch, startDiskWatch } from './services/monitor';
 import { onAuditLogEntry } from './services/auditLog';
 
 /**
@@ -139,6 +139,7 @@ connectDatabase()
     startAudioServer();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
     startDisconnectWatch();
+    startDiskWatch();
     // top.gg votes (only when TOPGG_WEBHOOK_AUTH is set); the thank-you goes by DM
     startVoteWebhook(() => client, thankVoter);
     // The web dashboard's private API (only when DASHBOARD_API_SECRET is set)

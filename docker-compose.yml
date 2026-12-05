@@ -85,9 +85,29 @@ services:
     # kokoro (default, more natural) or piper (much faster on this CPU): docs/TTS.md, "Speed"
     environment:
       TTS_ENGINE: ${TTS_ENGINE:-kokoro}
+      # Piper keeps the default voice plus at most MAX_VOICES others loaded, and unloads voices beyond
+      # MAX_RSS_MB of memory or unused for VOICE_IDLE_SECONDS (docs/TTS.md, "Voices")
+      MAX_VOICES: "2"
+      MAX_RSS_MB: "400"
+      VOICE_IDLE_SECONDS: "1800"
+    # The voices tts-voices downloaded (read-only here: this container has no internet)
+    volumes: [tts-voices:/voices:ro]
     networks: [tts]
     cpus: "1.0"
     mem_limit: 768m
+    logging: *logging
+
+  # Downloads the TTS voices (tts-engine/voices.json) into the tts-voices volume, then exits. Runs on every
+  # `up`; files already there (checked by md5) are kept, so later runs take seconds. Has internet access,
+  # unlike tts-engine; a failed download never stops TTS (the default voice is in the image).
+  tts-voices:
+    build: ./tts-engine
+    command: ["python", "-u", "/app/download.py"]
+    user: root
+    restart: "no"
+    networks: [default]
+    volumes: [tts-voices:/voices]
+    mem_limit: 256m
     logging: *logging
 
   lavalink:
@@ -188,6 +208,8 @@ volumes:
   # Caddy's certificates and account (keep: re-issuing too often hits Let's Encrypt's limits)
   caddy-data:
   caddy-config:
+  # TTS voices downloaded by tts-voices (about 1.3 GB)
+  tts-voices:
 
 networks:
   # Bot ↔ tts-engine only, with no route to the internet

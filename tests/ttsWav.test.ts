@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { padWav } from '../src/tts/engine';
+import { checkDisk } from '../src/services/monitor';
 
 /** A 16-bit mono WAV at `rate`, holding `samples`. */
 function wav(rate: number, samples: number[]): Buffer {
@@ -35,5 +36,14 @@ describe('padWav', () => {
     expect(padWav(w, 0, 0).equals(w)).toBe(true);
     const junk = Buffer.from('not a wav file at all, just some text here.....');
     expect(padWav(junk, 100, 100)).toBe(junk);
+  });
+});
+
+describe('low disk warning', () => {
+  it('alerts once when free space drops under 2 GB, and again only after it recovered', () => {
+    expect(checkDisk(10, false)).toBe(false);
+    expect(checkDisk(1.5, false)).toBe(true);
+    expect(checkDisk(1.2, true)).toBe(true);
+    expect(checkDisk(null, true)).toBe(false);
   });
 });

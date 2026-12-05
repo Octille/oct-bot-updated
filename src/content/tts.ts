@@ -45,23 +45,10 @@ export const ttsRules = {
   tailMs: 250,
   /** At most one "TTS unavailable" note per server this often. */
   downNoteMs: 10 * 60_000,
+  /** One /tts voice Preview per member this often. */
+  previewMs: 4_000,
   /** Channels an admin can pick for TTS (instead of the default: the voice chat and the /join channel). */
   maxChannels: 5,
 } as const;
 
-/**
- * The voices players can pick. The speech container maps each key to its engine's voice (Kokoro or
- * Piper, tts-engine/server.py; licence notes in docs/TTS.md).
- */
-export const TTS_VOICES = [
-  { key: 'female', label: 'Female (US)' },
-  { key: 'male', label: 'Male (US)' },
-  { key: 'british', label: 'British' },
-] as const;
-export type TtsVoiceKey = (typeof TTS_VOICES)[number]['key'];
-/** For members who haven't picked one: Piper's cori starts speaking fastest (docs/TTS.md, "Speed"). */
-export const DEFAULT_VOICE: TtsVoiceKey = 'british';
-
-export function voiceFor(key: string | null | undefined): (typeof TTS_VOICES)[number] {
-  return TTS_VOICES.find((v) => v.key === key) ?? TTS_VOICES.find((v) => v.key === DEFAULT_VOICE)!;
-}
+export { DEFAULT_VOICE, TTS_VOICES, voiceFor } from './ttsVoices';

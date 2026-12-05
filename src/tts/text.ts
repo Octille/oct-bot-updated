@@ -1,4 +1,5 @@
 import { ttsRules } from '../content/tts';
+import { SAID, type TtsLanguage } from '../content/ttsVoices';
 import { expandSlang, sayNumbers, squeezeRepeats, unshout } from './speech';
 
 export { squeezeRepeats } from './speech';
@@ -96,11 +97,11 @@ export function speakableName(name: string): string {
  * Who said it, when the speaker changed or after a quiet spell. Keeps the last speaker per server
  * (`last` is updated in place).
  */
-export function withSpeaker(last: Map<string, { userId: string; at: number }>, guildId: string, userId: string, name: string, text: string, now = Date.now()): string {
+export function withSpeaker(last: Map<string, { userId: string; at: number }>, guildId: string, userId: string, name: string, text: string, now = Date.now(), lang: TtsLanguage = 'en'): string {
   const prev = last.get(guildId);
   last.set(guildId, { userId, at: now });
   if (prev && prev.userId === userId && now - prev.at < ttsRules.speakerResetMs) return text;
-  return `${speakableName(name)} said, ${text}`;
+  return `${speakableName(name)} ${SAID[lang]}, ${text}`;
 }
 
 /**

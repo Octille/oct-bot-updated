@@ -272,8 +272,10 @@ const userSchema = new Schema(
       voteReminders: { type: Boolean, default: false },
       /** TTS: never read this player's messages aloud. */
       ttsOptOut: { type: Boolean, default: false },
-      /** TTS voice (content/tts.ts TTS_VOICES key); null = the default. */
+      /** TTS voice (content/ttsVoices.ts key); null = the server's default. */
       ttsVoice: { type: String, default: null },
+      /** TTS: read a message clearly in another language in a voice for that language (tts/voices.ts). */
+      ttsMatchLanguage: { type: Boolean, default: false },
     },
 
     migratedFromV2: { type: Boolean, default: false },

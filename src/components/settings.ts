@@ -100,6 +100,7 @@ export const settingsHandler = defineComponent({
         case 'tts:enable': return { key: 'tts.enabled', value: s.tts?.enabled === false };
         case 'tts:filter': return { key: 'tts.badWordFilter', value: !s.tts?.badWordFilter };
         case 'tts:ttsch': return { key: 'tts.channelIds', value: values };
+        case 'tts:voice': return { key: 'tts.defaultVoice', value: values[0] && values[0] !== 'default' ? values[0] : null };
         case 'moderation:mlcats': return { key: 'modLogEvents', value: values.filter(isModLogCategory) };
         case 'moderation:modlog': return { key: 'modLogChannelId', value: values[0] ?? null };
         default: return null;

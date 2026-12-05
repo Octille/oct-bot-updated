@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, statfsSync, writeFileSync } from 'node:fs';
 import { Status, type Client } from 'discord.js';
 import { env } from '../config/env';
 import { logError, logInfo } from '../lib/logger';
@@ -38,7 +38,8 @@ export function healthResponse(): { status: number; body: string } {
   if (!healthy(client)) return { status: 503, body: 'not connected to Discord' };
   // Still up (200): music falls back to SoundCloud, but an uptime monitor can look for this text
   const yt = youtubeTrouble() ? ' · YouTube is having trouble' : '';
-  return { status: 200, body: `ok ${client!.guilds.cache.size} servers, ping ${client!.ws.ping}ms${yt}` };
+  const disk = lowDisk !== null ? ` · low disk: ${lowDisk.toFixed(1)} GB free` : '';
+  return { status: 200, body: `ok ${client!.guilds.cache.size} servers, ping ${client!.ws.ping}ms${yt}${disk}` };
 }
 
 /** Posts an alert to ALERT_WEBHOOK_URL (if set). Never throws. */
@@ -76,6 +77,36 @@ export class DisconnectWatch {
     }
     return null;
   }
+}
+
+/** Free GB on the server's disk while it's under LOW_DISK_GB (shown in /health), else null. */
+let lowDisk: number | null = null;
+const LOW_DISK_GB = 2;
+
+/** Free space on the disk holding `path` (the container's disk is the VM's), in GB; null when unknown. */
+export function freeDiskGb(path = '/'): number | null {
+  try {
+    const s = statfsSync(path);
+    return (s.bavail * s.bsize) / 1024 ** 3;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Notes when free disk drops under LOW_DISK_GB (TTS voices and Docker images share the VM's disk):
+ * once when it happens (log and alert), again only after it recovered. Returns the new state.
+ */
+export function checkDisk(free: number | null, wasLow: boolean): boolean {
+  const low = free !== null && free < LOW_DISK_GB;
+  lowDisk = low ? free : null;
+  if (low && !wasLow) void alert(`Low disk space on the server: ${free!.toFixed(1)} GB free (under ${LOW_DISK_GB} GB).`);
+  return low;
+}
+
+export function startDiskWatch(): void {
+  let low = checkDisk(freeDiskGb(), false);
+  setInterval(() => (low = checkDisk(freeDiskGb(), low)), 30 * 60_000).unref();
 }
 
 /** Checks the connection every 15 s once the bot first logged in. */

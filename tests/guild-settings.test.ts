@@ -145,6 +145,15 @@ describe('server settings changes (one place for /settings, /levels and the dash
     expect(fx.idleLeave).toHaveBeenCalledWith(guild.client, G);
   });
 
+  it('TTS default voice: a known voice or the built-in one', async () => {
+    await apply({ key: 'tts.defaultVoice', value: 'davefx' });
+    expect((await saved())?.tts?.defaultVoice).toBe('davefx');
+    expect(fx.tts).toHaveBeenCalledWith(G);
+    await expect(apply({ key: 'tts.defaultVoice', value: 'robot9000' })).rejects.toThrow("That voice doesn't exist");
+    await apply({ key: 'tts.defaultVoice', value: null });
+    expect((await saved())?.tts?.defaultVoice).toBeNull();
+  });
+
   it('TTS pronunciations: added lowercase, replaced, capped at 100, removed', async () => {
     await apply({ key: 'tts.pronunciations.set', value: { word: '  Zylo ', as: 'zy low' } });
     await apply({ key: 'tts.pronunciations.set', value: { word: 'ZYLO', as: 'zye low' } });

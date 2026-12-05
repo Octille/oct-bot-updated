@@ -15,6 +15,7 @@ import { invalidateMusicOptions } from '../music/musicSettings';
 import { lavalink, scheduleIdleLeave } from '../music/manager';
 import { exitTts, invalidateTtsSettings } from '../tts/mode';
 import { PRONOUNCE_AS, PRONOUNCE_WORD, pronounceKey } from '../tts/speech';
+import { findVoice, voiceFor, voiceLabel } from '../content/ttsVoices';
 import { modeOf } from '../tts/state';
 import { announceOpened } from '../scheduler/events';
 import { MAX_DROP_CHANNELS, MAX_NO_XP_CHANNELS, MAX_REWARD_ROLES, MAX_SERVER_LEVEL } from '../ui/settings';
@@ -45,6 +46,7 @@ export const changeSchema = z.discriminatedUnion('key', [
   z.object({ key: z.literal('tts.enabled'), value: z.boolean() }),
   z.object({ key: z.literal('tts.badWordFilter'), value: z.boolean() }),
   z.object({ key: z.literal('tts.channelIds'), value: channelList }),
+  z.object({ key: z.literal('tts.defaultVoice'), value: z.string().max(40).nullable() }),
   z.object({ key: z.literal('tts.pronunciations.set'), value: z.object({ word: z.string().max(60), as: z.string().max(80) }) }),
   z.object({ key: z.literal('tts.pronunciations.remove'), value: z.object({ word: z.string().max(60) }) }),
   z.object({ key: z.literal('levels.announce'), value: z.enum(['same', 'channel', 'dm', 'off']) }),
@@ -199,6 +201,13 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       await save({ $set: { 'tts.badWordFilter': change.value } });
       invalidateTtsSettings(id);
       return { message: change.value ? 'Bad words are read as "beep".' : 'Bad-word filter off.' };
+    case 'tts.defaultVoice': {
+      const voice = change.value === null ? null : findVoice(change.value);
+      if (change.value !== null && !voice) throw new UserError("That voice doesn't exist.");
+      await save({ $set: { 'tts.defaultVoice': voice?.key ?? null } });
+      invalidateTtsSettings(id);
+      return { message: voice ? `Members who haven't picked a voice are read in **${voiceLabel(voice)}**.` : `Members who haven't picked a voice are read in the built-in default (**${voiceLabel(voiceFor(null))}**).` };
+    }
     case 'tts.pronunciations.set': {
       const word = pronounceKey(change.value.word);
       const as = change.value.as.trim().replace(/\s+/g, ' ');
@@ -351,6 +360,7 @@ export const CHANGE_LABELS: Record<Change['key'], string> = {
   'tts.enabled': 'TTS',
   'tts.badWordFilter': 'TTS bad-word filter',
   'tts.channelIds': 'TTS channels',
+  'tts.defaultVoice': 'TTS default voice',
   'tts.pronunciations.set': 'TTS pronunciation',
   'tts.pronunciations.remove': 'TTS pronunciation',
   'levels.announce': 'Level-up messages',
@@ -380,6 +390,7 @@ export function valueOf(doc: Saved, change: Change): unknown {
     case 'tts.enabled': return doc?.tts?.enabled !== false;
     case 'tts.badWordFilter': return !!doc?.tts?.badWordFilter;
     case 'tts.channelIds': return [...(doc?.tts?.channelIds ?? [])];
+    case 'tts.defaultVoice': return doc?.tts?.defaultVoice ?? null;
     case 'tts.pronunciations.set':
     case 'tts.pronunciations.remove': {
       const word = pronounceKey(change.value.word);
@@ -410,13 +421,14 @@ const CHANNEL_KEYS = new Set(['tts.channelIds', 'levels.channelId', 'levels.noXp
 
 /** A stored value as text, with Discord mentions (<#id>, <@&id>); the dashboard turns them into names. */
 export function describe(key: string, value: unknown): string {
-  if (value === null || value === undefined) return key.startsWith('levels.rewards') ? 'none' : 'not set';
+  if (value === null || value === undefined) return key.startsWith('levels.rewards') ? 'none' : key === 'tts.defaultVoice' ? 'built-in default' : 'not set';
   if (typeof value === 'boolean') return value ? 'on' : 'off';
   if (key === 'levels.announce') return ({ same: 'the chat channel', channel: 'a set channel', dm: 'direct message', off: 'off' } as Record<string, string>)[String(value)] ?? String(value);
   if (key === 'modLogEvents' && Array.isArray(value)) {
     return value.length === MODLOG_KEYS.length ? 'everything' : value.length ? value.map((k) => MODLOG_CATEGORIES[k as ModLogCategory]?.label ?? k).join(', ') : 'nothing';
   }
   if (key.startsWith('levels.rewards')) return `<@&${String(value)}>`;
+  if (key === 'tts.defaultVoice') return voiceLabel(voiceFor(String(value)));
   if (Array.isArray(value)) return value.length ? value.map((v) => (CHANNEL_KEYS.has(key) ? `<#${v}>` : String(v))).join(' ') : 'none';
   if (CHANNEL_KEYS.has(key)) return `<#${String(value)}>`;
   return String(value);

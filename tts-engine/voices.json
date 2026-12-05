@@ -1,0 +1,281 @@
+{
+  "_about": "Piper voices (docs/TTS.md, \"Voices\"). Baked ones are in the image (/piper); the rest are downloaded by download.py into the tts-voices volume (/voices) from rhasspy/piper-voices at this revision, checked against these md5s. Keys must match src/content/ttsVoices.ts (tests/ttsVoices.test.ts).",
+  "revision": "0e65c26a78e9a841beb05f417d0240aca74d38cb",
+  "default": "british",
+  "voices": {
+    "female": {
+      "file": "en_US-ljspeech-medium",
+      "baked": true
+    },
+    "male": {
+      "file": "en_US-joe-medium",
+      "baked": true
+    },
+    "british": {
+      "file": "en_GB-cori-medium",
+      "baked": true
+    },
+    "kristin": {
+      "file": "en_US-kristin-medium",
+      "model": {
+        "path": "en/en_US/kristin/medium/en_US-kristin-medium.onnx",
+        "md5": "5fed42d2296baca042e2bf74785db725",
+        "bytes": 63531379
+      },
+      "config": {
+        "path": "en/en_US/kristin/medium/en_US-kristin-medium.onnx.json",
+        "md5": "70bc97d350c796c64ea5e4d08241afac",
+        "bytes": 4968
+      }
+    },
+    "norman": {
+      "file": "en_US-norman-medium",
+      "model": {
+        "path": "en/en_US/norman/medium/en_US-norman-medium.onnx",
+        "md5": "829cea515dc724d694b83b71e8083f9f",
+        "bytes": 63531379
+      },
+      "config": {
+        "path": "en/en_US/norman/medium/en_US-norman-medium.onnx.json",
+        "md5": "975830d6f230f6eccf657d265de99eba",
+        "bytes": 4968
+      }
+    },
+    "alba": {
+      "file": "en_GB-alba-medium",
+      "model": {
+        "path": "en/en_GB/alba/medium/en_GB-alba-medium.onnx",
+        "md5": "b802b4229cf62bb98d53a617dfd8fd4c",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "en/en_GB/alba/medium/en_GB-alba-medium.onnx.json",
+        "md5": "10d5edf2d4fea5090f54f6822f6d3087",
+        "bytes": 6295
+      }
+    },
+    "northern": {
+      "file": "en_GB-northern_english_male-medium",
+      "model": {
+        "path": "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx",
+        "md5": "5152be2967f911533402a4e24e85e9c4",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "en/en_GB/northern_english_male/medium/en_GB-northern_english_male-medium.onnx.json",
+        "md5": "470972d40802786926ab59a65caab3ee",
+        "bytes": 6267
+      }
+    },
+    "davefx": {
+      "file": "es_ES-davefx-medium",
+      "model": {
+        "path": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+        "md5": "0e0aa6d60c4cf692f86c27ee31801e01",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
+        "md5": "8e9cb5395dc87dea98b87406b407c963",
+        "bytes": 6175
+      }
+    },
+    "ald": {
+      "file": "es_MX-ald-medium",
+      "model": {
+        "path": "es/es_MX/ald/medium/es_MX-ald-medium.onnx",
+        "md5": "3b9af44658b3912214dd6397d5089764",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "es/es_MX/ald/medium/es_MX-ald-medium.onnx.json",
+        "md5": "c2d1d1645f4b64eb0b18692fda751d81",
+        "bytes": 6173
+      }
+    },
+    "sharvard": {
+      "file": "es_ES-sharvard-medium",
+      "speaker": "F",
+      "model": {
+        "path": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+        "md5": "f1c228def498dbfefe3b946369510748",
+        "bytes": 76753841
+      },
+      "config": {
+        "path": "es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+        "md5": "aa08e0069d839544e3384e39cc9f8b98",
+        "bytes": 6160
+      }
+    },
+    "siwis": {
+      "file": "fr_FR-siwis-medium",
+      "model": {
+        "path": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+        "md5": "bb8456dcd54ce8143ee62c19bf2d4b41",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+        "md5": "9b6d1fac88510aa90c0cfc5a74e224fe",
+        "bytes": 6369
+      }
+    },
+    "pierre": {
+      "file": "fr_FR-upmc-medium",
+      "speaker": "pierre",
+      "model": {
+        "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx",
+        "md5": "4ba2957995b89edfef5596b031015efb",
+        "bytes": 76753841
+      },
+      "config": {
+        "path": "fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx.json",
+        "md5": "ac9461ce0b65531a7ebdae949ac66c5b",
+        "bytes": 6307
+      }
+    },
+    "thorsten": {
+      "file": "de_DE-thorsten-medium",
+      "model": {
+        "path": "de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx",
+        "md5": "e2fe077168bfe802e951e717dfa85873",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json",
+        "md5": "dac4f7530c978753aeb40f214245659f",
+        "bytes": 6455
+      }
+    },
+    "kerstin": {
+      "file": "de_DE-kerstin-medium",
+      "model": {
+        "path": "de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx",
+        "md5": "0013e471e4790f35b89d140b7fec8706",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json",
+        "md5": "4492edc7e2a3d45887c981ccd9e0629a",
+        "bytes": 6390
+      }
+    },
+    "faber": {
+      "file": "pt_BR-faber-medium",
+      "model": {
+        "path": "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx",
+        "md5": "9bf6f0670e3651512a786434bd0a6efe",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "pt/pt_BR/faber/medium/pt_BR-faber-medium.onnx.json",
+        "md5": "ab7990a354da6eca95f2f259f8f6464a",
+        "bytes": 6257
+      }
+    },
+    "paola": {
+      "file": "it_IT-paola-medium",
+      "model": {
+        "path": "it/it_IT/paola/medium/it_IT-paola-medium.onnx",
+        "md5": "a30ce2075673dad72e1b80847ba47543",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "it/it_IT/paola/medium/it_IT-paola-medium.onnx.json",
+        "md5": "f1cd952cef30216fe657e162f3404512",
+        "bytes": 6114
+      }
+    },
+    "ronnie": {
+      "file": "nl_NL-ronnie-medium",
+      "model": {
+        "path": "nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium.onnx",
+        "md5": "21ad258c6799791930c705cd1b209238",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "nl/nl_NL/ronnie/medium/nl_NL-ronnie-medium.onnx.json",
+        "md5": "14b6acff3f8b2e24ff7709edfe64b592",
+        "bytes": 6291
+      }
+    },
+    "nathalie": {
+      "file": "nl_BE-nathalie-medium",
+      "model": {
+        "path": "nl/nl_BE/nathalie/medium/nl_BE-nathalie-medium.onnx",
+        "md5": "4d98134852e26058c04b7f2a57860420",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "nl/nl_BE/nathalie/medium/nl_BE-nathalie-medium.onnx.json",
+        "md5": "531d96bc658b94b9546eba5771a7f3fd",
+        "bytes": 6251
+      }
+    },
+    "gosia": {
+      "file": "pl_PL-gosia-medium",
+      "model": {
+        "path": "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx",
+        "md5": "5c52ba9b689945eb1b4efa7531d6cb49",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx.json",
+        "md5": "5fc8335375e53d5bee8bb99363a78fe0",
+        "bytes": 6131
+      }
+    },
+    "darkman": {
+      "file": "pl_PL-darkman-medium",
+      "model": {
+        "path": "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx",
+        "md5": "6d3766f4c48a16e02a6f4ac107c484eb",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx.json",
+        "md5": "57dedb95b74a0f3e0447ea580291b3d9",
+        "bytes": 6133
+      }
+    },
+    "dmitri": {
+      "file": "ru_RU-dmitri-medium",
+      "model": {
+        "path": "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx",
+        "md5": "3f68914893fb107c454fd05e80196981",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "ru/ru_RU/dmitri/medium/ru_RU-dmitri-medium.onnx.json",
+        "md5": "7ba9b8c1470022d238b09c997bd46a9f",
+        "bytes": 6197
+      }
+    },
+    "lada": {
+      "file": "uk_UA-lada-medium",
+      "model": {
+        "path": "uk/uk_UA/lada/medium/uk_UA-lada-medium.onnx",
+        "md5": "749a5da333d48b7336a77808e1628e6c",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "uk/uk_UA/lada/medium/uk_UA-lada-medium.onnx.json",
+        "md5": "0cd87beb6238d2ba40b7c763a32f079d",
+        "bytes": 6159
+      }
+    },
+    "clartts": {
+      "file": "ar_JO-clartts-medium",
+      "model": {
+        "path": "ar/ar_JO/clartts/medium/ar_JO-clartts-medium.onnx",
+        "md5": "015df36143e7a9dc74d9623477cdbe2b",
+        "bytes": 63221984
+      },
+      "config": {
+        "path": "ar/ar_JO/clartts/medium/ar_JO-clartts-medium.onnx.json",
+        "md5": "40b1cbcc7a8694547df49ebdbe2e5e25",
+        "bytes": 6064
+      }
+    }
+  }
+}

@@ -6,6 +6,7 @@ import { env } from '../config/env';
 import { dropRules } from '../content/events';
 import { chatXp } from '../content/levels';
 import { ttsRules } from '../content/tts';
+import { DEFAULT_VOICE, findVoice, TTS_VOICES, voiceFor, voiceLabel } from '../content/ttsVoices';
 import { UserError } from '../lib/errors';
 import { logError, logInfo } from '../lib/logger';
 import { DashboardSession } from '../models/DashboardSession';
@@ -172,7 +173,7 @@ export function settingsView(guild: GuildFacts, s: Settings, auditLog: boolean |
   const view = {
     gamblingEnabled: s.gamblingEnabled !== false,
     music: { voiceStatus: s.music?.voiceStatus !== false, autoplay: !!s.music?.autoplay, voteSkip: !!s.music?.voteSkip },
-    tts: { enabled: s.tts?.enabled !== false, channelIds: [...(s.tts?.channelIds ?? [])], badWordFilter: !!s.tts?.badWordFilter },
+    tts: { enabled: s.tts?.enabled !== false, channelIds: [...(s.tts?.channelIds ?? [])], badWordFilter: !!s.tts?.badWordFilter, defaultVoice: findVoice(s.tts?.defaultVoice)?.key ?? null },
     levels: {
       announce: levels.announce ?? 'same',
       channelId: levels.channelId ?? null,
@@ -249,6 +250,9 @@ async function fullView(guild: Guild, member: GuildMember) {
     options: {
       channels,
       roles: roles.map((r) => ({ ...r, blocked: r.blocked ? plain(guild, r.blocked) : null })),
+      // The voices for the TTS default-voice picker (change key tts.defaultVoice; null = the built-in default)
+      ttsVoices: TTS_VOICES.map((v) => ({ key: v.key, label: voiceLabel(v), language: v.language })),
+      ttsBuiltInVoice: voiceLabel(voiceFor(DEFAULT_VOICE)),
       limits: { maxRewardRoles: MAX_REWARD_ROLES, maxServerLevel: MAX_SERVER_LEVEL, maxNoXpChannels: MAX_NO_XP_CHANNELS, maxDropChannels: MAX_DROP_CHANNELS, maxDropsPerHour: dropRules.maxPerHour, maxTtsChannels: ttsRules.maxChannels },
     },
     recent: recent.map((a) => ({

@@ -17,7 +17,9 @@ ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_US/jo
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_GB/cori/medium/en_GB-cori-medium.onnx /piper/
 ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_GB/cori/medium/en_GB-cori-medium.onnx.json /piper/
 RUN chmod 644 /models/* /piper/* && useradd --system tts
-COPY server.py /app/server.py
+# More voices (voices.json) are downloaded into the tts-voices volume by download.py (docker-compose.yml)
+COPY server.py voicecache.py download.py voices.json test_voicecache.py /app/
+WORKDIR /app
 USER tts
 # Threads per synthesis; matches the CPU cap in docker-compose.yml
 ENV THREADS=1

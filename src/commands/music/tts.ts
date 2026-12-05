@@ -1,7 +1,10 @@
-import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
+import { ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type GuildMember } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { musicRules } from '../../content/music';
-import { TTS_VOICES, ttsRules, voiceFor } from '../../content/tts';
+import { ttsRules } from '../../content/tts';
+import { findVoice, TTS_LANGUAGES, TTS_VOICES, voiceFor, voiceLabel } from '../../content/ttsVoices';
+import { makeId } from '../../lib/customId';
+import { row } from '../../ui/kit';
 import { applyChange } from '../../services/guildSettings';
 import { BUILT_IN_PRONUNCIATIONS } from '../../tts/speech';
 import { embed } from '../../lib/embeds';
@@ -23,14 +26,20 @@ export default defineCommand({
       .addStringOption((o) => o.setName('text').setDescription('What to say').setRequired(true).setMaxLength(300)))
     .addSubcommand((s) => s.setName('me').setDescription('Whether your messages are read aloud (everywhere)')
       .addStringOption((o) => o.setName('read').setDescription('Read my messages?').setRequired(true).addChoices({ name: 'On', value: 'on' }, { name: 'Off', value: 'off' })))
-    .addSubcommand((s) => s.setName('voice').setDescription('Pick the voice your messages are read in')
-      .addStringOption((o) => o.setName('voice').setDescription('Voice').setRequired(true).addChoices(...TTS_VOICES.map((v) => ({ name: v.label, value: v.key })))))
+    .addSubcommand((s) => s.setName('voice').setDescription('Your TTS voice (many languages), with a preview')
+      .addStringOption((o) => o.setName('voice').setDescription('Type a language or name').setAutocomplete(true))
+      .addBooleanOption((o) => o.setName('match_language').setDescription("Read messages clearly in another language in a voice for that language")))
     .addSubcommand((s) => s.setName('pronounce').setDescription('How a word or name is said in this server (Manage Server)')
       .addStringOption((o) => o.setName('word').setDescription('The word or name, e.g. OctBot').setRequired(true).setMaxLength(40))
       .addStringOption((o) => o.setName('as').setDescription('How it sounds, e.g. ock bot. Leave empty to remove the word').setMaxLength(60)))
     .addSubcommand((s) => s.setName('pronunciations').setDescription("This server's pronunciations")),
   category: 'music',
   guildOnly: true,
+  async autocomplete(interaction) {
+    const q = interaction.options.getFocused().toLowerCase().trim();
+    const matches = TTS_VOICES.filter((v) => !q || voiceLabel(v).toLowerCase().includes(q) || v.language === q || TTS_LANGUAGES[v.language].toLowerCase().startsWith(q));
+    await interaction.respond(matches.slice(0, 25).map((v) => ({ name: voiceLabel(v), value: v.key })));
+  },
   async execute({ interaction, client }) {
     const sub = interaction.options.getSubcommand();
     // Every /tts reply is private (deferred ones were deferred privately)
@@ -47,10 +56,32 @@ export default defineCommand({
       return reply(read ? `${icon('success')} Your messages can be read aloud in TTS mode again.` : `${icon('success')} Your messages won't be read aloud, in any server.`);
     }
     if (sub === 'voice') {
-      const v = voiceFor(interaction.options.getString('voice', true));
-      await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.ttsVoice': v.key } }, { upsert: true });
-      invalidateTtsPrefs(interaction.user.id);
-      return reply(`${icon('success')} Your messages are read in the **${v.label}** voice.`);
+      const picked = interaction.options.getString('voice');
+      const match = interaction.options.getBoolean('match_language');
+      const chosen = picked === null ? null : findVoice(picked);
+      if (picked !== null && !chosen) throw new UserError('Pick a voice from the list (start typing a language or a name).');
+      const set: Record<string, unknown> = {};
+      if (chosen) set['settings.ttsVoice'] = chosen.key;
+      if (match !== null) set['settings.ttsMatchLanguage'] = match;
+      if (Object.keys(set).length) {
+        await User.updateOne({ _id: interaction.user.id }, { $set: set }, { upsert: true });
+        invalidateTtsPrefs(interaction.user.id);
+      }
+      const u = await User.findById(interaction.user.id, { 'settings.ttsVoice': 1, 'settings.ttsMatchLanguage': 1 }).lean();
+      const server = interaction.guildId ? (await ttsSettings(interaction.guildId)).defaultVoice : null;
+      const mine = findVoice(u?.settings?.ttsVoice);
+      const voice = mine ?? voiceFor(server);
+      const lines = [
+        `${chosen ? `${icon('success')} ` : ''}Your voice: **${voiceLabel(voice)}**${mine ? '' : " (this server's default)"}`,
+        `Match my message's language: **${u?.settings?.ttsMatchLanguage ? 'on' : 'off'}**`,
+        "-# With it on, a message clearly in another language (4+ words) is read in a voice for that language. Short messages keep your voice. Language detection runs on OctBot's server and nothing is saved.",
+      ];
+      return interaction.reply({
+        embeds: [embed('music').setTitle(ttsTitle()).setDescription(lines.join('\n'))],
+        components: [row(new ButtonBuilder().setCustomId(makeId('tts', interaction.user.id, 'preview', voice.key)).setLabel('Preview').setEmoji('🔊').setStyle(ButtonStyle.Secondary))],
+        flags: MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+      });
     }
 
     if (sub === 'pronounce') {

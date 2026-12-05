@@ -31,6 +31,8 @@ export interface SpeechTiming {
   audioReady?: number;
   /** The engine's own breakdown (its x-tts-timing header), or "cached". */
   engine?: string;
+  /** The voice the engine used (its x-tts-voice header: the default when the one asked for isn't there). */
+  voice?: string;
   loaded?: number;
   parts?: number;
 }
@@ -38,7 +40,7 @@ export interface SpeechTiming {
 /** One log line: how long each stage took until the first part started playing at `started`. */
 export function describeTiming(t: SpeechTiming, started: number): string {
   const ms = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${b - a}` : '?');
-  return `first audio after ${started - t.received} ms: clean ${ms(t.received, t.cleaned)} · queue ${ms(t.cleaned, t.engineStart)} · engine ${ms(t.engineStart, t.audioReady)} (${t.engine ?? '?'}) · load ${ms(t.audioReady, t.loaded)} · start ${ms(t.loaded, started)} · ${t.parts ?? 1} part(s)`;
+  return `first audio after ${started - t.received} ms: clean ${ms(t.received, t.cleaned)} · queue ${ms(t.cleaned, t.engineStart)} · engine ${ms(t.engineStart, t.audioReady)} (${t.engine ?? '?'}) · load ${ms(t.audioReady, t.loaded)} · start ${ms(t.loaded, started)} · ${t.parts ?? 1} part(s) · voice ${t.voice ?? '?'}`;
 }
 
 /**
@@ -78,6 +80,7 @@ export async function synthesize(text: string, voiceKey: string, cancelled: () =
       if (timing) {
         timing.audioReady = Date.now();
         timing.engine = res.headers.get('x-tts-timing') ?? undefined;
+        timing.voice = res.headers.get('x-tts-voice') ?? undefined;
       }
       if (cacheable) {
         cache.set(key, wav);
@@ -119,6 +122,16 @@ export function padWav(wav: Buffer, leadMs: number, tailMs: number): Buffer {
     at += 8 + size + (size % 2);
   }
   return wav;
+}
+
+/**
+ * A voice sample for /tts voice's Preview: the WAV and the voice the engine actually used (another one
+ * when this voice isn't downloaded yet), or null when the engine is down.
+ */
+export async function sample(text: string, voiceKey: string): Promise<{ wav: Buffer; voice: string } | null> {
+  const timing: SpeechTiming = { received: Date.now(), cleaned: Date.now() };
+  const wav = await synthesize(text, voiceKey, undefined, timing);
+  return wav ? { wav, voice: timing.voice ?? voiceKey } : null;
 }
 
 /** Keeps a clip for Lavalink to fetch; returns its URL. Forgotten when played (forgetClip) or after the TTL. */

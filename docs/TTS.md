@@ -129,6 +129,14 @@ The e2-medium is shared-core: after a few minutes of steady synthesis its CPU wa
 
 Everything else is small: text cleaning ~1 ms, phonemizing ~1 ms, loudness ~5 ms, WAV ~1 ms, Lavalink loading a clip ~12 ms. The laptop measurements above (Apple Silicon) were several times faster than this Xeon (AVX2, no VNNI). Every message logs `[tts] first audio after … ms` with each stage's time (no text).
 
+**Voices** (2026-12-04; Piper only: with `TTS_ENGINE=kokoro` every voice outside the three English ones falls back to the default):
+- 23 voices in 11 languages: `src/content/ttsVoices.ts` (names, languages, credits) and `tts-engine/voices.json` (files, md5s, revision `0e65c26`; a test keeps the keys in sync). Picked for licences that allow commercial use; credits in `/help` → About and on the website. Turkish, Japanese, Korean (only non-commercial voices), Hindi (licence couldn't be checked) and Chinese (needs heavy extra packages) are left out; voices fine-tuned from lessac (research-only) too.
+- female, male and british (Linda, Joe, Cori) are in the image; the rest are downloaded by the one-shot `tts-voices` service (it has internet access; `tts-engine` doesn't) into the `tts-voices` volume (about 1.3 GB) on every `up`: checked by md5, written under a temporary name, skipped when the disk would drop under 2 GB, never stopping TTS. A voice that isn't there yet falls back to the default, and the engine says which voice it used (`x-tts-voice`).
+- Loaded on demand (`tts-engine/voicecache.py`): the default stays loaded, plus at most 2 others (least recently used goes first); voices also go when the process passes 400 MB or after 30 minutes unused. onnxruntime's memory arena is off, so unloading gives memory back. Measured: one voice ~155 MB, the default plus two others ~330–415 MB; loading a voice takes ~0.15–0.25 s (0.75 s cold), about 0.2 s for a 10-word sentence.
+- Choice per message (`src/tts/voices.ts`): the member's voice (`/tts voice`, autocomplete, with Preview), else the server's default (`/settings` → TTS or the dashboard, change `tts.defaultVoice`), else Cori. With **Match my message's language** on (`/tts voice match_language:true`), a message of 4+ words that tinyld (offline, MIT) is confident about (≥ 0.5) and that we have a voice for is read in that language: the server default if it speaks it, else a voice of the member's voice's gender. The cleanup follows the voice's language (slang and numbers are English only), and "X said" is said in it.
+- Preview: in the voice channel when the member listens to OctBot in TTS mode (never over music), else an audio file only they see; once every 4 s per member.
+- The bot warns (log, alert webhook, `/health` text; the status stays 200) when free disk drops under 2 GB.
+
 **Default voice:** `british` (Piper's cori) for members who haven't picked one: on the VM it started fastest (avg 630 ms for 10 words, vs joe 700 ms and ljspeech 740 ms).
 
 **Speaking sooner:**
