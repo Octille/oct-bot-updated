@@ -7,7 +7,8 @@ import { buttonIcon, icon, titleIcon } from '../../lib/icons';
 import type { IconKey } from '../../content/icons';
 import { bailCost, isJailed, payBail } from '../../services/jail';
 import { capacityOf } from '../../services/economy';
-import { firstSteps, ONBOARDING_REWARD, onboardingVisible } from '../../services/onboarding';
+import { firstSteps, onboardingVisible } from '../../services/onboarding';
+import { starterRewardLine } from '../starter';
 import { activities, statusOf, statusText } from '../activities';
 import { btn, ids, MAIN, MORE, NAV, row, select, SUGGESTED, type ScreenCtx } from '../kit';
 import { suggestedActivity } from '../suggest';
@@ -82,15 +83,15 @@ export const hub: ScreenModule = {
         jailed ? `${icon('jail')} **You're in jail** until ${relative(p.jailUntil!)}. Pay bail below to get out now.` : null,
         testNotice(),
       ].filter(Boolean).join('\n'));
-    // The tip only helps until First steps are done
+    // The tip only helps until getting started is done
     if (onboarding) e.setFooter({ text: 'Tip: the blue button is the best thing to do next; green ones are ready too.' });
 
     if (onboarding) {
       const steps = firstSteps(p);
       e.addFields({
-        name: `First steps ${steps.filter((s) => s.done).length}/${steps.length}`,
+        name: `Getting started ${steps.filter((s) => s.done).length}/${steps.length}`,
         value: steps.map((s) => (s.done ? `~~${s.label}~~ ✓` : s.label)).join(' · ') +
-          `\nFinish all three for a free ${itemName(ONBOARDING_REWARD)}.`,
+          `\nEach step pays: ${starterRewardLine()}.`,
       });
     }
 

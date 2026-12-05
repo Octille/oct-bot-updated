@@ -1,6 +1,6 @@
 # Economy rework (design, not built)
 
-Status: **roadmap approved; Phase 1 ("get players in", section 13) proposed, waiting for approval** (2026-12-05). Nothing here is built. The winter event (Dec 18 → Jan 2) and Season 1 timing are not touched.
+Status: **roadmap approved; Phase 1 ("get players in", section 13) being built** (2026-12-05): releases 1 (usage counter) and 2 (first run, welcome back) are live. The winter event (Dec 18 → Jan 2) and Season 1 timing are not touched.
 
 Rules that don't change: premium never sells coins, crates, odds or casino chances; coins have no real value; every new coin source gets a sink; nothing a player owns today is lost.
 
@@ -425,7 +425,7 @@ Same renderer as the rank card (`src/lib/cards.ts`, @napi-rs/canvas, Poppins).
 3. Clans and the market wait until weekly economy players pass ~50.
 4. Veteran skill seeding capped at level 25.
 
-## 13. Phase 1 proposal: get players in (not built yet)
+## 13. Phase 1: get players in (approved 2026-12-05; release 1 usage counter and release 2 first run + welcome back built)
 
 ### 13.1 Usage counter (privacy-safe)
 

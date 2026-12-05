@@ -92,6 +92,9 @@ const guildSettingsSchema = new Schema(
      */
     settingsRev: { type: Number, default: 0 },
 
+    /** When OctBot posted its one welcome message here (services/serverWelcome.ts); never again after. */
+    welcomedAt: { type: Date, default: null },
+
     /** One-time notice to admins about moving old reaction roles to /rolepanel. */
     legacyReactionRoleNoticeSent: { type: Boolean, default: false },
   },

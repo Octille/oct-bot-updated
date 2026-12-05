@@ -135,6 +135,8 @@ const touch = (userId: string, used?: string, now = new Date()) => {
       lastActiveAt: now,
       'activity.firstSeenAt': { $ifNull: ['$activity.firstSeenAt', now] },
       'activity.daysActive': { $cond: [{ $eq: ['$activity.lastSeenDay', today] }, { $ifNull: ['$activity.daysActive', 0] }, { $add: [{ $ifNull: ['$activity.daysActive', 0] }, 1] }] },
+      // On a new day, the day before it (all expressions here read the document as it was)
+      'activity.prevSeenDay': { $cond: [{ $eq: ['$activity.lastSeenDay', today] }, '$activity.prevSeenDay', '$activity.lastSeenDay'] },
       'activity.lastSeenDay': today,
       ...(used ? { 'activity.lastCommand': { $literal: used } } : {}),
     },

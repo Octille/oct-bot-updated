@@ -2,8 +2,6 @@ import { MessageFlags, type ButtonInteraction, type User } from 'discord.js';
 import { gamblingEnabled } from '../services/gambling';
 import { defineComponent, type ComponentHandler } from '../framework/types';
 import { getProfile, type Profile } from '../services/economy';
-import { claimOnboardingReward } from '../services/onboarding';
-import { itemName } from '../content/items';
 import { icon } from '../lib/icons';
 import { launchCommand } from '../framework/launch';
 import { activities } from './activities';
@@ -20,12 +18,7 @@ async function gamblingHere(guildId: string | null): Promise<boolean> {
   return guildId ? gamblingEnabled(guildId) : false;
 }
 
-/** Opening the hub also hands out the First steps crate when it's been earned. */
 async function hubPayload(user: User, profile: Profile, guildId: string | null, note?: string): Promise<Payload> {
-  if (await claimOnboardingReward(profile)) {
-    profile = await getProfile(user.id);
-    note = [note, `${icon('success')} **First steps complete!** You got a free ${itemName('crate_common')}.`].filter(Boolean).join('\n');
-  }
   return render('hub', { ...ctxFor(user, 'h', profile, note), gambling: await gamblingHere(guildId) });
 }
 

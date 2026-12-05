@@ -1,7 +1,5 @@
 import { getProfile } from '../services/economy';
-import { claimOnboardingReward } from '../services/onboarding';
-import { itemName } from '../content/items';
-import { buttonIcon, icon } from '../lib/icons';
+import { buttonIcon } from '../lib/icons';
 import type { IconKey } from '../content/icons';
 import { activities, nextReady, statusOf, type ActivityId } from './activities';
 import { btn, ids, MAIN, NAV, row, type Row } from './kit';
@@ -17,12 +15,8 @@ export interface AfterAction {
 
 /** The next-step row shown under every activity result. */
 export async function afterAction(userId: string, current: ActivityId): Promise<AfterAction> {
-  let profile = await getProfile(userId);
+  const profile = await getProfile(userId);
   let note: string | null = null;
-  if (await claimOnboardingReward(profile)) {
-    note = `${icon('success')} **First steps complete!** You got a free ${itemName('crate_common')}. Open it from your inventory.`;
-    profile = await getProfile(userId);
-  }
   const unlocked = achievementText(await checkAchievements(userId, profile));
   if (unlocked) note = [note, unlocked].filter(Boolean).join('\n');
 

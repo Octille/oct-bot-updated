@@ -4,11 +4,14 @@ import { UserError } from '../lib/errors';
 import { ANYONE, parseId } from '../lib/customId';
 import { duration, relative } from '../lib/format';
 import { logError } from '../lib/logger';
-import { loadProfile, loadProfileDetailed } from '../services/economy';
+import { loadProfile, loadProfileDetailed, type Profile } from '../services/economy';
 import { welcomeHub } from '../ui/handlers';
 import { ensureQuests } from '../services/quests';
 import * as cooldowns from '../services/cooldowns';
 import { noteUse } from '../services/commandStats';
+import { starterAfter, starterOpen } from '../services/starter';
+import { chestDue, offerChest } from '../services/welcomeBack';
+import { starterPayload } from '../ui/starter';
 import { commandRegistry, componentRegistry } from './registry';
 import { setCommandRunner } from './commandList';
 import { respondError } from './respond';
@@ -17,7 +20,7 @@ import type { ComponentInteraction } from './types';
 import { achievementText, checkAchievements } from '../services/achievements';
 import { embed } from '../lib/embeds';
 import { claimVeteranWelcome } from '../services/veteran';
-import { welcomeBackPayload } from '../ui/welcomeBack';
+import { welcomeBackPayload, welcomeChestPayload } from '../ui/welcomeBack';
 
 /** How long to wait before telling someone a collector-managed button has expired. */
 const EXPIRED_GRACE_MS = 2_500;
@@ -96,8 +99,9 @@ export async function runCommand(interaction: ChatInputCommandInteraction, comma
     }
 
     await command.execute({ interaction, client: interaction.client, profile });
-    await greetNewPlayer(interaction);
-    await welcomeBack(interaction);
+    const greeted = await greetNewPlayer(interaction);
+    await welcomeBack(interaction, profile);
+    await starterNote(interaction, profile, used, ECONOMY.has(command.category), greeted);
     await announceAchievements(interaction);
   } catch (err) {
     await greetNewPlayer(interaction);
@@ -115,9 +119,29 @@ setCommandRunner((interaction, command) => runCommand(interaction, command));
 /** Players whose profile was created by this command; they get a private welcome hub. */
 const newPlayers = new Set<string>();
 
-async function greetNewPlayer(interaction: ChatInputCommandInteraction): Promise<void> {
-  if (!newPlayers.delete(interaction.user.id)) return;
+/** A brand-new player's first command: the private welcome menu. True when it was shown. */
+async function greetNewPlayer(interaction: ChatInputCommandInteraction): Promise<boolean> {
+  if (!newPlayers.delete(interaction.user.id)) return false;
   await interaction.followUp({ ...(await welcomeHub(interaction.user, interaction.guildId)), flags: MessageFlags.Ephemeral }).catch(() => undefined);
+  return true;
+}
+
+/** Commands that start getting started (a new player's first economy or gambling command). */
+const ECONOMY = new Set<string>(['economy', 'gambling']);
+
+/**
+ * Getting started (services/starter.ts): the step just done (and its reward) or, on a new player's first
+ * economy command, the step to do. Never the "start" note right after the welcome menu (it shows the steps).
+ */
+async function starterNote(interaction: ChatInputCommandInteraction | ComponentInteraction, profile: Profile, used: string, economy: boolean, greeted: boolean): Promise<void> {
+  try {
+    if (!starterOpen(profile) || !(interaction.replied || interaction.deferred)) return;
+    const note = await starterAfter(interaction.user.id, used, economy);
+    if (!note || (note.kind === 'start' && greeted)) return;
+    await interaction.followUp({ ...starterPayload(interaction.user.id, note), flags: MessageFlags.Ephemeral });
+  } catch (err) {
+    logError('getting started', err);
+  }
 }
 
 async function runComponent(interaction: ComponentInteraction): Promise<void> {
@@ -151,6 +175,8 @@ async function runComponent(interaction: ComponentInteraction): Promise<void> {
     noteUse('_all', { userId: interaction.user.id, guildId: interaction.guildId });
     const profile = await ensureQuests(await loadProfile(interaction.user.id, `button:${id.prefix}`));
     await handler.execute({ interaction, client: interaction.client, id, profile });
+    // A shop purchase from a screen finishes getting started's last step
+    await starterNote(interaction, profile, `button:${id.prefix}`, false, false);
     await announceAchievements(interaction);
   } catch (err) {
     if (err instanceof UserError) return respondError(interaction, err.message);
@@ -173,12 +199,25 @@ async function announceAchievements(interaction: ChatInputCommandInteraction | C
   }
 }
 
-/** A veteran's first v3 command: a one-time private welcome-back (claimed atomically, so shown once). */
-async function welcomeBack(interaction: ChatInputCommandInteraction): Promise<void> {
+/**
+ * Welcome back (services/welcomeBack.ts), privately after a command: a veteran's one-time cosmetics message
+ * (claimed atomically, so shown once) and the chest after 3+ days away or a veteran's first visit since the
+ * relaunch (offered once a day). Never a DM.
+ */
+async function welcomeBack(interaction: ChatInputCommandInteraction, profile: Profile): Promise<void> {
   try {
     if (!(interaction.replied || interaction.deferred)) return;
-    const tier = await claimVeteranWelcome(interaction.user.id);
-    if (tier) await interaction.followUp({ ...welcomeBackPayload(interaction.user.id, tier), flags: MessageFlags.Ephemeral });
+    const owner = interaction.user.id;
+    const tier = await claimVeteranWelcome(owner);
+    const due = chestDue(profile);
+    const offer = due && (await offerChest(owner, due)) ? due : null;
+    if (!tier && !offer) return;
+    const parts = [tier ? welcomeBackPayload(owner, tier) : null, offer ? welcomeChestPayload(owner, profile, offer) : null].filter((p) => p !== null);
+    await interaction.followUp({
+      embeds: parts.flatMap((p) => p.embeds ?? []),
+      components: parts.flatMap((p) => p.components ?? []),
+      flags: MessageFlags.Ephemeral,
+    });
   } catch (err) {
     logError('welcome back', err);
   }

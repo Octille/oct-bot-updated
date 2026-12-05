@@ -203,12 +203,14 @@ describe('hub', () => {
     expect(hunt && 'custom_id' in hunt && parseId(hunt.custom_id).args[1]).toBe('shop.tools.weapon');
   });
 
-  it('shows the First steps checklist until the crate is claimed', () => {
+  it('shows the Getting started card until it is done (veterans and finished players never see it)', () => {
     const show = render('hub', { owner: OWNER, origin: 'h', profile: players.newbie!, userName: 'Oct' }).embeds[0]!.toJSON();
-    expect(show.fields?.some((f) => f.name.includes('First steps'))).toBe(true);
+    expect(show.fields?.find((f) => f.name.includes('Getting started'))?.value).toContain('Each step pays');
     const hide = render('hub', { owner: OWNER, origin: 'h', profile: players.maxed!, userName: 'Oct' }).embeds[0]!.toJSON();
-    expect(hide.fields?.some((f) => f.name.includes('First steps')) ?? false).toBe(false);
-    // The tip line goes away with First steps
+    expect(hide.fields?.some((f) => f.name.includes('Getting started')) ?? false).toBe(false);
+    const veteran = render('hub', { owner: OWNER, origin: 'h', profile: { ...players.newbie!, migratedFromV2: true }, userName: 'Oct' }).embeds[0]!.toJSON();
+    expect(veteran.fields?.some((f) => f.name.includes('Getting started')) ?? false).toBe(false);
+    // The tip line goes away with getting started
     expect(show.footer?.text).toMatch(/Tip/);
     expect(hide.footer?.text ?? '').not.toMatch(/Tip/);
   });
@@ -291,9 +293,10 @@ describe('hub', () => {
     expect(statusOf('fish', players.newbie!).state).toBe('ready'); // starter rod is free
   });
 
-  it('first steps: daily, a shift, a tool', () => {
-    expect(firstSteps(players.newbie!).map((s) => s.done)).toEqual([false, false, false]);
-    expect(firstSteps(players.mid!)[2]!.done).toBe(true);
+  it('getting started: work, fish, daily, a purchase, done in order', () => {
+    expect(firstSteps(players.newbie!).map((s) => s.done)).toEqual([false, false, false, false]);
+    const at3 = { ...players.newbie!, onboarding: { ...players.newbie!.onboarding, step: 3 } };
+    expect(firstSteps(at3 as never).map((s) => s.done)).toEqual([true, true, false, false]);
   });
 });
 

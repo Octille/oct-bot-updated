@@ -1,3 +1,4 @@
+import { economyConfig } from '../src/content/economy';
 import { describe, expect, it } from 'vitest';
 import { useTestDatabase } from './helpers/db';
 import { User } from '../src/models/User';
@@ -10,7 +11,8 @@ import { grant } from '../src/services/progression';
 import { totalXpForLevel } from '../src/content/levels';
 import { basics } from '../src/content/shop';
 import { bankCapacity } from '../src/content/economy';
-import { claimOnboardingReward } from '../src/services/onboarding';
+import { noteStarterPurchase, starterAfter } from '../src/services/starter';
+import { STARTER_DONE } from '../src/content/starter';
 import { setLocked } from '../src/services/items';
 
 useTestDatabase();
@@ -143,14 +145,41 @@ describe('level crates', () => {
 });
 
 describe('onboarding and locks', () => {
-  it('gives the First steps crate exactly once, only when all steps are done', async () => {
+  it('getting started: each step pays once (even when three run at once), in order, locked from sending', async () => {
     await eco.loadProfile('n1');
-    expect(await claimOnboardingReward((await user('n1'))! as never)).toBe(false);
-    await User.updateOne({ _id: 'n1' }, { $set: { 'streak.lastDaily': new Date(), 'stats.worked': 1, 'tools.pickaxe': { id: 'pick_wood', durability: 40 } } });
-    const p = (await user('n1'))! as never;
-    const results = await Promise.all([claimOnboardingReward(p), claimOnboardingReward(p), claimOnboardingReward(p)]);
-    expect(results.filter(Boolean)).toHaveLength(1);
-    expect((await user('n1'))!.inventory).toEqual({ crate_common: 1 });
+    // Not an economy command: doesn't start it
+    expect(await starterAfter('n1', 'play', false)).toBeNull();
+    // An economy command that isn't step 1 starts it
+    expect(await starterAfter('n1', 'balance', true)).toMatchObject({ kind: 'start', step: 1 });
+    const results = await Promise.all([starterAfter('n1', 'work', true), starterAfter('n1', 'work', true), starterAfter('n1', 'work', true)]);
+    expect(results.filter((r) => r?.kind === 'done')).toHaveLength(1);
+    let p = (await user('n1'))!;
+    expect(p.wallet - economyConfig.startingWallet).toBe(1_000);
+    expect(p.rewardLock?.coins).toBe(1_000);
+    // Out of order: /daily before /fish does nothing yet
+    expect(await starterAfter('n1', 'daily', true)).toBeNull();
+    expect(await starterAfter('n1', 'fish', true)).toMatchObject({ kind: 'done', step: 2 });
+    expect(await starterAfter('n1', 'daily', true)).toMatchObject({ kind: 'done', step: 3 });
+    p = (await user('n1'))!;
+    expect(p.inventory).toMatchObject({ crate_common: 1 });
+    expect(p.rewardLock?.items).toEqual({ crate_common: 1 });
+    // Step 4: opening the shop isn't enough, a purchase is
+    expect(await starterAfter('n1', 'shop', true)).toBeNull();
+    await noteStarterPurchase('n1');
+    expect(await starterAfter('n1', 'button:ua', false)).toMatchObject({ kind: 'done', step: 4, next: null });
+    expect((await user('n1'))!.onboarding?.step).toBe(STARTER_DONE);
+    expect(await starterAfter('n1', 'work', true)).toBeNull();
+  });
+
+  it('getting started skips veterans and players who finished the old First steps', async () => {
+    await eco.loadProfile('v1');
+    await User.updateOne({ _id: 'v1' }, { $set: { migratedFromV2: true } });
+    expect(await starterAfter('v1', 'work', true)).toBeNull();
+    expect((await user('v1'))!.onboarding?.step).toBe(-1);
+    await eco.loadProfile('o1');
+    await User.updateOne({ _id: 'o1' }, { $set: { 'onboarding.crateClaimed': true } });
+    expect(await starterAfter('o1', 'work', true)).toBeNull();
+    expect((await user('o1'))!.onboarding?.step).toBe(STARTER_DONE);
   });
 
   it('locked items are never bulk-sold', async () => {

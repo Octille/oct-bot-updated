@@ -3,7 +3,7 @@ import { giveTax, transferMinLevel } from '../content/social';
 import { UserError } from '../lib/errors';
 import { User } from '../models/User';
 import { apply, inTransaction, transfer, type Profile } from './economy';
-import { assertNotAlt, useAllowance } from './antiAlt';
+import { assertNotAlt, assertRewardsUnlocked, useAllowance } from './antiAlt';
 import { inventoryOf } from './items';
 import { unlockLevel } from './progression';
 
@@ -61,6 +61,9 @@ export async function settleTrade(a: string, b: string, offers: Record<string, O
   const wallet = (give: Offer, get: Offer) => coinsAfterTax(get.coins) - give.coins || undefined;
   const itemCount = (o: Offer) => Object.values(o.items).reduce((s, q) => s + q, 0);
   const [pa, pb] = await Promise.all([existingPlayer(a), existingPlayer(b)]);
+  // Starter and welcome-back rewards can't be passed on yet (services/antiAlt.ts)
+  assertRewardsUnlocked(pa, { coins: oa.coins, items: oa.items });
+  assertRewardsUnlocked(pb, { coins: ob.coins, items: ob.items });
   await inTransaction(async (session) => {
     // Re-check what's offered against the profiles as they are now: an item may have been locked
     // (or stopped being tradable) after it went into the offer. Counts are enforced by apply.
@@ -86,6 +89,7 @@ export async function giveCoins(fromId: string, toId: string, amount: number) {
   const from = await existingPlayer(fromId);
   assertCanTransfer(from, 'You');
   assertNotAlt(toId, await existingPlayer(toId), 'They');
+  assertRewardsUnlocked(from, { coins: amount });
   return transfer(fromId, toId, amount, { source: 'give', taxRate: giveTax, inside: (session) => useAllowance(from, { coins: amount }, session) });
 }
 
@@ -96,6 +100,7 @@ export async function giftItem(fromId: string, toId: string, itemId: string, qty
   assertCanTransfer(from, 'You');
   assertNotAlt(toId, await existingPlayer(toId), 'They');
   checkItemOffer(from, itemId, qty, 0);
+  assertRewardsUnlocked(from, { items: { [itemId]: qty } });
   await inTransaction(async (session) => {
     await useAllowance(from, { items: qty }, session);
     await apply(fromId, { items: { [itemId]: -qty } }, { source: 'gift', transfer: true, session, meta: { fromId, toId } });

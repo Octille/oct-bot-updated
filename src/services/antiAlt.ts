@@ -8,6 +8,7 @@ import { User } from '../models/User';
 import { env } from '../config/env';
 import type { Profile } from './economy';
 import { unlockLevel } from './progression';
+import { inventoryOf } from './items';
 
 const DAY = 86_400_000;
 
@@ -96,4 +97,51 @@ export async function useAllowance(profile: Profile, add: { coins?: number; item
     { session },
   );
   if (!fresh.modifiedCount) throw await over();
+}
+
+/* ── Reward lock: starter and welcome-back rewards can't be passed on right away ─────────── */
+
+export const REWARD_LOCK_DAYS = 7;
+/** The lock ends early once the player has been active on this many different days. */
+export const REWARD_LOCK_ACTIVE_DAYS = 3;
+
+type LockSource = Pick<Profile, 'rewardLock' | 'activity'>;
+
+/** Coins and items still locked (none once the lock ended: after `until`, or 3+ active days). */
+export function lockedRewards(p: Partial<LockSource>, now = new Date()): { coins: number; items: Record<string, number>; until: Date | null } {
+  const lock = p.rewardLock;
+  const until = lock?.until ? new Date(lock.until) : null;
+  if (!until || until.getTime() <= now.getTime() || (p.activity?.daysActive ?? 0) >= REWARD_LOCK_ACTIVE_DAYS) return { coins: 0, items: {}, until: null };
+  return { coins: lock?.coins ?? 0, items: { ...((lock?.items as Record<string, number> | undefined) ?? {}) }, until };
+}
+
+/**
+ * Refuses to send coins or items that are still locked starter or welcome-back rewards: what's sent must
+ * leave at least the locked amount behind (wallet + bank for coins).
+ */
+export function assertRewardsUnlocked(p: Partial<LockSource> & Pick<Profile, 'wallet' | 'bank' | 'inventory'>, out: { coins?: number; items?: Record<string, number> }, now = new Date()): void {
+  const locked = lockedRewards(p, now);
+  if (!locked.until) return;
+  const when = `<t:${Math.floor(locked.until.getTime() / 1000)}:R> (or after ${REWARD_LOCK_ACTIVE_DAYS} days playing)`;
+  if (out.coins && locked.coins > 0 && (p.wallet ?? 0) + (p.bank ?? 0) - out.coins < locked.coins) {
+    throw new UserError(`${coins(locked.coins)} of your coins are starter rewards: they can be sent ${when}. You can still spend them.`);
+  }
+  for (const [itemId, qty] of Object.entries(out.items ?? {})) {
+    const lockedQty = locked.items[itemId] ?? 0;
+    if (!lockedQty) continue;
+    const owned = inventoryOf(p as Profile)[itemId] ?? 0;
+    if (owned - qty < lockedQty) throw new UserError(`That's a starter reward: it can be sent ${when}. You can still open or use it.`);
+  }
+}
+
+/** The change that pays a locked reward: the coins and items, added to the lock, which runs 7 days from now. */
+export function lockedReward(p: Partial<LockSource>, reward: { wallet?: number; items?: Record<string, number> }, now = new Date()): { wallet?: number; items?: Record<string, number>; set: Record<string, unknown> } {
+  const current = lockedRewards(p, now);
+  const items = { ...current.items };
+  for (const [id, q] of Object.entries(reward.items ?? {})) items[id] = (items[id] ?? 0) + q;
+  return {
+    ...(reward.wallet ? { wallet: reward.wallet } : {}),
+    ...(reward.items ? { items: reward.items } : {}),
+    set: { 'rewardLock.coins': current.coins + (reward.wallet ?? 0), 'rewardLock.items': items, 'rewardLock.until': new Date(now.getTime() + REWARD_LOCK_DAYS * 86_400_000) },
+  };
 }

@@ -181,6 +181,36 @@ const userSchema = new Schema(
     /** The "First steps" checklist on the hub. */
     onboarding: {
       crateClaimed: { type: Boolean, default: false },
+      /**
+       * Getting started (services/onboarding.ts): 0 = not started, 1–4 = the step waiting, 5 = done,
+       * -1 = skipped or not for this player (veterans).
+       */
+      step: { type: Number, default: 0 },
+      /** Step 4 ("buy anything in the shop"): set by the shop, paid out by the next interaction. */
+      bought: { type: Boolean, default: false },
+    },
+
+    /**
+     * Starter and welcome-back rewards that can't be sent with /give, /gift, /trade or bet in /duel yet:
+     * until `until`, or once the player has 3 active days (services/antiAlt.ts rewardLock).
+     */
+    rewardLock: {
+      coins: { type: Number, default: 0 },
+      items: { type: Schema.Types.Mixed, default: {} },
+      until: { type: Date, default: null },
+    },
+
+    /** Welcome back (services/welcomeBack.ts). */
+    welcomeBack: {
+      /** A veteran's first-visit chest is claimed (once ever). */
+      veteranChest: { type: Boolean, default: false },
+      /** The last chest claimed (at most one every 14 days). */
+      lastChestAt: { type: Date, default: null },
+      /** The chest offered today and not claimed yet: common, rare, epic or veteran. */
+      pending: { type: String, default: null },
+      offeredDay: { type: Number, default: null },
+      /** +25% account XP until then (the veteran chest). */
+      xpUntil: { type: Date, default: null },
     },
 
     /** Fishdex completion rewards already claimed (percentages). */
@@ -193,6 +223,8 @@ const userSchema = new Schema(
     activity: {
       firstSeenAt: { type: Date, default: null },
       lastSeenDay: { type: Number, default: null },
+      /** The day seen before `lastSeenDay` (how long they were away). */
+      prevSeenDay: { type: Number, default: null },
       daysActive: { type: Number, default: 0 },
       lastCommand: { type: String, default: null },
     },

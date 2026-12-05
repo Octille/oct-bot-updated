@@ -1,3 +1,4 @@
+import { noteStarterPurchase } from './starter';
 import { basics, rotationPool, rotationSize, type RotationEntry, type ShopEntry } from '../content/shop';
 import { getCosmetic } from '../content/cosmetics';
 import { getItem, itemName } from '../content/items';
@@ -65,7 +66,10 @@ export async function buy(userId: string, id: string, qty: number): Promise<Purc
 
   const charge = async (change: Change) => {
     try {
-      return await apply(userId, change, { source: rotation ? 'shop.rotation' : 'shop.buy', meta: { id, qty, day } });
+      const bought = await apply(userId, change, { source: rotation ? 'shop.rotation' : 'shop.buy', meta: { id, qty, day } });
+      // Getting started's last step is "buy anything" (paid by the router after this interaction)
+      noteStarterPurchase(userId).catch(() => undefined);
+      return bought;
     } catch (err) {
       if (err instanceof EconomyError && err.code === 'CONFLICT') return null;
       throw err;

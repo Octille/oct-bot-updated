@@ -220,3 +220,10 @@ Limited and automatic (`content/winter.ts`; on and off by date). Snowflakes are 
 ## Migration ceiling (Phase 7)
 
 The v2 migration caps corrupt balances at a ceiling derived from the late-game row above. The plan is roughly 30 days of heavy late-game play: late-game ₪/hour × 4 hours × 30 days. With the current numbers that's **≈ ₪ 15.4M**. The exact figure is recomputed from this table when the migration runs.
+
+## Getting started and welcome back (Phase 1, 2026-12-05)
+
+One-offs, not in the daily income table (docs/ECONOMY-REWORK.md 13.3–13.4):
+- **Getting started** (new players, once): `/work` ₪1,000 → `/fish` ₪1,500 → `/daily` a Common Crate → a shop purchase ₪2,000. About ₪9,000 with the crate (Common Crate ≈ ₪4,452 opened).
+- **Welcome-back chests** (after 3+ days away, at most one every 14 days): 3–6 days ₪5,000 + Common Crate; 7–29 days ₪15,000 + Rare Crate + Streak Freeze; 30+ days ₪40,000 + Epic Crate. Converted veterans' first visit: ₪40,000 + Epic Crate + 3 days of +25% XP. About one day's income at each stage, so leaving on purpose doesn't pay.
+- Starter rewards and non-veteran chests are **locked from /give, /gift, /trade and duel bets** for 7 days or until 3 active days (`services/antiAlt.ts`); they can be spent at once. No chest for profiles or accounts the anti-alt rules block.

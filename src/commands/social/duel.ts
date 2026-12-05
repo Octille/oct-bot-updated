@@ -17,7 +17,7 @@ import { apply, inTransaction, type Profile } from '../../services/economy';
 import { closeRound, openRound } from '../../services/rounds';
 import { isJailed } from '../../services/jail';
 import { unlockLevel } from '../../services/progression';
-import { assertNotAlt } from '../../services/antiAlt';
+import { assertNotAlt, assertRewardsUnlocked } from '../../services/antiAlt';
 
 export default defineCommand({
   data: new SlashCommandBuilder().setName('duel').setDescription('Challenge someone: first to click DRAW! wins the pot')
@@ -42,6 +42,13 @@ export default defineCommand({
     if (!parsed.ok) throw new UserError(parsed.reason);
     const bet = parsed.value;
     if (bet < duelRules.minBet) throw new UserError(`The minimum bet is ${coins(MIN_BET)}.`);
+    // A duel moves coins between two players: starter rewards can't be bet yet (services/antiAlt.ts)
+    assertRewardsUnlocked(profile, { coins: bet });
+    try {
+      assertRewardsUnlocked(other, { coins: bet });
+    } catch {
+      throw new UserError("They can't bet that much yet: part of their coins are starter rewards.");
+    }
     if (bet > max) throw new UserError(`The max bet between you two is ${coins(max)}.`);
     if (bet > profile.wallet) throw new UserError(`You only have ${coins(profile.wallet)}.`);
     const pot = bet * 2;

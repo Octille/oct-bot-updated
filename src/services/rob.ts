@@ -9,7 +9,7 @@ import * as cooldowns from './cooldowns';
 import { apply, getProfile, inTransaction, type Profile } from './economy';
 import { isJailed } from './jail';
 import { unlockLevel } from './progression';
-import { altBlocker } from './antiAlt';
+import { altBlocker, lockedRewards } from './antiAlt';
 import { petPerk } from './pets';
 
 export type RobOutcome =
@@ -58,7 +58,9 @@ export async function attemptRob(robberId: string, victimId: string, rng: Rng = 
 
   if (unlockLevel(robber) < robRules.minLevel) throw new UserError(`Robbing unlocks at account level **${robRules.minLevel}**.`);
   if (robber.wallet < robRules.robberMinWallet) throw new UserError(`You need at least **${coins(robRules.robberMinWallet)}** in your wallet to rob (it covers the fine if you're caught).`);
-  if (victim.wallet < robRules.targetMinWallet) throw new UserError(`They have less than **${coins(robRules.targetMinWallet)}** in their wallet. Not worth it.`);
+  // Starter and welcome-back rewards still locked can't be robbed either (no passing them on through a rob)
+  const robbable = Math.max(0, victim.wallet - lockedRewards(victim, new Date()).coins);
+  if (robbable < robRules.targetMinWallet) throw new UserError(`They have less than **${coins(robRules.targetMinWallet)}** in their wallet. Not worth it.`);
   if (now - new Date(victim.lastActiveAt ?? 0).getTime() > robRules.targetActiveHours * 3_600_000) throw new UserError("They haven't been active in the last day. Pick someone who's around.");
   if (isJailed(victim.jailUntil, now)) throw new UserError("They're in jail. Even you have standards.");
   const alt = altBlocker(victimId, victim, 'They', now);
@@ -95,7 +97,7 @@ export async function attemptRob(robberId: string, victimId: string, rng: Rng = 
   }
 
   const share = robRules.steal[0] + rng.next() * (robRules.steal[1] - robRules.steal[0]);
-  const amount = Math.max(1, Math.min(robRules.maxSteal, Math.floor(victim.wallet * share)));
+  const amount = Math.max(1, Math.min(robRules.maxSteal, Math.floor(robbable * share)));
   const deadline = new Date(now + robRules.getawaySeconds * 1000);
   const escrowId = new Types.ObjectId();
   await inTransaction(async (session) => {

@@ -1,42 +1,31 @@
-import { starterRod } from '../content/tools';
-import { EconomyError } from '../lib/errors';
-import { apply, type Profile } from './economy';
+import { STARTER_DONE, STARTER_STEPS } from '../content/starter';
+import type { Profile } from './economy';
+import { starterOpen } from './starter';
 
-export const ONBOARDING_REWARD = 'crate_common';
-
+/**
+ * The menu's "Getting started" card (ui/screens/hub.ts): the steps of content/starter.ts and which are done.
+ * Each step pays when it's done (services/starter.ts); there's no crate at the end any more.
+ */
 export interface Step {
   label: string;
   done: boolean;
   /** Where to go to do it: an activity or a menu screen. */
-  target: { activity: 'daily' | 'work' } | { screen: string };
+  target: { activity: 'daily' | 'work' | 'fish' } | { screen: string };
 }
+
+const LABELS: Record<string, { label: string; target: Step['target'] }> = {
+  work: { label: 'Work a shift', target: { activity: 'work' } },
+  fish: { label: 'Go fishing', target: { activity: 'fish' } },
+  daily: { label: 'Claim your daily reward', target: { activity: 'daily' } },
+  shop: { label: 'Buy something in the shop', target: { screen: 'shop' } },
+};
 
 export function firstSteps(profile: Profile): Step[] {
-  const t = profile.tools;
-  const boughtTool = !!(t?.pickaxe?.id || t?.weapon?.id || t?.shovel?.id || (t?.rod?.id && t.rod.id !== starterRod));
-  return [
-    { label: 'Claim your daily reward', done: !!profile.streak?.lastDaily, target: { activity: 'daily' } },
-    { label: 'Work a shift', done: (profile.stats?.worked ?? 0) > 0, target: { activity: 'work' } },
-    { label: 'Buy your first tool', done: boughtTool, target: { screen: 'shop.tools' } },
-  ];
+  const step = profile.onboarding?.step ?? 0;
+  return STARTER_STEPS.map((s, i) => ({ ...LABELS[s.command]!, done: step >= STARTER_DONE || i + 1 < step }));
 }
 
+/** The card shows while getting started is open (new players; not veterans, not once finished or skipped). */
 export function onboardingVisible(profile: Profile): boolean {
-  return !profile.onboarding?.crateClaimed;
-}
-
-/** Gives the First steps crate once all steps are done. Returns true if it was given now. */
-export async function claimOnboardingReward(profile: Profile): Promise<boolean> {
-  if (profile.onboarding?.crateClaimed || !firstSteps(profile).every((s) => s.done)) return false;
-  try {
-    await apply(profile._id, {
-      items: { [ONBOARDING_REWARD]: 1 },
-      set: { 'onboarding.crateClaimed': true },
-      where: { 'onboarding.crateClaimed': { $ne: true } },
-    }, { source: 'onboarding' });
-    return true;
-  } catch (err) {
-    if (err instanceof EconomyError && err.code === 'CONFLICT') return false; // already claimed elsewhere
-    throw err;
-  }
+  return starterOpen(profile);
 }

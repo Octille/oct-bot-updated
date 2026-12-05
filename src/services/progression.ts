@@ -13,7 +13,7 @@ import { defaultRng, randInt, type Rng } from '../lib/rng';
 import { apply, type Change, type Profile } from './economy';
 
 type BoostSource = Pick<Profile, 'account'> & Partial<Pick<Profile, 'boosts' | 'prestige' | 'pet'>>;
-type PerkSource = Partial<Pick<Profile, 'boosts' | 'prestige' | 'pet'>>;
+type PerkSource = Partial<Pick<Profile, 'boosts' | 'prestige' | 'pet' | 'welcomeBack'>>;
 
 export function hasPerk(profile: PerkSource, perk: PerkId): boolean {
   return profile.prestige?.perks?.includes(perk) ?? false;
@@ -35,7 +35,9 @@ export function incomeMultiplier(profile: BoostSource): number {
 export function xpMultiplier(profile: PerkSource): number {
   const perk = hasPerk(profile, 'scholar') ? 1 + perkEffect.xpMult : 1;
   const pet = 1 + petPerk(profile, 'octopus');
-  return perk * pet * (isActive(profile.boosts, 'xp') ? boostEffect.xpMult : 1);
+  // The veteran welcome-back chest: +25% for 3 days (services/welcomeBack.ts)
+  const welcome = profile.welcomeBack?.xpUntil && new Date(profile.welcomeBack.xpUntil).getTime() > Date.now() ? 1.25 : 1;
+  return perk * pet * welcome * (isActive(profile.boosts, 'xp') ? boostEffect.xpMult : 1);
 }
 
 /** Extra luck points from an active luck potion and the Lucky Charm perk. */

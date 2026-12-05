@@ -3,7 +3,16 @@ import { veteranCosmetics, veteranInfo, veteranTiers, type VeteranTier } from '.
 import type { IconKey } from '../content/icons';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
-import { btn, ids, MAIN, row, type Payload } from './kit';
+import { btn, ids, MAIN, NAV, row, type Payload } from './kit';
+import { itemName } from '../content/items';
+import { levelFromXp } from '../content/levels';
+import { WELCOME_CHESTS, welcomeBackRules } from '../content/welcomeBack';
+import { coins } from '../lib/format';
+import { makeId } from '../lib/customId';
+import { REWARD_LOCK_ACTIVE_DAYS, REWARD_LOCK_DAYS } from '../services/antiAlt';
+import type { Profile } from '../services/economy';
+import { inventoryOf } from '../services/items';
+import type { Offer } from '../services/welcomeBack';
 
 const KIND_LABEL = { title: 'Titles', badge: 'Badges', theme: 'Colour themes', frame: 'Card frames', background: 'Card backgrounds' } as const;
 
@@ -31,4 +40,26 @@ export function welcomeBackPayload(owner: string, tier: VeteranTier): Payload {
     ].join('\n'))
     .setFooter({ text: 'Never sold, never tradable, and gone for good after launch.' });
   return { embeds: [e], components: [row(btn(ids.nav(owner, 'c', 'wardrobe'), 'Equip now', MAIN))] };
+}
+
+/**
+ * Welcome back (services/welcomeBack.ts): what the player kept (balance, level, badge, items) and the chest
+ * waiting, with a Claim button. For a veteran's first visit, it comes after the cosmetics message above.
+ */
+export function welcomeChestPayload(owner: string, p: Profile, offer: Offer): Payload {
+  const chest = WELCOME_CHESTS[offer.tier];
+  const items = Object.values(inventoryOf(p)).reduce((a, q) => a + q, 0);
+  const badge = p.cosmetics?.badge ? getCosmetic(p.cosmetics.badge) : null;
+  const contents = [coins(chest.coins), ...Object.entries(chest.items).map(([id, q]) => `${q > 1 ? `${q}× ` : ''}${itemName(id)}`), chest.xpDays ? `+${Math.round(welcomeBackRules.xpBonus * 100)}% XP for ${chest.xpDays} days` : null].filter(Boolean).join(' + ');
+  const e = embed('success')
+    .setTitle(`${titleIcon('give')} ${offer.daysAway ? `Welcome back! You were away ${offer.daysAway} days` : 'Welcome back to OctBot'}`)
+    .setDescription([
+      'Everything you had is still here:',
+      `${icon('currency')} **${coins(p.wallet + p.bank)}** · Level **${levelFromXp(p.account?.xp ?? 0).level}** · ${items} item${items === 1 ? '' : 's'}${badge ? ` · ${badge.name}` : ''}`,
+      '',
+      `**${chest.label}:** ${contents}`,
+      offer.tier === 'veteran' ? null : `-# Chest coins and items can be spent right away, and sent to others after ${REWARD_LOCK_DAYS} days (or ${REWARD_LOCK_ACTIVE_DAYS} days playing).`,
+      '-# New since you left: `/menu` shows what you can do right now.',
+    ].filter((l) => l !== null).join('\n'));
+  return { embeds: [e], components: [row(btn(makeId('wb', owner, 'claim'), 'Claim chest', MAIN), btn(ids.go(owner, 'menu'), 'Menu', NAV))] };
 }
