@@ -115,9 +115,10 @@ export function builtInVoice(): TtsVoice {
   return findVoice(builtIn) ?? findVoice(DEFAULT_VOICE)!;
 }
 
-/** "Google · English (UK)", "Robot · Male", "Robot · Spanish", "Natural · Spanish (Spain) · Dave (male)". */
+/** "Standard · English (UK)" (the google group), "Robot · Male", "Robot · Spanish", "Natural · Spanish (Spain) · Dave (male)". */
 export function voiceLabel(v: TtsVoice): string {
-  if (v.group === 'google') return `Google · ${v.name}${v.accent ? ` (${v.accent})` : ''}`;
+  // Users see "Standard voices", never the service's name (owner's decision, 2026-12-05)
+  if (v.group === 'google') return `Standard · ${v.name}${v.accent ? ` (${v.accent})` : ''}`;
   if (v.group === 'robot') return `Robot · ${v.name}`;
   return `Natural · ${TTS_LANGUAGES[v.language]}${v.accent ? ` (${v.accent})` : ''} · ${v.name} (${v.gender})`;
 }

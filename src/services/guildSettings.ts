@@ -203,7 +203,7 @@ async function applyInner(guild: Guild, change: Change, current: Saved, save: Sa
       return { message: change.value ? 'Bad words are read as "beep".' : 'Bad-word filter off.' };
     case 'tts.defaultVoice': {
       const voice = change.value === null ? null : usable(findVoice(change.value));
-      if (change.value !== null && !voice) throw new UserError(findVoice(change.value) ? "Google Translate voices aren't on yet." : "That voice doesn't exist.");
+      if (change.value !== null && !voice) throw new UserError(findVoice(change.value) ? "The standard voices aren't on yet." : "That voice doesn't exist.");
       await save({ $set: { 'tts.defaultVoice': voice?.key ?? null } });
       invalidateTtsSettings(id);
       return { message: voice ? `Members who haven't picked a voice are read in **${voiceLabel(voice)}**.` : `Members who haven't picked a voice are read in the built-in default (**${voiceLabel(voiceFor(null))}**).` };
