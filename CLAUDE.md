@@ -15,6 +15,10 @@
 - Read only the section of `PLAN.md` / `BALANCE.md` you need, not the whole file.
 - Batch small fixes into one pass.
 
+## Cross-repo requests
+
+- Cross-repo requests: append to ~/octbot/HANDOFF.md under the other repo's section, then cmux notify. At the start of every task, read your section and handle open items (mark them done). Never edit the other repo directly. One Claude Code session per repo.
+
 ## Production VM
 
 - Run VM commands from the laptop: `gcloud compute ssh sainigurkirat111@octbot --command "cd ~/oct-bot-updated && <command>"` (the SSH key passphrase is in the macOS keychain). Use `docker compose exec -T` (no TTY) for commands inside containers.
@@ -29,5 +33,5 @@
 
 ## Legal pages
 
-- `docs/TERMS.md` and `docs/PRIVACY.md` are the source. Whenever either changes, update the public copy in `../oct-bot-legal` (github.com/Octille/oct-bot-legal, GitHub Pages from `main`): copy them to `TERMS_OF_SERVICE.md` / `PRIVACY_POLICY.md`, keep the Terms' link pointing at `PRIVACY_POLICY.md`, commit and push. Live at https://octille.github.io/oct-bot-legal/. Then run `npm run sync-legal` in `../website` (github.com/Octille/octbot-website), commit and push it, and run `sh deploy/update-website.sh` on the VM so octbot.xyz/privacy and /terms match.
+- `docs/TERMS.md` and `docs/PRIVACY.md` are the source. Whenever either changes, update the public copy in `../oct-bot-legal` (github.com/Octille/oct-bot-legal, GitHub Pages from `main`): copy them to `TERMS_OF_SERVICE.md` / `PRIVACY_POLICY.md`, keep the Terms' link pointing at `PRIVACY_POLICY.md`, commit and push. Live at https://octille.github.io/oct-bot-legal/. Then add an item for the website in `~/octbot/HANDOFF.md` (see Cross-repo requests): run `npm run sync-legal` in the website repo (github.com/Octille/octbot-website), commit and push it, and deploy the website (`sh deploy/update-website.sh` on the VM) so octbot.xyz/privacy and /terms match.
 
