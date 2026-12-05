@@ -1,3 +1,4 @@
+import { withItemArt } from '../../lib/itemArt';
 import { unlockLevel } from '../../services/progression';
 import { embed } from '../../lib/embeds';
 import { bar, coins } from '../../lib/format';
@@ -227,10 +228,9 @@ function itemScreen(ctx: ScreenCtx, id: string, section: SectionId) {
     }
   }
   const name = item?.name ?? cosmetic?.name ?? id;
-  return {
-    embeds: [embed('economy').setTitle(title(sectionLabel, name)).setDescription(lines.join('\n'))],
-    components: [row(...buttons)],
-  };
+  const e = embed('economy').setTitle(title(sectionLabel, name)).setDescription(lines.join('\n'));
+  // Items and tools get their picture (cosmetics have none)
+  return { embeds: [e], components: [row(...buttons)], files: withItemArt(e, id) };
 }
 
 export const shop: ScreenModule = {

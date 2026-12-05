@@ -1,3 +1,4 @@
+import { withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { embed } from '../../lib/embeds';
 import { coins, num } from '../../lib/format';
@@ -124,7 +125,7 @@ function itemScreen(ctx: ScreenCtx, id: string, code: string, page: string) {
     }
     buttons.push(btn(ids.act(ctx.owner, ctx.origin, path, isLocked ? 'unlock' : 'lock', id), isLocked ? 'Unlock' : 'Lock', NAV));
   }
-  return { embeds: [e], components: [row(...buttons)] };
+  return { embeds: [e], components: [row(...buttons)], files: withItemArt(e, id) };
 }
 
 function describeStacks(items: Inventory, limit = 12): string {
@@ -209,7 +210,8 @@ export const inventory: ScreenModule = {
             const spin = ['⚪', '🟢', '🔵', '🟣', '🟠', '🔴'];
             for (let step = 0; step < 3; step++) {
               const reel = Array.from({ length: 5 }, (_, k) => spin[(step * 2 + k) % spin.length]).join(' ');
-              await interaction.editReply({ embeds: [embed('success').setTitle(`${item.emoji} Opening ${item.name}...`).setDescription(`# ${reel}`)], components: [] });
+              const spinning = embed('success').setTitle(`${item.emoji} Opening ${item.name}...`).setDescription(`# ${reel}`);
+              await interaction.editReply({ embeds: [spinning], components: [], files: withItemArt(spinning, id), attachments: [] });
               await new Promise((r) => setTimeout(r, 600));
             }
           }

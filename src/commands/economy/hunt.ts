@@ -1,3 +1,4 @@
+import { notableRarity, withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { ButtonStyle, SlashCommandBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
@@ -90,8 +91,10 @@ export default defineCommand({
           .setDescription([text, next.note].filter(Boolean).join('\n')).setFooter({ text: footerText || footer })],
         components: [...bushes({ animalAt: outcome === 'early' ? undefined : hunt.bush, picked, disabled: true }), next.row],
       };
-      if (i) await i.update(payload);
-      else await interaction.editReply(payload);
+      // Rare and better animals get their picture
+      const files = outcome === 'hit' && notableRarity(hunt.animal.rarity) ? withItemArt(payload.embeds[0]!, hunt.animal.id) : [];
+      if (i) await i.update({ ...payload, files });
+      else await interaction.editReply({ ...payload, files });
     };
 
     timers.push(setTimeout(() => {

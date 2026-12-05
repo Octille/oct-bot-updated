@@ -4,7 +4,8 @@
  * rarity in the game, so they're framed by tier (cheapest common → best legendary/mythic).
  * `loose` marks an icon that only approximates the thing (no closer icon exists in the set).
  */
-export interface ArtEntry { icon: string; rarity?: string; loose?: string }
+/** `pips`: the tier (1–5), drawn as dots on tools that share an icon with other tiers. */
+export interface ArtEntry { icon: string; rarity?: string; loose?: string; pips?: number }
 
 /** Items: rarity comes from content/items.ts. */
 export const ITEM_ART: Record<string, ArtEntry> = {
@@ -18,12 +19,12 @@ export const ITEM_ART: Record<string, ArtEntry> = {
   fish_catfish: { icon: 'angler-fish', loose: 'an anglerfish; no catfish (whiskers) icon' },
   fish_salmon: { icon: 'salmon' },
   fish_puffer: { icon: 'porcupinefish' },
-  fish_tuna: { icon: 'fishing-lure', loose: 'a sleek fish-shaped lure; no tuna icon' },
-  fish_swordfish: { icon: 'spearfishing', loose: 'a fish with a spear through it, standing in for the bill' },
+  fish_tuna: { icon: 'fish-escape', loose: 'a leaping fish; no tuna icon' },
+  fish_swordfish: { icon: 'oct-swordfish' },
   fish_octopus: { icon: 'octopus' },
   fish_shark: { icon: 'shark-fin' },
   fish_koi: { icon: 'circling-fish' },
-  fish_coelacanth: { icon: 'sea-creature', loose: 'a prehistoric sea creature (humps), not the fish itself' },
+  fish_coelacanth: { icon: 'oct-coelacanth' },
   fish_kraken: { icon: 'giant-squid' },
   // Hunting
   hunt_rabbit: { icon: 'rabbit' },
@@ -86,19 +87,19 @@ export const ITEM_ART: Record<string, ArtEntry> = {
   crate_legendary: { icon: 'open-chest' },
 };
 
-/** Tools: framed by tier. Tiers of one tool share an icon where the set has only one (the frame tells them apart). */
+/** Tools: framed by tier. Tiers of one tool share an icon where the set has only one: the frame and the tier pips tell them apart. */
 export const TOOL_ART: Record<string, ArtEntry> = {
-  pick_wood: { icon: 'war-pick', rarity: 'common' },
-  pick_stone: { icon: 'war-pick', rarity: 'common' },
-  pick_iron: { icon: 'war-pick', rarity: 'uncommon' },
-  pick_gold: { icon: 'war-pick', rarity: 'rare' },
-  pick_diamond: { icon: 'war-pick', rarity: 'epic' },
+  pick_wood: { icon: 'war-pick', rarity: 'common', pips: 1 },
+  pick_stone: { icon: 'war-pick', rarity: 'common', pips: 2 },
+  pick_iron: { icon: 'war-pick', rarity: 'uncommon', pips: 3 },
+  pick_gold: { icon: 'war-pick', rarity: 'rare', pips: 4 },
+  pick_diamond: { icon: 'war-pick', rarity: 'epic', pips: 5 },
   pick_drill: { icon: 'drill', rarity: 'legendary' },
   pick_excavator: { icon: 'bulldozer', rarity: 'mythic', loose: 'a bulldozer; the excavator icon is unreadable small' },
-  rod_old: { icon: 'fishing-pole', rarity: 'common' },
-  rod_fiberglass: { icon: 'fishing-pole', rarity: 'uncommon' },
-  rod_carbon: { icon: 'fishing-pole', rarity: 'rare' },
-  rod_pro: { icon: 'fishing-pole', rarity: 'epic' },
+  rod_old: { icon: 'fishing-pole', rarity: 'common', pips: 1 },
+  rod_fiberglass: { icon: 'fishing-pole', rarity: 'uncommon', pips: 2 },
+  rod_carbon: { icon: 'fishing-pole', rarity: 'rare', pips: 3 },
+  rod_pro: { icon: 'fishing-pole', rarity: 'epic', pips: 4 },
   rod_legend: { icon: 'trident', rarity: 'legendary' },
   weapon_slingshot: { icon: 'slingshot', rarity: 'common' },
   weapon_bow: { icon: 'bow-arrow', rarity: 'uncommon' },
@@ -106,8 +107,8 @@ export const TOOL_ART: Record<string, ArtEntry> = {
   weapon_rifle: { icon: 'winchester-rifle', rarity: 'epic' },
   weapon_harpoon: { icon: 'harpoon-trident', rarity: 'legendary' },
   shovel_trowel: { icon: 'trowel', rarity: 'common' },
-  shovel_spade: { icon: 'spade', rarity: 'uncommon' },
-  shovel_steel: { icon: 'spade', rarity: 'rare' },
+  shovel_spade: { icon: 'spade', rarity: 'uncommon', pips: 2 },
+  shovel_steel: { icon: 'spade', rarity: 'rare', pips: 3 },
   shovel_auger: { icon: 'screw', rarity: 'epic', loose: 'a big screw, standing in for an auger' },
-  shovel_treasure: { icon: 'drill', rarity: 'legendary' },
+  shovel_treasure: { icon: 'mining', rarity: 'legendary' },
 };

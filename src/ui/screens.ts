@@ -27,5 +27,7 @@ export function moduleFor(path: string): ScreenModule {
 }
 
 export function render(path: string, ctx: ScreenCtx): Payload {
-  return moduleFor(path).render(path.split('.'), ctx);
+  const p = moduleFor(path).render(path.split('.'), ctx);
+  // Replace the message's attachments every time, so a picture from the last screen doesn't stay behind
+  return { ...p, files: p.files ?? [], attachments: [] };
 }

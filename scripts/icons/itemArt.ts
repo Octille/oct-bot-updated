@@ -32,6 +32,26 @@ const SMALL_BODY: Record<string, string> = {
   'wooden-crate': '<path fill-rule="evenodd" d="M48 48h416v416H48z M124 124v264h264V124z"/><path d="M124 316L316 124h72v72L196 388h-72z"/>',
 };
 
+/**
+ * Our own simple glyphs (white fill on a 512 viewBox) where game-icons has nothing close. Named `oct-*`.
+ * Swordfish: a fish with a long bill and a tall dorsal sail. Coelacanth: a chunky fish with fleshy
+ * lobed fins and its three-lobed tail.
+ */
+export const CUSTOM_BODY: Record<string, string> = {
+  'oct-swordfish':
+    '<path fill-rule="evenodd" d="M112 256C170 200 280 196 352 228L500 252L352 278C280 314 170 312 112 256Z M318 246a14 14 0 1 0 0.1 0Z"/>' +
+    '<path d="M126 256L36 168L72 256L36 344Z"/>' +
+    '<path d="M168 226C176 130 236 92 300 214Z"/>' +
+    '<path d="M236 284L196 352L276 292Z"/>',
+  'oct-coelacanth':
+    '<path fill-rule="evenodd" d="M120 256C150 180 300 156 400 196C450 216 474 246 462 270C440 310 330 340 210 330C160 326 130 300 120 256Z M404 236a16 16 0 1 0 0.1 0Z"/>' +
+    '<path d="M132 256L52 176L78 256L52 336Z"/><path d="M84 238L14 256L84 274Z"/>' +
+    '<path d="M250 180L228 104L296 112L300 178Z"/>' +
+    '<ellipse cx="190" cy="176" rx="20" ry="40" transform="rotate(-25 190 176)"/>' +
+    '<ellipse cx="300" cy="352" rx="22" ry="48" transform="rotate(30 300 352)"/>' +
+    '<ellipse cx="200" cy="350" rx="20" ry="42" transform="rotate(-20 200 350)"/>',
+};
+
 const RAINBOW = ['#ff4d4d', '#ffb02e', '#fff04d', '#4dff88', '#4dc3ff', '#9d6bff', '#ff4dd2'];
 
 /** A four-pointed sparkle centred at (x, y). */
@@ -46,9 +66,9 @@ const gem = (x: number, y: number, r: number, fill: string, edge: string) =>
  * The icon on its rarity frame, as SVG markup sized `size`×`size`. Small sizes (emoji) keep the frame
  * style but drop details that would only be noise.
  */
-export function itemFrameSvg(icon: string, rarity: string, size: number, opts: { shiny?: boolean } = {}): string {
+export function itemFrameSvg(icon: string, rarity: string, size: number, opts: { shiny?: boolean; pips?: number } = {}): string {
   const s = icons();
-  const def = s.icons[icon];
+  const def = CUSTOM_BODY[icon] ? { body: CUSTOM_BODY[icon]!, width: 512 } : s.icons[icon];
   if (!def) throw new Error(`No game-icons icon "${icon}"`);
   const small = size <= 40;
   const smallBody = small ? SMALL_BODY[icon] : undefined;
@@ -106,6 +126,16 @@ export function itemFrameSvg(icon: string, rarity: string, size: number, opts: {
   if (opts.shiny) {
     parts.push(sparkle(size * 0.8, size * 0.2, size * (small ? 0.15 : 0.11), '#ffffff'));
     if (!small) parts.push(sparkle(size * 0.2, size * 0.78, size * 0.07, '#ffffff'), sparkle(size * 0.66, size * 0.86, size * 0.045, '#fff8c4'));
+  }
+  // Tier pips (tools that share an icon): 1–5 dots on a dark pill along the bottom edge
+  if (opts.pips) {
+    const n = Math.min(5, opts.pips);
+    const d = size * (small ? 0.075 : 0.04);
+    const gap = d * (small ? 2.35 : 2.7);
+    const w = (n - 1) * gap + d * 4;
+    const cy = size - inset - size * (small ? 0.13 : 0.085);
+    parts.push(`<rect x="${(size - w) / 2}" y="${cy - d * 2}" width="${w}" height="${d * 4}" rx="${d * 2}" fill="#000000" fill-opacity="0.6"/>`);
+    for (let i = 0; i < n; i++) parts.push(`<circle cx="${size / 2 - ((n - 1) * gap) / 2 + i * gap}" cy="${cy}" r="${d}" fill="#ffffff"/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs>${defs.join('')}</defs>${parts.join('')}</svg>`;
 }

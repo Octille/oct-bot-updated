@@ -1,3 +1,4 @@
+import { notableRarity, withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { ButtonStyle, SlashCommandBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
@@ -101,8 +102,10 @@ export default defineCommand({
           .setFooter({ text: [footerXp, '/fishdex to see your collection'].filter(Boolean).join(' • ') })],
         components: [next.row],
       };
-      if (i) await i.update(payload);
-      else await interaction.editReply(payload);
+      // Rare and better catches get the fish's picture
+      const files = outcome === 'caught' && notableRarity(fish.rarity) ? withItemArt(payload.embeds[0]!, fish.id) : [];
+      if (i) await i.update({ ...payload, files });
+      else await interaction.editReply({ ...payload, files });
     };
 
     const startWaiting = () => {

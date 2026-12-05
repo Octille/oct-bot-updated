@@ -11,7 +11,7 @@ import { pickaxes, rods, shovels, weapons } from '../../src/content/tools';
 import { itemFrameSvg } from './itemArt';
 import { ITEM_ART, TOOL_ART } from './itemMap';
 
-interface Row { id: string; name: string; rarity: string; icon: string; loose?: string }
+interface Row { id: string; name: string; rarity: string; icon: string; loose?: string; pips?: number }
 const itemRows = (filter: (id: string, type: string) => boolean): Row[] =>
   items.filter((i) => filter(i.id, i.type)).map((i) => {
     const a = ITEM_ART[i.id];
@@ -22,10 +22,10 @@ const toolRows = (list: readonly { id: string; name: string }[]): Row[] =>
   list.map((t) => {
     const a = TOOL_ART[t.id];
     if (!a) throw new Error(`No art for tool ${t.id}`);
-    return { id: t.id, name: t.name, rarity: a.rarity!, icon: a.icon, loose: a.loose };
+    return { id: t.id, name: t.name, rarity: a.rarity!, icon: a.icon, loose: a.loose, pips: a.pips };
   });
 
-const groups: [string, Row[]][] = [
+const allGroups: [string, Row[]][] = [
   ['Fish', itemRows((id) => id.startsWith('fish_'))],
   ['Hunting', itemRows((id) => id.startsWith('hunt_'))],
   ['Digging', itemRows((id) => id.startsWith('dig_'))],
@@ -36,8 +36,12 @@ const groups: [string, Row[]][] = [
   ['Crates', itemRows((_, type) => type === 'crate')],
   ['Tools (framed by tier; the game gives tools no rarity)', [...toolRows(rods), ...toolRows(weapons), ...toolRows(pickaxes), ...toolRows(shovels)]],
 ];
+// --only id,id: just those entries (to preview changes)
+const onlyArg = process.argv.indexOf('--only');
+const only = onlyArg > 0 ? new Set(process.argv[onlyArg + 1]!.split(',')) : null;
+const groups = allGroups.map(([t, r]): [string, Row[]] => [t, only ? r.filter((x) => only.has(x.id)) : r]).filter(([, r]) => r.length);
 const total = groups.reduce((n, [, r]) => n + r.length, 0);
-const covered = new Set(groups.flatMap(([, r]) => r.map((x) => x.id)));
+const covered = new Set(allGroups.flatMap(([, r]) => r.map((x) => x.id)));
 const missing = items.filter((i) => !covered.has(i.id)).map((i) => i.id);
 if (missing.length) throw new Error(`Items not on the sheet: ${missing.join(', ')}`);
 
@@ -56,11 +60,11 @@ for (const [title, rows] of groups) {
     const cy = y + Math.floor(i / COLS) * CH;
     if (r.loose) parts.push(`<rect x="${x - 4}" y="${cy - 4}" width="${CW - 8}" height="${CH - 10}" rx="12" fill="none" stroke="#f0b232" stroke-width="2" stroke-dasharray="6 4"/>`);
     parts.push(
-      `<svg x="${x + 6}" y="${cy + 4}" width="104" height="104">${itemFrameSvg(r.icon, r.rarity, 104)}</svg>`,
-      `<svg x="${x + 128}" y="${cy + 12}" width="32" height="32">${itemFrameSvg(r.icon, r.rarity, 32)}</svg>`,
-      `<svg x="${x + 133}" y="${cy + 60}" width="22" height="22">${itemFrameSvg(r.icon, r.rarity, 22)}</svg>`,
+      `<svg x="${x + 6}" y="${cy + 4}" width="104" height="104">${itemFrameSvg(r.icon, r.rarity, 104, { pips: r.pips })}</svg>`,
+      `<svg x="${x + 128}" y="${cy + 12}" width="32" height="32">${itemFrameSvg(r.icon, r.rarity, 32, { pips: r.pips })}</svg>`,
+      `<svg x="${x + 133}" y="${cy + 60}" width="22" height="22">${itemFrameSvg(r.icon, r.rarity, 22, { pips: r.pips })}</svg>`,
       `<text x="${x + 6}" y="${cy + 128}" font-family="Poppins" font-weight="600" font-size="14" fill="#f2f3f5">${esc(r.name)}</text>`,
-      `<text x="${x + 6}" y="${cy + 146}" font-family="Poppins" font-size="12" fill="#b5bac1">${r.rarity} · ${esc(r.icon)}</text>`,
+      `<text x="${x + 6}" y="${cy + 146}" font-family="Poppins" font-size="12" fill="#b5bac1">${r.rarity} · ${esc(r.icon)}${r.pips ? ` · tier ${r.pips}` : ''}</text>`,
     );
     if (r.loose) parts.push(`<text x="${x + 6}" y="${cy + 163}" font-family="Poppins" font-weight="600" font-size="12" fill="#f0b232">LOOSE MATCH</text>`);
   });
@@ -70,7 +74,7 @@ const H = y + 10;
 const loose = groups.flatMap(([, r]) => r.filter((x) => x.loose));
 const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <rect width="100%" height="100%" fill="#313338"/>
-  <text x="20" y="36" font-family="Poppins" font-weight="700" font-size="24" fill="#ffffff">OctBot item art: all ${total}: item, icon, rarity</text>
+  <text x="20" y="36" font-family="Poppins" font-weight="700" font-size="24" fill="#ffffff">${only ? `OctBot item art: ${total} changed` : `OctBot item art: all ${total}: item, icon, rarity`}</text>
   <text x="20" y="62" font-family="Poppins" font-size="14" fill="#b5bac1">Card size, with the 32 px and 22 px emoji beside each. Icons: game-icons.net (CC BY 3.0). Dashed amber box = loose match (${loose.length}).</text>
   ${parts.join('\n  ')}
 </svg>`;

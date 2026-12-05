@@ -1,3 +1,4 @@
+import { withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { ButtonStyle, SlashCommandBuilder, type ButtonInteraction, type StringSelectMenuInteraction } from 'discord.js';
@@ -111,7 +112,9 @@ export default defineCommand({
 
       const next = await afterAction(userId, 'dig');
       if (next.note) lines.push(next.note);
-      const payload = { embeds: [status(lines.join('\n')).setColor(palette[foundTreasure || wallet ? 'success' : 'warning']).setTitle(`${titleIcon('dig')} Dig › ${foundTreasure ? 'Treasure!' : 'Done'}`).setFooter({ text: `+${xp} XP` })], components: [...grid(true), next.row] };
+      const result = status(lines.join('\n')).setColor(palette[foundTreasure || wallet ? 'success' : 'warning']).setTitle(`${titleIcon('dig')} Dig › ${foundTreasure ? 'Treasure!' : 'Done'}`).setFooter({ text: `+${xp} XP` });
+      // A found treasure gets its picture
+      const payload = { embeds: [result], components: [...grid(true), next.row], files: foundTreasure ? withItemArt(result, hidden.treasure.id) : [] };
       if (i) await i.update(payload);
       else await interaction.editReply(payload);
     };

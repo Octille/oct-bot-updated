@@ -500,20 +500,14 @@ On a player's first economy command (new profiles only; veterans skip it), a 4-s
 - **Off switch:** a server setting "Economy hints" (on by default) in `/settings` → General, and on the dashboard (handoff item). Players can't be shown more than one a day across all servers.
 - **Measured:** the usage counter counts hints shown, and whether that player used the hinted command within an hour (as a count only).
 
-### 13.6 Art phase A (parallel)
+### 13.6 Art phase A (parallel): built 2026-12-05
 
-- **Source:** game-icons.net through `@iconify-json/game-icons`, version 1.2.4. It's CC BY 3.0 and carries each icon's author, so credits are generated automatically.
-- **Mapping:** every existing item (~90: fish, ores and gems, hunt loot, dig finds, crime loot, crates, consumables, pets) gets a hand-picked icon. **Each fish gets its own icon**, with no two items sharing one; a test checks that.
-- **Rendering** (`scripts/icons/build.ts`):
-  - The icon goes in white on a rounded-square gradient frame in its rarity colour (common → mythic).
-  - Sizes: 128 px for emoji, 256 px for cards.
-  - Output goes to `assets/items/` with a hash manifest.
-  - Crates use the same frames until custom art exists.
-- **Emoji:** uploaded as `it_<itemId>_<hash>` by `scripts/icons/sync.ts`, about 90 of the 2,000 slots. Lists and catches use the emoji; Unicode is kept as the fallback if an upload is missing.
-- **Cards:** two new image cards, under 80 ms and under 250 KB:
-  - **rare catch** (epic+ catches)
-  - **crate opening** (rare+ crates)
-- **Credits:** `/help` → About and the website's Credits page (handoff item) list the game-icons.net authors used. The test bot gets the emoji first, then the real bot.
+- **Source:** game-icons.net through `@iconify-json/game-icons` 1.2.4 (CC BY 3.0). The package has no per-icon authors, so the credit names game-icons.net, Lorc, Delapouite and contributors, and says the icons were changed (`ART_CREDITS` in `src/content/itemArt.ts`, shown in `/help` → About).
+- **Mapping** (`scripts/icons/itemMap.ts`): all 68 items and 22 tools, approved 2026-12-05. Every fish has its own icon; the swordfish and coelacanth are our own simple glyphs (`CUSTOM_BODY` in `scripts/icons/itemArt.ts`). 15 loose matches are marked in the file. Pets are art phase B.
+- **Frames** (`scripts/icons/itemArt.ts`): rarity shows in colour and frame style (common plain, uncommon thin border, rare double border, epic corner gems, legendary glow, mythic glow + sparkles); shiny variants get a rainbow edge and sparkles. Tools have no rarity in the game, so they're framed by tier; tiers that share an icon (rods 1–4, pickaxes 1–5, spade 2–3) get 1–5 pips. Emoji sizes use bolder glyphs where needed (the crate).
+- **Build:** `npx tsx scripts/icons/build-items.ts` → `assets/items/<id>.emoji.png` (128 px, from the emoji-size artwork), `<id>.card.png` (256 px) and `manifest.json`. A test fails if an item or tool has no art. Contact sheet: `npx tsx scripts/icons/items-sheet.ts <out.png> [--only id,id]`.
+- **Emoji:** the bot uploads them itself at startup (`syncItemArt` in `src/lib/itemArt.ts`) as `it_<id>_<hash>`, removes stale `it_` ones, and swaps every copy of each item's emoji (items, fish, animals, treasures, tools, boosts). The first upload takes about 30 s; until then, and if an upload fails, the standard emoji shows.
+- **Cards:** the item's 256 px art as the embed picture on the inventory and shop item screens (so opened crates too), `/iteminfo`, rare-and-up fish and hunt catches, and found dig treasure. Screens always replace the message's attachments so a picture never lingers.
 
 ### 13.7 Not in Phase 1
 

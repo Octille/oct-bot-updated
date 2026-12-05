@@ -1,3 +1,4 @@
+import type { AttachmentBuilder } from 'discord.js';
 import {
   ActionRowBuilder,
   ButtonBuilder,
@@ -22,6 +23,9 @@ export type Row = ActionRowBuilder<MessageActionRowComponentBuilder>;
 export interface Payload {
   embeds: EmbedBuilder[];
   components: Row[];
+  /** Pictures the embeds use (item art). Screens always replace the message's attachments, so none linger. */
+  files?: AttachmentBuilder[];
+  attachments?: [];
 }
 
 /** Where a menu was opened from: the /menu hub (Back returns there) or a slash command. */

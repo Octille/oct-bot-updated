@@ -1,3 +1,4 @@
+import { withItemArt } from '../../lib/itemArt';
 import { SlashCommandBuilder } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { embed } from '../../lib/embeds';
@@ -39,6 +40,6 @@ export default defineCommand({
     if (shop) e.addFields({ name: 'Shop price', value: coins(shop.price), inline: true });
     if (consumableUses[id]) e.addFields({ name: 'Use', value: `\`/use item:${item.name}\``, inline: true });
     if (crate) e.addFields({ name: 'Average contents', value: `≈ ${coins(expectedCrateValue(crate))} over ${crate.rolls} rolls`, inline: true });
-    await interaction.reply({ embeds: [e] });
+    await interaction.reply({ embeds: [e], files: withItemArt(e, id) });
   },
 });

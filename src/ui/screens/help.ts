@@ -8,6 +8,7 @@ import { SUPPORT_EMAIL, SUPPORT_SERVER } from '../../content/support';
 import { env } from '../../config/env';
 import type { ScreenModule } from './types';
 import { TTS_CREDITS } from '../../content/ttsVoices';
+import { ART_CREDITS } from '../../content/itemArt';
 
 const SECTIONS: { category: Category; title: string; blurb: string }[] = [
   { category: 'economy', title: 'Economy', blurb: 'Earn, collect, upgrade and trade coins' },
@@ -73,7 +74,7 @@ export const help: ScreenModule = {
 
     if (path[1] === 'about') {
       return {
-        embeds: [embed('utility').setTitle(`${titleIcon('help')} Help › About`).setDescription(['**Voices and credits**', ...TTS_CREDITS].join('\n\n')).setFooter({ text: CONTACT })],
+        embeds: [embed('utility').setTitle(`${titleIcon('help')} Help › About`).setDescription(['**Voices and credits**', ...TTS_CREDITS, '**Art**', ...ART_CREDITS].join('\n\n')).setFooter({ text: CONTACT })],
         components: [picker, row(back(ctx, 'help'), ...legalButtons())],
       };
     }

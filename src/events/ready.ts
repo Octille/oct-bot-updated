@@ -7,6 +7,7 @@ import { startScheduler } from '../scheduler';
 import { jobs } from '../scheduler/jobs';
 import { postServerCount } from '../scheduler/topgg';
 import { loadIcons } from '../lib/icons';
+import { syncItemArt } from '../lib/itemArt';
 import { initLavalink } from '../music/manager';
 import { runRobSweep } from '../scheduler/robSweep';
 import { refundInterruptedRounds } from '../scheduler/refunds';
@@ -17,6 +18,8 @@ import { logError } from '../lib/logger';
 
 export async function onReady(client: Client<true>): Promise<void> {
   await loadIcons(client);
+  // Item emoji: uploads new/changed ones in the background (the first run takes a few minutes); standard emoji until then
+  void syncItemArt(client);
   await initLavalink(client);
   logInfo('ready', `Logged in as ${client.user.tag} in ${client.guilds.cache.size} server(s)`);
   const alt = altThresholds();
