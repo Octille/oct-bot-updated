@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNotice: vi.fn() }));
 // The real voiceCheck / leaveCheck rules, with a stand-in player and nothing sent to Discord
 const world = vi.hoisted(() => ({ player: null as unknown, notes: [] as string[], refreshed: 0, seat: 'in-channel' as string }));
+const covers = vi.hoisted(() => ({ asked: [] as unknown[][] }));
+vi.mock('../src/music/lazy', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/music/lazy')>()),
+  fillArtwork: vi.fn(async (tracks: unknown[]) => { covers.asked.push([...tracks]); return 0; }),
+}));
 vi.mock('../src/music/manager', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/music/manager')>()),
   lavalink: () => ({ getPlayer: () => world.player }),
@@ -134,6 +139,9 @@ describe('dashboard music: who can control it', () => {
     expect(page.offset).toBe(100);
     expect(page.tracks).toHaveLength(50);
     expect(page.tracks[0]!.title).toBe('Song 101'); // offset 100 = #101
+    // Covers are fetched for exactly the songs on that page (the response doesn't wait for them)
+    expect(covers.asked.at(-1)!.map((t) => (t as { info: { title: string } }).info.title)).toEqual(p.queue.tracks.slice(100).map((t) => t.info.title));
+    expect(covers.asked.at(-1)).toHaveLength(50);
     expect(await status(route(fakeClient('in-channel'), '/internal/music/queue', { session, guildId: GUILD, offset: 0, limit: 101 }))).toBe('ZodError'); // a 400 over HTTP
     const stranger = sid('q'.repeat(43));
     await route(null, '/internal/sessions', { id: stranger, userId: '999999999999999998', username: 'x', avatar: null, guildIds: [], csrf: 'c'.repeat(43) });

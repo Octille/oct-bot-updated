@@ -1,3 +1,4 @@
+import { fillArtwork } from './lazy';
 import { cachedMusicOptions, musicOptions } from './musicSettings';
 import { skipVotes } from './voteSkip';
 import { karaokeRefusal, karaokeSession, scoreboard } from './karaoke';
@@ -225,7 +226,10 @@ export async function musicAction(client: Client, guild: Guild, member: GuildMem
 export function musicQueuePage(client: Client, guild: Guild, offset: number, limit: number) {
   const tracks = musicPlayer(guild.id)?.queue.tracks ?? [];
   const from = Math.max(0, offset);
-  return { total: tracks.length, offset: from, tracks: tracks.slice(from, from + Math.min(QUEUE_SHOWN, Math.max(1, limit))).map((t) => trackView(client, t as Track)) };
+  const page = tracks.slice(from, from + Math.min(QUEUE_SHOWN, Math.max(1, limit)));
+  // Covers for the waiting songs someone is looking at (lookAhead only does the first 100); the page asks again for them
+  void fillArtwork(page).catch(() => {});
+  return { total: tracks.length, offset: from, tracks: page.map((t) => trackView(client, t as Track)) };
 }
 
 /** For the server picker: the song and voice channel, or null when nothing (or only TTS) is playing. */
