@@ -24,6 +24,14 @@ export const FRAME: Record<string, [string, string, string]> = {
   mythic: ['#ff5a4d', '#a3181b', '#ffc0ba'],
 };
 
+/**
+ * Simpler glyphs for emoji sizes (≤ 40 px), on a 512 viewBox, where the game-icons one turns to mush:
+ * the crate is a thick box with one diagonal plank.
+ */
+const SMALL_BODY: Record<string, string> = {
+  'wooden-crate': '<path fill-rule="evenodd" d="M48 48h416v416H48z M124 124v264h264V124z"/><path d="M124 316L316 124h72v72L196 388h-72z"/>',
+};
+
 const RAINBOW = ['#ff4d4d', '#ffb02e', '#fff04d', '#4dff88', '#4dc3ff', '#9d6bff', '#ff4dd2'];
 
 /** A four-pointed sparkle centred at (x, y). */
@@ -42,10 +50,12 @@ export function itemFrameSvg(icon: string, rarity: string, size: number, opts: {
   const s = icons();
   const def = s.icons[icon];
   if (!def) throw new Error(`No game-icons icon "${icon}"`);
-  const vb = def.width ?? s.width ?? 512;
+  const small = size <= 40;
+  const smallBody = small ? SMALL_BODY[icon] : undefined;
+  const vb = smallBody ? 512 : (def.width ?? s.width ?? 512);
+  const body = smallBody ?? def.body;
   const [from, to, border] = FRAME[rarity] ?? FRAME.common!;
   const id = `g${icon.replace(/[^a-z0-9]/gi, '')}${rarity}${size}${opts.shiny ? 's' : ''}`;
-  const small = size <= 40;
   const glow = rarity === 'legendary' || rarity === 'mythic';
   // Glowing frames sit a little inside the square so the glow fits
   const inset = size * (glow ? 0.07 : 0.03);
@@ -57,7 +67,7 @@ export function itemFrameSvg(icon: string, rarity: string, size: number, opts: {
   const k = inner / vb;
   const strokeW = (small ? 0.6 : 1.0) / k;
   const iconBody = (color: string, extra = '') =>
-    `<g transform="translate(${pad} ${pad}) scale(${k})" color="${color}" fill="${color}" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round"${extra}>${def.body}</g>`;
+    `<g transform="translate(${pad} ${pad}) scale(${k})" color="${color}" fill="${color}" stroke="${color}" stroke-width="${strokeW}" stroke-linejoin="round"${extra}>${body}</g>`;
   const defs: string[] = [
     `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`,
   ];

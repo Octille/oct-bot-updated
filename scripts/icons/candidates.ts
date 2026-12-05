@@ -1,0 +1,10 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Resvg } from '@resvg/resvg-js';
+import { itemFrameSvg } from './itemArt';
+const names = (process.argv[3] ?? '').split(',');
+const cols = 8;
+const parts = names.map((n, i) => `<svg x="${(i % cols) * 150 + 11}" y="${Math.floor(i / cols) * 150 + 10}" width="100" height="100">${itemFrameSvg(n, 'rare', 100)}</svg><text x="${(i % cols) * 150 + 61}" y="${Math.floor(i / cols) * 150 + 128}" font-family="Poppins" font-size="12" fill="#ddd" text-anchor="middle">${n}</text>`);
+const H = Math.ceil(names.length / cols) * 150 + 10;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * 150}" height="${H}"><rect width="100%" height="100%" fill="#313338"/>${parts.join('')}</svg>`;
+writeFileSync(process.argv[2]!, new Resvg(svg, { font: { fontFiles: [join(__dirname, '..', '..', 'assets', 'fonts', 'Poppins-Regular.ttf')], loadSystemFonts: false, defaultFontFamily: 'Poppins' } }).render().asPng());
