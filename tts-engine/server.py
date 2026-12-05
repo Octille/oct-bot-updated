@@ -1,7 +1,12 @@
 """OctBot's text-to-speech server (docs/TTS.md): POST /synthesize {"text", "voice"} -> WAV.
 
-Kokoro-82M (Apache 2.0) through kokoro-onnx. Text is only held while it's turned into speech:
-nothing is stored, and nothing about a request is logged (errors log their type, never the text).
+TTS_ENGINE picks the one engine loaded: "kokoro" (Kokoro-82M, Apache 2.0, through kokoro-onnx; the
+default) or "piper" (Piper medium voices, much faster on the VM's CPU). `voice` is the bot's voice key
+(female, male, british), mapped to the engine's own voice here.
+
+Text is only held while it's turned into speech: nothing is stored, and nothing about a request is
+logged (errors log their type, never the text). The WAV is speech only: the bot adds the silence
+around it (src/tts/engine.ts).
 """
 
 import io
@@ -9,27 +14,22 @@ import json
 import os
 import sys
 import threading
+import time
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import numpy as np
 import onnxruntime
-from kokoro_onnx import Kokoro
 
 # No usage telemetry from onnxruntime (the container has no internet access anyway: docker-compose.yml)
 onnxruntime.disable_telemetry_events()
 
-MODEL = os.environ.get("MODEL", "/models/kokoro.onnx")
-VOICES_FILE = os.environ.get("VOICES", "/models/voices.bin")
-# Voice id -> language for the phonemizer (British voices start with "b")
-DEFAULT_VOICE = os.environ.get("DEFAULT_VOICE", "af_heart")
+ENGINE = os.environ.get("TTS_ENGINE", "kokoro")
 MAX_CHARS = 400
 MAX_BODY = 4096
-# Silence around each clip: Discord drops the first moment of audio after silence (the first word
-# got cut), and a short tail keeps the last word from being clipped too
-LEAD_SECONDS = 0.35
-TAIL_SECONDS = 0.25
-# Loudness: Kokoro speaks around -22 dBFS RMS with full-scale peaks, much quieter than music (around
+# Pause between sentences within one request (Piper; Kokoro adds its own)
+SENTENCE_PAUSE = 0.25
+# Loudness: speech comes out around -22 dBFS RMS with full-scale peaks, much quieter than music (around
 # -10), so voice chat could barely hear it. Speech is raised to TARGET_RMS_DB and its peaks are held
 # under CEILING by a smooth look-ahead limiter (no clicks or hard clipping).
 TARGET_RMS_DB = -8.0
@@ -37,14 +37,70 @@ MAX_GAIN_DB = 18.0
 CEILING = 0.97
 LIMITER_SECONDS = 0.005
 
-# As many threads as the CPUs the container is given (THREADS): more than that only fights the CPU cap
-options = onnxruntime.SessionOptions()
-options.intra_op_num_threads = int(os.environ.get("THREADS", "1"))
-options.inter_op_num_threads = 1
-kokoro = Kokoro.from_session(onnxruntime.InferenceSession(MODEL, options, providers=["CPUExecutionProvider"]), VOICES_FILE)
-VOICES = set(kokoro.get_voices())
-# One synthesis at a time per process: onnxruntime already uses every core it's given
-lock = threading.Lock()
+
+def session(path):
+    """An onnxruntime session using as many threads as the CPUs the container is given (THREADS): more only fights the CPU cap."""
+    options = onnxruntime.SessionOptions()
+    options.intra_op_num_threads = int(os.environ.get("THREADS", "1"))
+    options.inter_op_num_threads = 1
+    return onnxruntime.InferenceSession(path, options, providers=["CPUExecutionProvider"])
+
+
+class KokoroEngine:
+    VOICES = {"female": "af_heart", "male": "am_michael", "british": "bf_emma"}
+
+    def __init__(self):
+        from kokoro_onnx import Kokoro
+
+        self.kokoro = Kokoro.from_session(session(os.environ.get("MODEL", "/models/kokoro.onnx")), os.environ.get("VOICES", "/models/voices.bin"))
+
+    def speak(self, text, key, timing):
+        voice = self.VOICES.get(key, self.VOICES["female"])
+        # British voices (b…) get British pronunciation
+        lang = "en-gb" if voice.startswith("b") else "en-us"
+        t = time.perf_counter()
+        phonemes = self.kokoro.tokenizer.phonemize(text, lang)
+        timing["phonemize"] = time.perf_counter() - t
+        t = time.perf_counter()
+        samples, rate = self.kokoro.create(phonemes, voice=voice, is_phonemes=True)
+        timing["model"] = time.perf_counter() - t
+        return samples, rate
+
+
+class PiperEngine:
+    # Only voices whose dataset licences allow commercial use (docs/TTS.md)
+    VOICES = {"female": "en_US-ljspeech-medium", "male": "en_US-joe-medium", "british": "en_GB-cori-medium"}
+
+    def __init__(self):
+        from piper import PiperConfig, PiperVoice
+
+        folder = os.environ.get("PIPER_VOICES", "/piper")
+        self.voices = {}
+        for key, name in self.VOICES.items():
+            with open(os.path.join(folder, f"{name}.onnx.json"), encoding="utf-8") as f:
+                config = PiperConfig.from_dict(json.load(f))
+            self.voices[key] = PiperVoice(config=config, session=session(os.path.join(folder, f"{name}.onnx")))
+
+    def speak(self, text, key, timing):
+        voice = self.voices.get(key, self.voices["female"])
+        t = time.perf_counter()
+        chunks = list(voice.synthesize(text))  # one per sentence; phonemizing is part of it
+        timing["model"] = time.perf_counter() - t
+        rate = chunks[0].sample_rate
+        pause = np.zeros(int(rate * SENTENCE_PAUSE), dtype=np.float32)
+        parts = []
+        for chunk in chunks:
+            parts += [chunk.audio_float_array.astype(np.float32), pause]
+        return np.concatenate(parts[:-1]), rate
+
+
+def running_min(a, k):
+    """The minimum of every window of k samples, in O(n) (van Herk / Gil-Werman)."""
+    n = a.size - k + 1
+    blocks = np.pad(a, (0, -(-a.size // k) * k - a.size), constant_values=np.inf).reshape(-1, k)
+    ahead = np.minimum.accumulate(blocks, axis=1).ravel()
+    behind = np.minimum.accumulate(blocks[:, ::-1], axis=1)[:, ::-1].ravel()
+    return np.minimum(behind[:n], ahead[k - 1 : k - 1 + n])
 
 
 def louder(samples, rate):
@@ -54,42 +110,53 @@ def louder(samples, rate):
     if voiced.size == 0:
         return x
     rms = float(np.sqrt(np.mean(voiced ** 2)))
-    gain = min(10 ** (MAX_GAIN_DB / 20), 10 ** (TARGET_RMS_DB / 20) / max(rms, 1e-6))
-    x = x * gain
+    x = x * np.float32(min(10 ** (MAX_GAIN_DB / 20), 10 ** (TARGET_RMS_DB / 20) / max(rms, 1e-6)))
+    need = np.minimum(np.float32(1.0), np.float32(CEILING) / np.maximum(np.abs(x), np.float32(1e-9)))
+    if need.min() >= 1.0:
+        return x
     # The gain each sample needs to stay under the ceiling; the minimum over 2 windows, then averaged over
     # one, is never above what any nearby sample needs, and changes smoothly (no distortion)
     w = max(1, int(rate * LIMITER_SECONDS))
-    need = np.minimum(1.0, CEILING / np.maximum(np.abs(x), 1e-9))
-    padded = np.pad(need, (w, w), mode="edge")
-    floor = np.lib.stride_tricks.sliding_window_view(padded, 2 * w + 1).min(axis=1)
-    smooth = np.convolve(np.pad(floor, (w // 2, w - 1 - w // 2), mode="edge"), np.ones(w) / w, mode="valid")
+    floor = running_min(np.pad(need, (w, w), mode="edge"), 2 * w + 1)
+    sums = np.cumsum(np.pad(floor, (w // 2 + 1, w - 1 - w // 2), mode="edge"), dtype=np.float64)
+    smooth = ((sums[w:] - sums[:-w]) / w).astype(np.float32)
     return np.clip(x * smooth[: x.size], -CEILING, CEILING)
 
 
-def wav_bytes(text, voice):
-    lang = "en-gb" if voice.startswith("b") else "en-us"
+engine = PiperEngine() if ENGINE == "piper" else KokoroEngine()
+# One synthesis at a time: onnxruntime already uses every core it's given
+lock = threading.Lock()
+
+
+def wav_bytes(text, key):
+    """The WAV, and how long each stage took (the x-tts-timing header: durations only)."""
+    timing = {}
     with lock:
-        samples, rate = kokoro.create(text, voice=voice, speed=1.0, lang=lang)
-    pcm = (np.clip(louder(samples, rate), -1.0, 1.0) * 32767).astype("<i2").tobytes()
-    lead = b"\x00\x00" * int(rate * LEAD_SECONDS)
-    tail = b"\x00\x00" * int(rate * TAIL_SECONDS)
+        samples, rate = engine.speak(text, key, timing)
+    t = time.perf_counter()
+    level = louder(samples, rate)
+    timing["level"] = time.perf_counter() - t
+    t = time.perf_counter()
     out = io.BytesIO()
     with wave.open(out, "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(rate)
-        wav.writeframes(lead + pcm + tail)
-    return out.getvalue()
+        wav.writeframes((np.clip(level, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+    timing["encode"] = time.perf_counter() - t
+    return out.getvalue(), " ".join(f"{k} {1000 * v:.0f}" for k, v in timing.items())
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):  # noqa: A002 - no request log
         pass
 
-    def send(self, status, body=b"", content_type="text/plain"):
+    def send(self, status, body=b"", content_type="text/plain", headers=None):
         self.send_response(status)
         self.send_header("content-type", content_type)
         self.send_header("content-length", str(len(body)))
+        for k, v in (headers or {}).items():
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
@@ -113,13 +180,16 @@ class Handler(BaseHTTPRequestHandler):
             if not text:
                 self.send(400)
                 return
-            voice = str(data.get("voice"))
-            self.send(200, wav_bytes(text, voice if voice in VOICES else DEFAULT_VOICE), "audio/wav")
+            wav, timing = wav_bytes(text, str(data.get("voice")))
+            self.send(200, wav, "audio/wav", {"x-tts-timing": f"{ENGINE} {timing}"})
         except Exception as err:  # never log the text
             sys.stderr.write(f"synthesis failed: {type(err).__name__}\n")
             self.send(500)
 
 
 if __name__ == "__main__":
-    print(f"kokoro: {len(VOICES)} voices, listening on :5000", flush=True)
+    # The first synthesis is slow (onnxruntime sets itself up), so it happens now, not on someone's message
+    for key in engine.VOICES:
+        wav_bytes("Ready.", key)
+    print(f"{ENGINE}: ready, listening on :5000", flush=True)
     ThreadingHTTPServer(("0.0.0.0", 5000), Handler).serve_forever()

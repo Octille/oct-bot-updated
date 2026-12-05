@@ -1,13 +1,22 @@
-# OctBot's text-to-speech (docs/TTS.md): Kokoro-82M (Apache 2.0, hexgrad/Kokoro-82M) through
-# kokoro-onnx (github.com/thewh1teagle/kokoro-onnx). Runs on the Docker network only; the bot sends
-# text, gets WAV back.
+# OctBot's text-to-speech (docs/TTS.md). Runs on the Docker network only; the bot sends text, gets WAV back.
+# Both engines are baked in and TTS_ENGINE picks the one loaded:
+# - kokoro: Kokoro-82M (Apache 2.0, hexgrad/Kokoro-82M) through kokoro-onnx (github.com/thewh1teagle/kokoro-onnx)
+# - piper: Piper (github.com/OHF-Voice/piper1-gpl, GPL-3.0) with three medium voices (MIT models; dataset licences in docs/TTS.md)
 FROM python:3.12-slim-bookworm
-RUN pip install --no-cache-dir "kokoro-onnx==0.6.1"
-# The int8 model: about 2.5x faster than full precision on CPU, and still natural (docs/TTS.md)
+RUN pip install --no-cache-dir "kokoro-onnx==0.6.1" "piper-tts==1.8.0"
+# The int8 model: the fastest Kokoro build on the VM's CPU (fp32 is about 2x slower there; docs/TTS.md, "Speed")
 ARG MODEL_FILE=kokoro-v1.0.int8.onnx
 ADD https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/${MODEL_FILE} /models/kokoro.onnx
 ADD https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin /models/voices.bin
-RUN chmod 644 /models/* && useradd --system tts
+# Piper voices from rhasspy/piper-voices at a fixed revision
+ARG PIPER_REV=670c4b326e8dfbdbbe6c14a9c5f56d4bb93dcd05
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx /piper/
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx.json /piper/
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_US/joe/medium/en_US-joe-medium.onnx /piper/
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_US/joe/medium/en_US-joe-medium.onnx.json /piper/
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_GB/cori/medium/en_GB-cori-medium.onnx /piper/
+ADD https://huggingface.co/rhasspy/piper-voices/resolve/${PIPER_REV}/en/en_GB/cori/medium/en_GB-cori-medium.onnx.json /piper/
+RUN chmod 644 /models/* /piper/* && useradd --system tts
 COPY server.py /app/server.py
 USER tts
 # Threads per synthesis; matches the CPU cap in docker-compose.yml

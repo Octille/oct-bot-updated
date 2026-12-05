@@ -90,3 +90,37 @@ export function withSpeaker(last: Map<string, { userId: string; at: number }>, g
   if (prev && prev.userId === userId && now - prev.at < ttsRules.speakerResetMs) return text;
   return `${speakableName(name)} said, ${text}`;
 }
+
+/**
+ * Speech in parts, so the first part plays while the rest is made: cut after sentences and commas, a
+ * long clause at a word. The first part is kept short (it decides how soon the bot starts talking);
+ * tiny pieces ("oct said,") stay with the next one.
+ */
+export function speechParts(text: string, firstMax: number = ttsRules.firstPartChars, max: number = ttsRules.partChars): string[] {
+  const pieces = text.split(/(?<=[.!?;:,])\s+/).filter(Boolean);
+  const parts: string[] = [];
+  let part = '';
+  for (let piece of pieces) {
+    for (;;) {
+      const limit = parts.length ? max : firstMax;
+      const joined = part ? `${part} ${piece}` : piece;
+      if (joined.length <= limit || part.length < 20) {
+        if (joined.length <= limit) {
+          part = joined;
+          break;
+        }
+        // Too long even on its own: cut it at a word and go on with the rest
+        const head = cut(joined, limit);
+        parts.push(head);
+        part = '';
+        piece = joined.slice(head.length).trimStart();
+        if (!piece) break;
+        continue;
+      }
+      parts.push(part);
+      part = '';
+    }
+  }
+  if (part) parts.push(part);
+  return parts;
+}

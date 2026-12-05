@@ -4,16 +4,16 @@ import { ttsRules, voiceFor } from '../content/tts';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
 import { ANYONE, makeId } from '../lib/customId';
-import { logError } from '../lib/logger';
+import { logError, logInfo } from '../lib/logger';
 import { getGuildSettings } from '../models/GuildSettings';
 import { User } from '../models/User';
 import { endMusic, lavalink } from '../music/manager';
 import { clearNowPlaying, showStatus, ttsStatusText } from '../music/voiceStatus';
 import { row } from '../ui/kit';
-import { clipIdOf, forgetClip, storeClip, synthesize } from './engine';
+import { clipIdOf, describeTiming, forgetClip, padWav, storeClip, synthesize, type SpeechTiming } from './engine';
 import { ClipQueue, UserLimiter } from './queue';
 import { clearEmptyQueueTimer, isTtsTrack, modeOf, setMode } from './state';
-import { cleanText, shouldSkip, withSpeaker, type Names } from './text';
+import { cleanText, shouldSkip, speechParts, withSpeaker, type Names } from './text';
 
 /**
  * TTS mode (docs/TTS.md): reads chat aloud in the bot's voice channel. Message text is only used to
@@ -30,26 +30,36 @@ export function messageContentAvailable(): boolean {
   return messageContent;
 }
 
-/** A clip on its way: its audio (null = the engine failed or it was dropped), and whether it was dropped. */
-interface Clip { audio: Promise<Buffer | null>; cancelled: boolean }
+/**
+ * A message on its way: the audio of each part (null = the engine failed or it was dropped), whether it
+ * was dropped, and when it was received (for the timing log).
+ */
+interface Clip { parts: Promise<Buffer | null>[]; cancelled: boolean; timing: SpeechTiming }
 const cancel = (clip: Clip | null) => {
   if (clip) clip.cancelled = true;
 };
 
 interface GuildTts {
-  /** Clips being synthesized or ready, in order. */
+  /** Messages being synthesized or ready, in order. */
   queue: ClipQueue<Clip>;
-  playing: boolean;
+  /** The message whose parts are being handed to Lavalink (each as soon as it's ready). */
+  current: Clip | null;
+  /** A message is being read: its parts are being handed over or still playing. */
+  busy: boolean;
+  /** Lavalink has no clip playing or waiting (the next one starts from quiet). */
+  idle: boolean;
   panel: { channelId: string; messageId: string } | null;
   downNoteAt: number;
 }
 const guilds = new Map<string, GuildTts>();
 const lastSpeaker = new Map<string, { userId: string; at: number }>();
 const limiter = new UserLimiter();
+/** Timing of first parts waiting to start, by clip id (deleted at trackStart; clips expire anyway). */
+const timings = new Map<string, SpeechTiming>();
 
 function stateOf(guildId: string): GuildTts {
   let s = guilds.get(guildId);
-  if (!s) guilds.set(guildId, (s = { queue: new ClipQueue(), playing: false, panel: null, downNoteAt: 0 }));
+  if (!s) guilds.set(guildId, (s = { queue: new ClipQueue(), current: null, busy: false, idle: true, panel: null, downNoteAt: 0 }));
   return s;
 }
 
@@ -164,8 +174,13 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
   setMode(player, 'music');
   const s = stateOf(player.guildId);
   s.queue.clear().forEach(cancel);
-  s.playing = false;
+  cancel(s.current);
+  s.current = null;
+  s.busy = false;
+  s.idle = true;
   lastSpeaker.delete(player.guildId);
+  // Later parts already handed to Lavalink go too
+  player.queue.tracks.splice(0, player.queue.tracks.length, ...player.queue.tracks.filter((t) => !isTtsTrack(t)));
   if (isTtsTrack(player.queue.current)) await player.stopPlaying(false, false).catch(() => undefined);
   player.queue.previous.splice(0, player.queue.previous.length, ...player.queue.previous.filter((t) => !isTtsTrack(t)));
   await retirePanel(client, player.guildId, player, note);
@@ -174,50 +189,74 @@ export async function exitTts(client: Client, player: Player, note: string): Pro
 
 /* ── Reading ────────────────────────────────────────────────────────────────────────────── */
 
-/** Queues text to be read in the server (synthesis starts right away; playback stays in order). */
-export function speak(client: Client, player: Player, text: string, voiceKey: string | null): void {
+/**
+ * Queues text to be read in the server. Synthesis of every part starts right away (in order behind other
+ * clips); the first part plays as soon as it's ready, the rest follow. `receivedAt` starts the timing log.
+ */
+export function speak(client: Client, player: Player, text: string, voiceKey: string | null, receivedAt = Date.now()): void {
   const s = stateOf(player.guildId);
-  // Synthesis starts now (in order behind other servers' clips); a clip dropped before its turn skips the engine
-  const clip: Clip = { audio: Promise.resolve(null), cancelled: false };
-  clip.audio = synthesize(text, voiceFor(voiceKey).id, () => clip.cancelled);
+  const timing: SpeechTiming = { received: receivedAt, cleaned: Date.now() };
+  const clip: Clip = { parts: [], cancelled: false, timing };
+  // A message dropped before a part's turn skips the engine for that part
+  clip.parts = speechParts(text).map((part, i) => synthesize(part, voiceFor(voiceKey).key, () => clip.cancelled, i === 0 ? timing : undefined));
+  timing.parts = clip.parts.length;
   cancel(s.queue.push(clip));
   void pump(client, player.guildId).catch((err) => logError('tts', err));
 }
 
-/** Plays the next clip when nothing is being read. */
+/** Reads the next message when nothing is being read. */
 async function pump(client: Client, guildId: string): Promise<void> {
   const s = guilds.get(guildId);
-  if (!s || s.playing) return;
-  const next = s.queue.next(Date.now(), cancel);
-  if (!next) return;
-  s.playing = true;
+  if (!s || s.busy) return;
+  const clip = s.queue.next(Date.now(), cancel);
+  if (!clip) return;
+  s.busy = true;
+  s.current = clip;
   try {
-    const wav = await next.audio;
+    await handOver(client, guildId, s, clip);
+  } finally {
+    if (s.current === clip) s.current = null;
+    // Nothing reached Lavalink, or it all played while later parts were made: on to the next message
+    if (s.idle && s.busy) {
+      s.busy = false;
+      void pump(client, guildId).catch((err) => logError('tts', err));
+    }
+  }
+}
+
+/**
+ * Hands a message's parts to Lavalink in order, each as soon as its audio is ready: the first plays at
+ * once, the rest queue behind it. When a part isn't ready in time, the next one starts from quiet.
+ */
+async function handOver(client: Client, guildId: string, s: GuildTts, clip: Clip): Promise<void> {
+  for (let i = 0; i < clip.parts.length; i++) {
+    const wav = await clip.parts[i];
     const player = lavalink()?.getPlayer(guildId);
-    if (!player || modeOf(player) !== 'tts') {
-      s.playing = false;
-      return;
-    }
+    if (clip.cancelled || !player || modeOf(player) !== 'tts') return;
     if (!wav) {
-      if (!next.cancelled) noteDown(client, player, s);
-      s.playing = false;
-      return pump(client, guildId);
+      noteDown(client, player, s);
+      continue;
     }
-    const clip = storeClip(wav);
-    const res = await player.search({ query: clip.url }, client.user ?? undefined);
+    const last = i === clip.parts.length - 1;
+    const stored = storeClip(padWav(wav, s.idle ? ttsRules.leadMs : 0, last ? ttsRules.tailMs : 0));
+    const res = await player.search({ query: stored.url }, client.user ?? undefined);
     const track = res.tracks[0] as Track | undefined;
-    if (!track || modeOf(player) !== 'tts') {
-      forgetClip(clip.id);
-      s.playing = false;
+    if (!track || clip.cancelled || modeOf(player) !== 'tts') {
+      forgetClip(stored.id);
       if (!track) logError('tts', new Error(`Lavalink couldn't load a clip (${res.loadType})`));
-      return pump(client, guildId);
+      if (clip.cancelled || modeOf(player) !== 'tts') return;
+      continue;
     }
     track.userData = { tts: 1 };
+    if (i === 0) {
+      clip.timing.loaded = Date.now();
+      // Parts that never started (dropped by /play) aren't removed at trackStart
+      if (timings.size > 200) timings.clear();
+      timings.set(stored.id, clip.timing);
+    }
+    s.idle = false;
     await player.queue.add(track);
     if (!player.playing) await player.play();
-  } catch (err) {
-    s.playing = false;
-    throw err;
   }
 }
 
@@ -241,12 +280,24 @@ export function attachTts(client: Client): void {
     if (modeOf(player) !== 'tts') return;
     clearEmptyQueueTimer(player);
     const s = stateOf(player.guildId);
-    s.playing = false;
+    s.idle = true;
+    // A later part is still being made: it starts when ready (handOver)
+    if (s.current) return;
+    s.busy = false;
     void pump(client, player.guildId).catch((err) => logError('tts', err));
+  });
+  // How long the first part of a message took to start (no text; docs/TTS.md, "Speed")
+  manager.on('trackStart', (_player, track) => {
+    const id = isTtsTrack(track) ? clipIdOf(track?.info.uri) : null;
+    const t = id ? timings.get(id) : undefined;
+    if (!id || !t) return;
+    timings.delete(id);
+    logInfo('tts', describeTiming(t, Date.now()));
   });
   manager.on('playerDestroy', (player) => {
     const s = guilds.get(player.guildId);
     s?.queue.clear().forEach(cancel);
+    cancel(s?.current ?? null);
     if (s) void retirePanel(client, player.guildId, player, 'Left the voice channel.');
     guilds.delete(player.guildId);
     lastSpeaker.delete(player.guildId);
@@ -267,6 +318,7 @@ function namesIn(message: Message<true>): Names {
  * message is kept unless it's read.
  */
 export async function onTtsMessage(client: Client, message: Message): Promise<void> {
+  const receivedAt = Date.now();
   if (!messageContent || !message.inGuild() || message.author.bot || message.system || message.webhookId) return;
   const player = lavalink()?.getPlayer(message.guildId);
   if (!player?.connected || !player.voiceChannelId || modeOf(player) !== 'tts') return;
@@ -279,16 +331,16 @@ export async function onTtsMessage(client: Client, message: Message): Promise<vo
   const text = cleanText(message.content, namesIn(message), { filter: settings.badWordFilter });
   if (!text) return;
   const name = message.member?.displayName ?? message.author.displayName;
-  speak(client, player, withSpeaker(lastSpeaker, message.guildId, message.author.id, name, text), prefs.voice);
+  speak(client, player, withSpeaker(lastSpeaker, message.guildId, message.author.id, name, text), prefs.voice, receivedAt);
 }
 
 /** /tts say: the same cleaning, speaker name and limits as chat. */
-export async function sayFor(client: Client, player: Player, userId: string, name: string, raw: string, names?: Names): Promise<'ok' | 'limited' | 'empty'> {
+export async function sayFor(client: Client, player: Player, userId: string, name: string, raw: string, names?: Names, receivedAt = Date.now()): Promise<'ok' | 'limited' | 'empty'> {
   const settings = await ttsSettings(player.guildId);
   if (!limiter.allow(`${player.guildId}:${userId}`)) return 'limited';
   const text = cleanText(raw, names, { filter: settings.badWordFilter });
   if (!text) return 'empty';
   const prefs = await prefsOf(userId);
-  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, name, text), prefs.voice);
+  speak(client, player, withSpeaker(lastSpeaker, player.guildId, userId, name, text), prefs.voice, receivedAt);
   return 'ok';
 }

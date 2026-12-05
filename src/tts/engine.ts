@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { env } from '../config/env';
 import { ttsRules } from '../content/tts';
@@ -18,29 +18,107 @@ const clips = new Map<string, { wav: Buffer; timer: NodeJS.Timeout }>();
 const synthLimit = new Limiter(ttsRules.maxSynthesizing);
 
 /**
- * Speech for the text as WAV, or null when the speech container is down or too slow (the reason is logged without the
- * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use the engine.
+ * Recent short phrases ("lol", "oct said, hi"), keyed by a hash of voice and text, oldest first. In
+ * memory only (gone on restart) and never logged; a hit skips the engine.
  */
-export async function synthesize(text: string, voiceId: string, cancelled: () => boolean = () => false): Promise<Buffer | null> {
+const cache = new Map<string, Buffer>();
+
+/** When each stage of a message's first part happened (ms timestamps), for the timing log. No text. */
+export interface SpeechTiming {
+  received: number;
+  cleaned: number;
+  engineStart?: number;
+  audioReady?: number;
+  /** The engine's own breakdown (its x-tts-timing header), or "cached". */
+  engine?: string;
+  loaded?: number;
+  parts?: number;
+}
+
+/** One log line: how long each stage took until the first part started playing at `started`. */
+export function describeTiming(t: SpeechTiming, started: number): string {
+  const ms = (a?: number, b?: number) => (a !== undefined && b !== undefined ? `${b - a}` : '?');
+  return `first audio after ${started - t.received} ms: clean ${ms(t.received, t.cleaned)} · queue ${ms(t.cleaned, t.engineStart)} · engine ${ms(t.engineStart, t.audioReady)} (${t.engine ?? '?'}) · load ${ms(t.audioReady, t.loaded)} · start ${ms(t.loaded, started)} · ${t.parts ?? 1} part(s)`;
+}
+
+/**
+ * Speech for the text as WAV, or null when the speech container is down or too slow (the reason is logged without the
+ * text). `cancelled` is checked once its turn comes, so clips dropped while waiting never use the engine. `timing`, when
+ * given, gets the engine's start and end.
+ */
+export async function synthesize(text: string, voiceKey: string, cancelled: () => boolean = () => false, timing?: SpeechTiming): Promise<Buffer | null> {
+  const key = createHash('sha256').update(`${voiceKey}\n${text}`).digest('base64');
+  const cacheable = ttsRules.cacheEntries > 0 && text.length <= ttsRules.cacheChars;
+  const hit = cacheable ? cache.get(key) : undefined;
+  if (hit) {
+    // Most recently used goes last
+    cache.delete(key);
+    cache.set(key, hit);
+    if (timing) {
+      timing.engineStart = timing.audioReady = Date.now();
+      timing.engine = 'cached';
+    }
+    return hit;
+  }
   return synthLimit.run(async () => {
     if (cancelled()) return null;
+    if (timing) timing.engineStart = Date.now();
     try {
       const res = await fetch(`${env.TTS_ENGINE_URL}/synthesize`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text, voice: voiceId }),
-        signal: AbortSignal.timeout(ttsRules.synthTimeoutMs),
+        body: JSON.stringify({ text, voice: voiceKey }),
+        signal: AbortSignal.timeout(ttsRules.synthTimeoutMs + text.length * ttsRules.synthMsPerChar),
       });
       if (!res.ok) {
         logInfo('tts', `the speech engine answered ${res.status}`);
         return null;
       }
-      return Buffer.from(await res.arrayBuffer());
+      const wav = Buffer.from(await res.arrayBuffer());
+      if (timing) {
+        timing.audioReady = Date.now();
+        timing.engine = res.headers.get('x-tts-timing') ?? undefined;
+      }
+      if (cacheable) {
+        cache.set(key, wav);
+        if (cache.size > ttsRules.cacheEntries) cache.delete(cache.keys().next().value!);
+      }
+      return wav;
     } catch (err) {
       logInfo('tts', `the speech engine is unreachable (${(err as Error).name})`);
       return null;
     }
   });
+}
+
+/**
+ * The WAV with silence added before and after the speech (16-bit PCM from the speech container). Silence
+ * goes before a part that starts from quiet, since Discord drops the first moment of audio after silence,
+ * and after a message's last part, so its last word isn't clipped.
+ */
+export function padWav(wav: Buffer, leadMs: number, tailMs: number): Buffer {
+  if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') return wav;
+  let rate = 0;
+  let align = 2;
+  for (let at = 12; at + 8 <= wav.length; ) {
+    const id = wav.toString('ascii', at, at + 4);
+    const size = wav.readUInt32LE(at + 4);
+    if (id === 'fmt ') {
+      rate = wav.readUInt32LE(at + 12);
+      align = wav.readUInt16LE(at + 20);
+    } else if (id === 'data' && rate) {
+      const silence = (ms: number) => Buffer.alloc(Math.round((rate * ms) / 1000) * align);
+      const lead = silence(leadMs);
+      const tail = silence(tailMs);
+      const head = Buffer.from(wav.subarray(0, at + 8));
+      const total = size + lead.length + tail.length;
+      head.writeUInt32LE(total, at + 4);
+      head.writeUInt32LE(head.length - 8 + total, 4);
+      return Buffer.concat([head, lead, wav.subarray(at + 8, at + 8 + size), tail]);
+    }
+    at += 8 + size + (size % 2);
+  }
+  return wav;
 }
 
 /** Keeps a clip for Lavalink to fetch; returns its URL. Forgotten when played (forgetClip) or after the TTL. */

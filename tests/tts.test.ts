@@ -25,11 +25,11 @@ vi.mock('../src/tts/engine', () => ({
     world.spoken.push({ text, voice, cancelled });
     return world.hang ? new Promise(() => undefined) : Promise.resolve(null); // never reaches Lavalink in these tests
   }),
-  storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(),
+  storeClip: vi.fn(), forgetClip: vi.fn(), clipIdOf: vi.fn(), describeTiming: vi.fn(),
 }));
 
 import { buildIntents, fetchAppFlags, hasMessageContent } from '../src/framework/intents';
-import { cleanText, cut, filterBadWords, shouldSkip, speakableName, squeezeRepeats, withSpeaker } from '../src/tts/text';
+import { cleanText, cut, filterBadWords, shouldSkip, speakableName, speechParts, squeezeRepeats, withSpeaker } from '../src/tts/text';
 import { ClipQueue, Limiter, UserLimiter } from '../src/tts/queue';
 import { invalidateTtsPrefs, invalidateTtsSettings, onTtsMessage, readsFrom, setMessageContentAvailable } from '../src/tts/mode';
 import { isTtsTrack, modeOf, setMode } from '../src/tts/state';
@@ -192,6 +192,28 @@ describe('modes and the /leave rule', () => {
   });
 });
 
+describe('speech parts', () => {
+  it('keeps a short message whole, with the speaker name', () => {
+    expect(speechParts('oct said, The purple kettle sang softly while seven turtles waited outside.')).toEqual(['oct said, The purple kettle sang softly while seven turtles waited outside.']);
+    expect(speechParts('hi')).toEqual(['hi']);
+  });
+
+  it('starts with a short part, cut after a sentence or a comma', () => {
+    const long = 'oct said, Yesterday the tiny robot baker rolled across the market square, offering warm cinnamon bread to every pigeon it met, and when the rain finally arrived it opened a bright yellow umbrella. Then it went home.';
+    const parts = speechParts(long);
+    expect(parts[0]).toBe('oct said, Yesterday the tiny robot baker rolled across the market square,');
+    expect(parts.join(' ')).toBe(long);
+    for (const p of parts.slice(1)) expect(p.length).toBeLessThanOrEqual(160);
+  });
+
+  it('cuts a long clause with no punctuation at a word', () => {
+    const words = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ');
+    const parts = speechParts(words);
+    expect(parts[0]!.length).toBeLessThanOrEqual(80);
+    expect(parts.join(' ')).toBe(words);
+  });
+});
+
 describe('automatic TTS only reads what it should', () => {
   const data = new Map<string, unknown>();
   const player = { connected: true, voiceChannelId: 'vc', guildId: 'g', textChannelId: 't', getData: (k: string) => data.get(k), setData: (k: string, v: unknown) => data.set(k, v) };
@@ -292,5 +314,12 @@ describe('automatic TTS only reads what it should', () => {
     world.settings = { tts: { enabled: true, channelIds: [], badWordFilter: true } };
     invalidateTtsSettings('g');
     expect(await read(msg('oh shit', { author: 'filtered' }))).toEqual(['Oct said, oh beep']);
+  });
+
+  it('a long message goes to the engine in parts, in order', async () => {
+    const text = 'The purple kettle sang softly while seven turtles waited outside the old bakery. Then the rain came, and everyone went home.';
+    const spoken = await read(msg(text, { author: 'parts' }));
+    expect(spoken.length).toBeGreaterThan(1);
+    expect(spoken.join(' ')).toBe(`Oct said, ${text}`);
   });
 });

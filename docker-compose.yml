@@ -82,6 +82,9 @@ services:
   tts-engine:
     build: ./tts-engine
     restart: unless-stopped
+    # kokoro (default, more natural) or piper (much faster on this CPU): docs/TTS.md, "Speed"
+    environment:
+      TTS_ENGINE: ${TTS_ENGINE:-kokoro}
     networks: [tts]
     cpus: "1.0"
     mem_limit: 768m

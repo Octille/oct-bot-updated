@@ -11,12 +11,35 @@ export const ttsRules = {
   maxWaitMs: 20_000,
   /** The speaker's name is said again after this much quiet. */
   speakerResetMs: 30_000,
-  /** Clips synthesized at once, across all servers (the speech container shares the VM's CPU). */
-  maxSynthesizing: 2,
+  /**
+   * Speech is made and played in parts (sentences, long ones cut at a comma), so the bot starts talking
+   * once the first part is ready. The first part is short: it decides how soon that is.
+   */
+  firstPartChars: 80,
+  partChars: 160,
+  /**
+   * Parts synthesized at once, across all servers. One: the speech container makes one at a time anyway,
+   * and waiting here (in order) keeps a message's parts in order.
+   */
+  maxSynthesizing: 1,
+  /**
+   * Short phrases (up to cacheChars) are kept in memory, the most recent cacheEntries of them, and said
+   * again without the engine. Off (0) until the privacy policy mentions it: it says message text is
+   * discarded straight after it's spoken.
+   */
+  cacheChars: 60,
+  cacheEntries: 0,
   /** A synthesized clip is kept in memory at most this long (normally until it finished playing). */
   clipTtlMs: 60_000,
-  /** The speech container must answer within this time, or the message is skipped. */
-  synthTimeoutMs: 10_000,
+  /**
+   * The speech container must answer within synthTimeoutMs plus synthMsPerChar for each character, or
+   * the part is skipped (Kokoro on the VM takes about 80 ms a character).
+   */
+  synthTimeoutMs: 5_000,
+  synthMsPerChar: 150,
+  /** Silence before speech that starts from quiet (Discord drops the first moment of audio after silence), and after a message's last part. */
+  leadMs: 350,
+  tailMs: 250,
   /** At most one "TTS unavailable" note per server this often. */
   downNoteMs: 10 * 60_000,
   /** Channels an admin can pick for TTS (instead of the default: the voice chat and the /join channel). */
@@ -24,13 +47,13 @@ export const ttsRules = {
 } as const;
 
 /**
- * The voices players can pick: Kokoro-82M voices (Apache 2.0, licence notes in docs/TTS.md). `id` is
- * the Kokoro voice name; British voices (b…) are read with British pronunciation.
+ * The voices players can pick. The speech container maps each key to its engine's voice (Kokoro or
+ * Piper, tts-engine/server.py; licence notes in docs/TTS.md).
  */
 export const TTS_VOICES = [
-  { key: 'female', label: 'Female (US)', id: 'af_heart' },
-  { key: 'male', label: 'Male (US)', id: 'am_michael' },
-  { key: 'british', label: 'British', id: 'bf_emma' },
+  { key: 'female', label: 'Female (US)' },
+  { key: 'male', label: 'Male (US)' },
+  { key: 'british', label: 'British' },
 ] as const;
 export type TtsVoiceKey = (typeof TTS_VOICES)[number]['key'];
 export const DEFAULT_VOICE: TtsVoiceKey = 'female';

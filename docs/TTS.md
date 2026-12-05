@@ -101,11 +101,39 @@ A message is read aloud only if **all** of these hold. Otherwise its content is 
 | Privacy | Text goes to a third party | Text never leaves the VM | **Text never leaves the VM** | Text goes to Google |
 | VM load | None | ~290 MB; ~0.3 s a sentence | ~480 MB; ~1 s for a typical message on 1 CPU (int8 model) | None |
 
-**Chosen: Kokoro-82M** ([hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) 0.6.1, int8 model. Measured on a laptop with the container capped at 1 CPU: about 1 s for a ~50-character message, about 2.5 s for ~180 characters (10.8 s of audio); about twice that at 0.5 CPU, a rough stand-in for the e2-medium. Clips are made while the previous one plays, so only the first message in a burst waits. onnxruntime must use as many threads as the container has CPUs (`THREADS`, default 1); with the default (one per host core), the 1-CPU cap made it 15–60 s per message.
+**Chosen: Kokoro-82M** (Piper can be switched back on for speed, see below) ([hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0) through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) 0.6.1, int8 model. Measured on a laptop with the container capped at 1 CPU: about 1 s for a ~50-character message, about 2.5 s for ~180 characters (10.8 s of audio); about twice that at 0.5 CPU, a rough stand-in for the e2-medium. Clips are made while the previous one plays, so only the first message in a burst waits. onnxruntime must use as many threads as the container has CPUs (`THREADS`, default 1); with the default (one per host core), the 1-CPU cap made it 15–60 s per message.
+
+**Engine switch:** `TTS_ENGINE` in `.env` (`kokoro`, the default, or `piper`) picks the one engine the container loads; both are in the image. The bot sends the voice key (`female`, `male`, `british`) and the container maps it:
+
+| Key | Kokoro | Piper (medium; dataset licence) |
+|---|---|---|
+| female | `af_heart` | `en_US-ljspeech-medium` (public domain) |
+| male | `am_michael` | `en_US-joe-medium` (CC0) |
+| british | `bf_emma` | `en_GB-cori-medium` (CC BY 4.0, Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA: Bakhturina, Lavrukhin, Ginsburg and Zhang, https://www.openslr.org/109/) |
+
+Piper models are MIT ([rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), pinned revision in `tts-engine/Dockerfile`); Piper itself is GPL-3.0 and runs unmodified as a separate service. Rejected for non-commercial or unclear dataset licences: lessac (Blizzard research licence), ryan, hfc_female/male (CC BY-NC-SA), semaine, alan, amy, jenny_dioco.
+
+**Speed (measured on the VM, 2026-12-04, 1 CPU, made-up sentences, synthesis only):**
+
+| | ~10 words (4.5 s of audio) | ~40 words (~15 s of audio) |
+|---|---|---|
+| Kokoro int8 (in use) | 6.2 s | 17–22 s |
+| Kokoro int8, 2 threads | 6.2 s (no gain: the e2-medium is shared-core) | 33–44 s |
+| Kokoro fp32 | 12.6 s | not run |
+| Piper medium (lessac, ljspeech, cori) | 0.6–0.7 s | about 4 s (measured with lessac-medium, same size) |
+| Piper high (ljspeech, cori) | 5–10 s | 28–33 s |
+
+Everything else is small: text cleaning ~1 ms, phonemizing ~1 ms, loudness ~5 ms, WAV ~1 ms, Lavalink loading a clip ~12 ms. The laptop measurements above (Apple Silicon) were several times faster than this Xeon (AVX2, no VNNI). Every message logs `[tts] first audio after … ms` with each stage's time (no text).
+
+**Speaking sooner:**
+- Messages are cut into parts (sentences; a long one at a comma, or at a word), the first at most 80 characters. Every part goes to the engine straight away, one at a time and in order; the first part plays as soon as it's ready, and each later part joins Lavalink's queue as soon as it's ready, so it follows without a gap.
+- The engine returns speech only. The bot adds 0.35 s of silence before a part that starts from quiet (Discord drops the first moment of audio after silence, which cut off the first word) and 0.25 s after a message's last part.
+- The engine warms each voice up at startup (the first synthesis is slow), and the timeout grows with the part's length (5 s + 150 ms a character), since Kokoro on the VM takes about 80 ms a character.
+- A cache of short phrases (`ttsRules.cacheEntries`) is built but off: the privacy policy says text is discarded straight after it's spoken.
 
 **Audio path:**
-1. The bot POSTs `{text, voice}` to `tts-engine:5000/synthesize`, our own minimal server (`tts-engine/server.py`). It logs nothing per request, keeps nothing, and onnxruntime telemetry is off. Every clip gets 0.35 s of silence before and 0.25 s after: Discord drops the first moment of audio after silence, which cut off the first word. The container runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM.
-2. The returned WAV is held in memory under a random one-time ID.
+1. The bot POSTs `{text, voice}` to `tts-engine:5000/synthesize`, our own minimal server (`tts-engine/server.py`). It logs nothing per request, keeps nothing, and onnxruntime telemetry is off. Its `x-tts-timing` header has the stage durations, never text. The container runs on an internal Docker network with no internet access, capped at 1 CPU and 768 MB of RAM.
+2. The returned WAV, with its silence added, is held in memory under a random one-time ID.
 3. A small HTTP server inside the bot (internal network only) serves it at `TTS_AUDIO_URL/<id>.wav`.
 4. Lavalink plays that URL. The clip is deleted once it has played, or after 60 s at most.
 

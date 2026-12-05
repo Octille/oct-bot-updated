@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { padWav } from '../src/tts/engine';
+
+/** A 16-bit mono WAV at `rate`, holding `samples`. */
+function wav(rate: number, samples: number[]): Buffer {
+  const data = Buffer.alloc(samples.length * 2);
+  samples.forEach((s, i) => data.writeInt16LE(s, i * 2));
+  const head = Buffer.alloc(44);
+  head.write('RIFF', 0, 'ascii');
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write('WAVEfmt ', 8, 'ascii');
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write('data', 36, 'ascii');
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+
+describe('padWav', () => {
+  it('adds silence before and after the speech, with correct sizes', () => {
+    const out = padWav(wav(1000, [100, -100]), 3, 2);
+    expect(out.readUInt32LE(40)).toBe((3 + 2 + 2) * 2);
+    expect(out.readUInt32LE(4)).toBe(out.length - 8);
+    const samples = Array.from({ length: 7 }, (_, i) => out.readInt16LE(44 + i * 2));
+    expect(samples).toEqual([0, 0, 0, 100, -100, 0, 0]);
+  });
+
+  it('leaves the WAV alone without padding, and anything that is not a WAV', () => {
+    const w = wav(24000, [1, 2, 3]);
+    expect(padWav(w, 0, 0).equals(w)).toBe(true);
+    const junk = Buffer.from('not a wav file at all, just some text here.....');
+    expect(padWav(junk, 100, 100)).toBe(junk);
+  });
+});

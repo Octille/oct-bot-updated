@@ -76,6 +76,7 @@ export default defineCommand({
     }
 
     // say
+    const receivedAt = Date.now();
     if (player?.connected && modeOf(player) !== 'tts') throw new UserError("I'm playing music. Use `/tts on` to switch to TTS mode first.");
     if (player?.connected && member.voice.channelId !== player.voiceChannelId) throw new UserError(`Join <#${player.voiceChannelId}> to use TTS.`);
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -84,7 +85,7 @@ export default defineCommand({
       user: (id) => interaction.guild!.members.cache.get(id)?.displayName ?? client.users.cache.get(id)?.displayName ?? null,
       role: (id) => interaction.guild!.roles.cache.get(id)?.name ?? null,
       channel: (id) => interaction.guild!.channels.cache.get(id)?.name ?? null,
-    });
+    }, receivedAt);
     if (result === 'limited') throw new UserError('Slow down a little: at most 3 messages every 10 seconds are read.');
     if (result === 'empty') throw new UserError("There's nothing to say in that (links, code and emoji aren't read).");
     return reply(`${icon('success')} Saying it now.`);
