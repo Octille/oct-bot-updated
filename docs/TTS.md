@@ -117,18 +117,20 @@ Piper models are MIT ([rhasspy/piper-voices](https://huggingface.co/rhasspy/pipe
 
 | | ~10 words (4.5 s of audio) | ~40 words (~15 s of audio) |
 |---|---|---|
-| Kokoro int8 (in use) | 6.2 s | 17–22 s |
+| Kokoro int8 (in use) | 6.2 s | 17–22 s whole; in parts, the first part 6.4 s (13.4 s when throttled) |
 | Kokoro int8, 2 threads | 6.2 s (no gain: the e2-medium is shared-core) | 33–44 s |
 | Kokoro fp32 | 12.6 s | not run |
-| Piper medium (lessac, ljspeech, cori) | 0.6–0.7 s | about 4 s (measured with lessac-medium, same size) |
+| Piper medium (lessac, ljspeech, cori) | 0.6–0.7 s | about 2 s (in parts: first part 0.65–0.7 s, the rest about 1.1 s later) |
 | Piper high (ljspeech, cori) | 5–10 s | 28–33 s |
+
+The e2-medium is shared-core: after a few minutes of steady synthesis its CPU was throttled to about half (Kokoro 6.3 s became 13.4 s). Lavalink shares that CPU, so Kokoro's long bursts are the real risk to music; Piper's are short.
 
 Everything else is small: text cleaning ~1 ms, phonemizing ~1 ms, loudness ~5 ms, WAV ~1 ms, Lavalink loading a clip ~12 ms. The laptop measurements above (Apple Silicon) were several times faster than this Xeon (AVX2, no VNNI). Every message logs `[tts] first audio after … ms` with each stage's time (no text).
 
 **Speaking sooner:**
 - Messages are cut into parts (sentences; a long one at a comma, or at a word), the first at most 80 characters. Every part goes to the engine straight away, one at a time and in order; the first part plays as soon as it's ready, and each later part joins Lavalink's queue as soon as it's ready, so it follows without a gap.
 - The engine returns speech only. The bot adds 0.35 s of silence before a part that starts from quiet (Discord drops the first moment of audio after silence, which cut off the first word) and 0.25 s after a message's last part.
-- The engine warms each voice up at startup (the first synthesis is slow), and the timeout grows with the part's length (5 s + 150 ms a character), since Kokoro on the VM takes about 80 ms a character.
+- The engine warms each voice up at startup (the first synthesis is slow), and the timeout grows with the part's length (5 s + 300 ms a character), since Kokoro on the VM takes about 85 ms a character, and about 180 ms when the shared CPU is throttled.
 - A cache of short phrases (`ttsRules.cacheEntries`) is built but off: the privacy policy says text is discarded straight after it's spoken.
 
 **Audio path:**

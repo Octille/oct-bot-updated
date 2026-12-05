@@ -33,10 +33,11 @@ export const ttsRules = {
   clipTtlMs: 60_000,
   /**
    * The speech container must answer within synthTimeoutMs plus synthMsPerChar for each character, or
-   * the part is skipped (Kokoro on the VM takes about 80 ms a character).
+   * the part is skipped (Kokoro on the VM takes about 85 ms a character, about 180 when the shared CPU is
+   * throttled; an aborted request still keeps the engine busy, so this is generous).
    */
   synthTimeoutMs: 5_000,
-  synthMsPerChar: 150,
+  synthMsPerChar: 300,
   /** Silence before speech that starts from quiet (Discord drops the first moment of audio after silence), and after a message's last part. */
   leadMs: 350,
   tailMs: 250,
