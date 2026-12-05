@@ -206,17 +206,25 @@ export function clipIdOf(url: string | null | undefined): string | null {
 }
 
 /**
- * The built-in default voice follows the speech container's (TTS_ENGINE: the robot voice for espeak, Cori
- * for piper): asked at startup and every 10 minutes; content/ttsVoices.ts keeps the last answer.
+ * The built-in default voice follows the speech container's (TTS_ENGINE: Google's US English for
+ * google_translate, the robot voice for espeak, Cori for piper): asked at startup (every 15 s until it
+ * answers) and every 10 minutes; content/ttsVoices.ts keeps the last answer.
  */
 export function watchEngineDefault(): void {
-  const ask = () =>
-    fetch(`${env.TTS_ENGINE_URL}/voices`, { signal: AbortSignal.timeout(5_000) })
-      .then((r) => r.json() as Promise<{ default?: string }>)
-      .then((v) => v.default && setBuiltInVoice(v.default))
-      .catch(() => undefined);
-  void ask();
-  setInterval(ask, 10 * 60_000).unref();
+  const ask = async (): Promise<boolean> => {
+    try {
+      const v = (await (await fetch(`${env.TTS_ENGINE_URL}/voices`, { signal: AbortSignal.timeout(5_000) })).json()) as { default?: string };
+      if (v.default) setBuiltInVoice(v.default);
+      return !!v.default;
+    } catch {
+      return false;
+    }
+  };
+  // Until the speech container first answers (it may still be starting), every 15 s; then every 10 minutes
+  const first = setInterval(() => void ask().then((ok) => ok && clearInterval(first)), 15_000);
+  first.unref();
+  void ask().then((ok) => ok && clearInterval(first));
+  setInterval(() => void ask(), 10 * 60_000).unref();
 }
 
 let server: Server | null = null;
