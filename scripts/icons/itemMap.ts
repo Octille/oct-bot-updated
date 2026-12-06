@@ -143,7 +143,7 @@ export const ITEM_ART: Record<string, ArtEntry> = {
   mat_ore: { icon: 'stone-pile' }, mat_ore_f: { icon: 'stone-pile' }, mat_ore_x: { icon: 'stone-pile' },
   mat_crystal: { icon: 'diamond-hard' }, mat_crystal_f: { icon: 'diamond-hard' }, mat_crystal_x: { icon: 'diamond-hard' },
   mat_scales: { icon: 'fish-scales' }, mat_scales_f: { icon: 'fish-scales' }, mat_scales_x: { icon: 'fish-scales' },
-  mat_shells: { icon: 'triple-shells' }, mat_shells_f: { icon: 'triple-shells' }, mat_shells_x: { icon: 'triple-shells' },
+  mat_shells: { icon: 'opening-shell' }, mat_shells_f: { icon: 'opening-shell' }, mat_shells_x: { icon: 'opening-shell' },
   mat_hide: { icon: 'animal-hide' }, mat_hide_f: { icon: 'animal-hide' }, mat_hide_x: { icon: 'animal-hide' },
   mat_bone: { icon: 'crossed-bones' }, mat_bone_f: { icon: 'crossed-bones' }, mat_bone_x: { icon: 'crossed-bones' },
   mat_clay: { icon: 'brick-pile' }, mat_clay_f: { icon: 'brick-pile' }, mat_clay_x: { icon: 'brick-pile' },
