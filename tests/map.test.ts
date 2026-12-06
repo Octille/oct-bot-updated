@@ -22,7 +22,7 @@ describe('/map (Oct\'s Island card)', () => {
     // No list of every locked area: one "Next" line per region only
     expect(text).not.toMatch(/Abyss|Void Rift|Badlands|Sunken City/);
     // Level and tool together read as one bracket
-    const both = render('map', ctx({ skills: { mine: 25 * 29 ** 2 }, tools: { pickaxe: { id: 'pick_iron' } } })).embeds[1]!.toJSON().description!;
+    const both = render('map', ctx({ skills: { mine: 25 * 19 ** 2 }, tools: { pickaxe: { id: 'pick_iron' } } })).embeds[1]!.toJSON().description!;
     expect(both).toMatch(/Next: Magma Depths \(Mining 30 and a Gold Pickaxe\)/);
     expect(out.components.length).toBeLessThanOrEqual(5);
   });
