@@ -118,19 +118,19 @@ function gardenCard(): Canvas {
   // 2. Leafy (past 60%): the crop's 12×12 icon in the corner, water badge, progress bar
   nine(x, bed, col(1), y1, BW, BH);
   drawSprite(x, S('garden/leafy'), mid(1) - 16, y1 + 4);
-  drawSprite(x, S('mini/carrot'), col(1) + 4, y1 + 4);
+  drawSprite(x, S('mini/crop_carrot'), col(1) + 4, y1 + 4);
   drawSprite(x, S('ui/drop'), col(1) + BW - 13, y1 + 4);
   bar(col(1) + 7, y1 + BH - 9, BW - 14, 0.78);
-  label(mid(1), [['CARROT', 'e'], ['7M', 'N']]);
+  label(mid(1), [['CARROT', 'e'], ['7M', 'Q']]);
   // 3. Just planted
   nine(x, bed, col(2), y1, BW, BH);
   drawSprite(x, S('garden/seed'), mid(2) - 16, y1 + 4);
   bar(col(2) + 7, y1 + BH - 9, BW - 14, 0.1);
-  label(mid(2), [['GARLIC', 'e'], ['54M', 'N']]);
+  label(mid(2), [['GARLIC', 'e'], ['54M', 'Q']]);
   // 4. Only the next bed to unlock, with "+2 more later" right under it
   nine(x, S('ui/locked'), col(3), y1, BW, BH);
   centred(x, S('ui/lock'), mid(3), y1 + BH / 2);
-  label(mid(3), [['NEXT BED', 'e'], ['25,000', 'q'], ['+2 MORE', 'N'], ['LATER', 'N']]);
+  label(mid(3), [['NEXT BED', 'e'], ['25,000', 'q'], ['+2 MORE', 'Q'], ['LATER', 'Q']]);
   // 5. Tide pool, locked: one tile
   nine(x, S('ui/sea'), col(4), y1, BW, BH);
   centred(x, S('ui/lock'), mid(4), y1 + BH / 2);
@@ -185,5 +185,6 @@ y += row1H;
 x.drawImage(card, 24, y);
 writeFileSync(out, c.toBuffer('image/png'));
 // The card alone (for testing in Discord)
-if (process.env.CARD_OUT) writeFileSync(process.env.CARD_OUT, card.toBuffer('image/png'));
+// Discord shows embed images at ~400-800 px: 2× keeps every pixel sharp there
+if (process.env.CARD_OUT) writeFileSync(process.env.CARD_OUT, upscale(gardenCard(), Number(process.env.CARD_SCALE ?? 2)).toBuffer('image/png'));
 console.log('ok', W, H);
