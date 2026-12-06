@@ -284,14 +284,15 @@ def fish_crab():
 @fish
 def fish_jellyfish():
     s = Sprite()
-    # Wavy trailing tentacles, frilly arms in the middle, a scalloped bell
-    for i, x0 in enumerate((6, 10, 22, 26)):
-        s.stroke(f't{i}', [(x0, 15), (x0 + (2 if i < 2 else -2), 21), (x0, 26), (x0 + (2 if i < 2 else -2), 31)], 1.3, 0.7); s.ramp(f't{i}', 'q', 'q', 'Q')
-    s.stroke('arm', [(13, 15), (12, 21), (14, 25), (12, 29)], 2.4, 1.2).stroke('arm', [(19, 15), (20, 21), (18, 25), (20, 29)], 2.4, 1.2)
+    # The bell first; tentacles and arms start inside its rim (no gap) and flow down from it
     s.ell('bell', 16, 11, 12, 9.5).clear(lambda x, y: y > 15.5 and s.own[int(y)][int(x)] == 'bell')
+    for i, x0 in enumerate((7, 11, 21, 25)):
+        s.stroke(f't{i}', [(x0, 13), (x0 + (2 if i < 2 else -2), 20), (x0, 25), (x0 + (2 if i < 2 else -2), 31)], 1.3, 0.7); s.ramp(f't{i}', 'q', 'q', 'Q')
+    s.stroke('arm', [(13, 13), (12, 21), (14, 25), (12, 29)], 2.4, 1.2).stroke('arm', [(19, 13), (20, 21), (18, 25), (20, 29)], 2.4, 1.2)
     s.ramp('arm', 'P', 'q', 'Q').ramp('bell', 'P', 'q', 'Q').render()
+    for x, y in s.where('bell'):
+        if y == 15: s.g[y][x] = 'P'            # rim line, tentacles cross it
     s.on('bell', 'e', [(9, 6), (10, 5), (8, 7), (11, 5)])
-    s.on('bell', 'P', [(x, 15) for x in range(5, 28, 3)])
     s.on('bell', 'Q', [(7, 9), (7, 10), (8, 8), (9, 7), (12, 5), (13, 5)])
     return s.outline()
 
@@ -340,15 +341,16 @@ def fish_nautilus():
 @fish
 def fish_gulper():
     s = Sprite()
-    s.stroke('tail', [(17, 16), (24, 20), (28, 15), (30, 9)], 1.8, 0.6)
-    s.ell('jaw', 9, 16, 8, 7.5)
+    # A huge mouth, then a long thin whip of a body with a glowing tip
+    s.stroke('tail', [(12, 15), (18, 18), (23, 15), (27, 19), (30, 24)], 2.6, 0.6)
+    s.ell('jaw', 8, 14, 7, 6.5)
     s.ramp('tail', 'n', 'N', 'N').ramp('jaw', 'n', 'N', 'Q').render()
-    s.on('jaw', 'k', [(x, y) for x, y in s.where('jaw') if 3 < x < 13 and 14 < y < 21])
-    s.on('jaw', 'r', [(x, y) for x, y in s.where('jaw') if 5 < x < 11 and 16 < y < 19])
-    s.on('jaw', 'e', [(x, 14) for x in range(5, 13, 2)] + [(x, 21) for x in range(5, 13, 2)])
-    s.put('Y', [(12, 11)])
+    s.on('jaw', 'k', [(x, y) for x, y in s.where('jaw') if 2 < x < 11 and 12 < y < 18])
+    s.on('jaw', 'r', [(x, y) for x, y in s.where('jaw') if 4 < x < 9 and 14 < y < 17])
+    s.on('jaw', 'e', [(x, 12) for x in range(3, 11, 2)] + [(x, 17) for x in range(4, 11, 2)])
+    s.put('Y', [(9, 10)])
     s.outline()
-    s.put('a', [(30, 8), (31, 7), (29, 7)])
+    s.put('a', [(30, 25), (31, 26), (29, 26)])
     return s
 
 @fish

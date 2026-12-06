@@ -71,7 +71,20 @@ def cluster(d, m, l, edge='e', shade='P'):
     return s.outline()
 
 @gem
-def gem_quartz(): shutil.copy(os.path.join(ROOT, 'items', 'quartz.txt'), os.path.join(ROOT, 'items', 'gem_quartz.txt'))
+def gem_quartz():
+    # One tall clear point: lit left face, shaded right face, a bright edge, a small grey base
+    s = Sprite()
+    s.ell('rock', 16, 28, 11, 2.8).ramp('rock', 'n', 'N', 'N')
+    s.poly('lf', [(8, 10), (16, 2), (16, 28), (8, 27)]).ramp('lf', 'Q', 'Q', 'Q')
+    s.poly('rf', [(16, 2), (24, 10), (24, 27), (16, 28)]).ramp('rf', 'q', 'q', 'q')
+    s.render()
+    for y in range(10, 26): s.g[y][9] = 'e'
+    for y in range(4, 10): s.g[y][16] = 'e'
+    for y in range(10, 27): s.g[y][23] = 'P'
+    s.put('e', [(13, 6), (14, 5)])
+    s.outline()
+    import shutil as _sh
+    return s
 @gem
 def gem_ruby(): shutil.copy(os.path.join(ROOT, 'items', 'ruby.txt'), os.path.join(ROOT, 'items', 'gem_ruby.txt'))
 
@@ -95,11 +108,16 @@ def gem_pyrite():
     return s.outline()
 @gem
 def gem_malachite():
-    s = cabochon('g', 'G', 'l', 12, 9)
-    for y in range(32):
-        for x in range(32):
-            if s.own[y][x] == 'stone' and int(math.dist((x, y), (4, 24)) ) % 4 == 0: s.g[y][x] = 'g'
+    # An irregular flat slab with wavy light and dark green bands
+    s = Sprite()
+    s.poly('slab', [(4, 11), (12, 6), (24, 7), (29, 14), (26, 24), (15, 27), (5, 22)])
+    s.ramp('slab', 'G', 'G', 'G').render()
+    for x, y in s.where('slab'):
+        band = int((y + 2.2 * math.sin(x / 2.6)) / 2.2) % 3
+        s.g[y][x] = ('g', 'G', 'l')[band]
+    s.on('slab', 'L', [(9, 10), (10, 9), (12, 8)])
     return s.outline()
+
 @gem
 def gem_turquoise():
     s = cabochon('T', 'a', 'A', 11, 10)
@@ -107,8 +125,16 @@ def gem_turquoise():
     return s.outline()
 @gem
 def gem_azurite():
-    s = cluster('t', 'T', 'a', 'A')
-    return s
+    # A rough rounded chunk of deep blue with a few flat lit facets
+    s = Sprite()
+    for x, y, r in ((15, 17, 10), (22, 13, 6), (9, 21, 5.5), (19, 24, 6)): s.circ('c', x, y, r)
+    s.ramp('c', 't', 'T', 'a').render()
+    s.on('c', 'A', [(9, 12), (10, 11), (11, 11), (20, 9), (21, 8), (8, 18), (14, 13)])
+    for cx, cy in ((11, 15), (18, 20), (21, 12), (14, 24)):   # flat lit facets on each lump
+        s.on('c', 'a', [(cx, cy), (cx + 1, cy), (cx, cy + 1), (cx - 1, cy + 1)])
+        s.on('c', 't', [(cx + 2, cy + 2), (cx + 1, cy + 3)])
+    return s.outline()
+
 @gem
 def gem_copper():
     s = Sprite()
@@ -121,7 +147,22 @@ def gem_copper():
     return s.outline()
 
 @gem
-def gem_amethyst(): return cluster('p', 'P', 'q', 'Q')
+def gem_amethyst():
+    # Half a geode from the side: a rough rock bowl with purple crystal points standing up out of it
+    s = Sprite()
+    s.ell('bowl', 16, 19, 13.5, 10).clear(lambda x, y: y < 17)
+    s.ell('lip', 16, 18, 13.5, 3.6).ramp('lip', 'p', 'p', 'P')
+    pts = ((8, 16, 6), (12, 17, 9), (16, 16, 13), (20, 17, 9), (24, 16, 6), (10, 18, 4), (22, 18, 4), (14, 18, 6), (18, 18, 6))
+    for i, (x, base, h) in enumerate(pts):
+        s.poly(f'l{i}', [(x - 3, base + 1), (x, base - h - 1), (x, base + 1)]).ramp(f'l{i}', 'q', 'q', 'q')
+        s.poly(f'r{i}', [(x, base - h - 1), (x + 3, base + 1), (x, base + 1)]).ramp(f'r{i}', 'P', 'P', 'P')
+    s.ramp('bowl', 'n', 'N', 'N').render()
+    for i, (x, base, h) in enumerate(pts): s.put('Q', [(x - 1, base - h + 2)])
+    s.put('e', [(15, 5), (15, 6)])
+    s.on('bowl', 'n', [(x, y) for x, y in s.where('bowl') if (x * 3 + y * 7) % 11 == 0])
+    s.on('bowl', 'w', [(x, y) for x, y in s.where('bowl') if y == 19 or y == 20])
+    return s.outline()
+
 @gem
 def gem_topaz():
     s = Sprite()
