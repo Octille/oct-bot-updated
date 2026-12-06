@@ -77,11 +77,9 @@ describe('townsfolk content', () => {
 });
 
 describe('placeholders and the wishlist', () => {
-  it('/adventure is hidden from Discord and /help (Phase 3\'s name), but buttons can still open it; /map is a command again', () => {
-    expect(commands.filter((c) => c.hidden).map((c) => c.data.name).sort()).toEqual(['adventure']);
-    const help = render('help.economy', { owner: ID(9), origin: 'c', profile: { _id: ID(9), wallet: 0, bank: 0 } as unknown as Profile, userName: 'Oct' });
-    const text = JSON.stringify(help.embeds.map((e) => e.toJSON()));
-    expect(text).not.toMatch(/\/adventure\b/);
+  it('/map and /adventure are commands (nothing is hidden)', () => {
+    expect(commands.filter((c) => c.hidden).map((c) => c.data.name)).toEqual([]);
+    expect(commands.map((c) => c.data.name)).toEqual(expect.arrayContaining(['map', 'adventure']));
   });
 
   it('a wishlist item says so on the find itself; the journal section shows where, and the merchant', () => {

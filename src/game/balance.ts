@@ -109,7 +109,7 @@ export function hourly(s: Scenario, opts: { noAreas?: boolean } = {}): HourlyBre
   const areaWearMult = (skill: 'fish' | 'mine' | 'hunt' | 'dig') => areaOf(skill, tier).wear;
 
   const work = workPerShift(s.job, s.shifts) * perHour(cooldowns.work);
-  // Gathering pays GATHER_PAY (96%) of the coins, plus crafting materials at their sell price (content/materials.ts)
+  // Gathering pays GATHER_PAY (94% since adventures) of the coins, plus crafting materials at their sell price (content/materials.ts)
   const mat = expectedMaterialValue(tier);
   const caveInShare = tunnels.reduce((s2, t) => s2 + t.caveIn, 0) / tunnels.length;
   const mine = (expectedMineCoins((pickaxe?.mult ?? 1) * GATHER_PAY) + gemValuePerMine(tier, areaLuck('mine')) + mat * (1 - caveInShare)) * perHour(cooldowns.mine);

@@ -243,7 +243,7 @@ One-off rewards, not in the daily income table (docs/ECONOMY-REWORK.md 5; conten
 docs/ECONOMY-REWORK.md 2.1; content/skills.ts. The per-hour and daily tables above include areas: each stage uses the area its players typically reach (level 5: area 2, level 15: area 3, level 35: area 5).
 - **Skills:** Fishing, Mining, Hunting, Digging, levels 1–50. Total XP for level n = 25 × (n − 1)². XP per action: fish 30, hunt 40, mine 50, dig 50 (≈600 per active hour each); +50% for a rare find, +150% for epic or better, a third for a miss. Level 10 ≈ 3.4 h of that activity, 25 ≈ 24 h, 45 (area 5) ≈ 80 h, 50 ≈ 100 h.
 - **Starting levels:** past actions × today's XP per action, capped at level 25 (2026-12-06 dry run: 4 of 451 profiles get one; two reach the cap in Mining).
-- **Areas** (5 per skill; skill level 1 / 10 / 20 / 30 / 45 and tool tier 1–5): rarity luck +0 / +0.25 / +0.5 / +0.6 / +0.75, shiny 1/256 / 1/224 / 1/192 / 1/160 / 1/128, tool wear ×1.00 / 1.03 / 1.04 / 1.05 / 1.06 (lowered again with materials, 2026-12-06, to keep wear ≤ 15%). **No coin multiplier.** The doc's ×1.15–1.6 wear and +0.5–2 luck broke two targets (wear 10–15% of income; late game under +25% vs 2a), so both are smaller.
+- **Areas** (5 per skill; skill level 1 / 10 / 20 / 30 / 45 and tool tier 1–5): rarity luck +0 / +0.25 / +0.5 / +0.6 / +0.75, shiny 1/256 / 1/224 / 1/192 / 1/160 / 1/128, tool wear ×1.00 / 1.03 / 1.04 / 1.05 / 1.05 (lowered again with materials, 2026-12-06, and area 5 from 1.06 with adventures, to keep wear ≤ 15%). **No coin multiplier.** The doc's ×1.15–1.6 wear and +0.5–2 luck broke two targets (wear 10–15% of income; late game under +25% vs 2a), so both are smaller.
 - **Effect** (`tests/skills.test.ts` "income guard"): gross per hour +0.8% (level 5), +1.4% (15), +2.0% (35); net per hour +0.7% / +0.9% / +0.7%; daily totals +0.4% / +0.6% / +0.4%. Well within the +10% limit.
 - **New finds:** 86 (fish 20, animals 16, gems 20, dig finds 30: 10 treasures and 20 fossils), each sold at its rarity's normal price. Pages: Fish 36, Wildlife 29, Gems 25, Treasures 24, Fossils 20 (134 items).
 - **New one-off book rewards:** 16 area sets, ₪25k / 60k / 120k / 250k for areas 2–5 plus a title (₪1.82M in total); Fossils page steps ₪19k / 75k / 250k / 938k.
@@ -251,7 +251,7 @@ docs/ECONOMY-REWORK.md 2.1; content/skills.ts. The per-hour and daily tables abo
 ## Materials and crafting (phase 2 step 3, 2026-12-06)
 
 docs/ECONOMY-REWORK.md 2.2; content/materials.ts, content/crafting.ts. The tables above include both.
-- **Gathering coin payouts −4%** (`GATHER_PAY` 0.96 on mine haul and on fish, hunt and dig values) to make room for materials, as the doc planned.
+- **Gathering coin payouts −4%** (`GATHER_PAY` 0.96 on mine haul and on fish, hunt and dig values; 0.94 since adventures) to make room for materials, as the doc planned.
 - **Materials:** 8 kinds (Ore, Crystal · Scales, Shells · Hide, Bone · Clay, Wood), 3 grades (common ₪5, fine ₪20, flawless ₪80). 1–2 per successful action (1.3 on average). Grade by area: 100/0/0 · 85/15/0 · 60/35/5 · 40/45/15 · 25/45/30 %. Sell value per action ≈ ₪6.5 / 9 / 18 / 30 / 45 by area: under 2% of gross (test).
 - **Net effect:** daily income **₪49,057** / **₪77,996** / **₪135,324** / **₪257,889** at levels 0 / 5 / 15 / 35: 0.4–1.0% below the skills-and-areas numbers. Late game is back to +22–24% vs 2a.
 - **Crafting (a coin sink):**
@@ -296,3 +296,14 @@ Included in the daily table above (the `garden` row). Garden + expeditions: 4.6%
 - **No coins.** Each townsperson's step pays skill XP (Marlo, Old Grit, Wren: 150/300/450/600/800 over the 5 steps, 2,300 in all, about 4 hours of that activity) and 50 adventurer XP; Sable pays 100/150/200/300/500 adventurer XP. One-time per player, so daily income and the late-game guards don't move; the area gates (skill level and tool tier) still apply.
 - The prologue (Oct) keeps getting started's rewards exactly (₪1,000 · ₪1,500 · Common Crate · ₪2,000) and adds only the *Islander* title.
 - Each chain teaches one craft-only cosmetic: ₪60,000 + materials each (Tidewater, Lantern-lit, Feathered, Velvet). Coin sinks, like the four crafted cosmetics above.
+
+## Adventures (2026-12-06)
+
+docs/ADVENTURES.md; content/adventures.ts, game/adventure.ts. Included in the daily table above (row `adventures`, from `npx tsx scripts/income-report.ts`).
+- **Runs:** 3–5 scenes (areas 1–2: 3, 3–4: 4, 5: 5), about two minutes. **30-minute cooldown** of its own (`adventure`), adventurer level 3 and the region's tool (one wear a run).
+- **Per scene:** Safe = 1–2 region materials + ₪20 / 40 / 60 / 90 / 130 (areas 1–5). Risky = **30%** a find from the area's table (+0.25 rarity luck), else nothing. The guide's trick, **once a run**: a sure find + 1 material. Caves finds are a gem 25% of the time, otherwise an ore pocket (two rolls of materials). Skill XP: half the activity's per action, with its rare/epic bonuses. +10 adventurer XP for finishing.
+- **Expected run value** (Risky half the time, the trick when offered): areas 1 / 2 / 3 / 5 about ₪400 / ₪430 / ₪620 / ₪1,010 averaged over the regions: about one action of the activity (0.5–1.7×; from level 15, 0.5–1×). Two runs an hour can't beat an hour of the activity (test).
+- **The ≤2% rule:** at 3 runs a day (from level 3) adventures are **₪1,284 (1.6%)**, **₪1,864 (1.3%)** and **₪3,020 (1.1%)** of daily income at levels 5 / 15 / 35 (test: ≤ 2% at every stage).
+- **Paid for out of gathering:** `GATHER_PAY` **0.96 → 0.94** (fish, mine, hunt and dig coins −2%; content/materials.ts). The late-game guard: **+31.8%** (level 15) and **+31.8%** (level 35) vs 2a, under the +32% cap.
+- **Tool wear:** with gross income 2% lower, late-game wear touched 15.02%; area 5 wear went 1.06 → 1.05 (now 14.9%).
+- **Cameos** (10% of runs) and **lore pages** (5%) are rare and left out of the model; cameo gifts are common-to-rare finds or crime loot, lore pages give no coins.

@@ -50,6 +50,6 @@ export const gradeOdds: Record<number, Record<Grade, number>> = {
 export const materialDrops = { base: 1, extraChance: 0.3 } as const;
 
 /** Gathering coin payouts (mine, fish, hunt, dig) are trimmed by this to make room for materials. */
-export const GATHER_PAY = 0.96;
+export const GATHER_PAY = 0.94;
 
 export const MATERIALS = Object.keys(materialInfo) as MaterialId[];

@@ -58,8 +58,8 @@ describe('materials and recipes', () => {
     for (const r of recipes.filter((x) => x.kind === 'cosmetic')) expect(getCosmetic(r.output)?.exclusive).toBe('crafted');
   });
 
-  it('income: gathering pays 96%, materials stay under 2% of gross, and wear stays within 10–15% late', () => {
-    expect(GATHER_PAY).toBe(0.96);
+  it('income: gathering pays 94% (96% before adventures), materials stay under 2% of gross, and wear stays within 10–15% late', () => {
+    expect(GATHER_PAY).toBe(0.94);
     const late = hourly(scenarios[3]!);
     const perHour = (seconds: number) => 3600 / seconds;
     const matShare = (expectedMaterialValue(5) * (perHour(180) * 0.8 + perHour(240) * 0.75 + perHour(300) * 2)) / late.gross;

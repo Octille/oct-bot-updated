@@ -1,14 +1,12 @@
 import { SlashCommandBuilder } from 'discord.js';
 import { defineCommand } from '../../framework/types';
-import { replyWithScreen } from '../../ui/open';
+import { replyWithAdventure } from '../../components/adventure';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('adventure').setDescription("The townsfolk of Oct's Island: their errands, and what they teach you"),
+  data: new SlashCommandBuilder().setName('adventure').setDescription('A short adventure in one of your open areas, with a townsperson as your guide'),
   category: 'economy',
-  // /adventure is Phase 3's; the townsfolk live in the journal (Quests & townsfolk › Townsfolk)
-  hidden: true,
   defer: 'ephemeral',
   async execute({ interaction, profile }) {
-    await replyWithScreen(interaction, 'adv', profile);
+    await replyWithAdventure(interaction, profile);
   },
 });

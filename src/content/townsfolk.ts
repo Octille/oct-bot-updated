@@ -190,8 +190,8 @@ export function getNpc(id: string): Npc | undefined {
   return npcs.find((n) => n.id === id);
 }
 
-/** Whose voice each activity has (the story voice on results). */
-export const voiceOf: Partial<Record<string, NpcId>> = { fish: 'marlo', mine: 'grit', dig: 'grit', hunt: 'wren', crime: 'sable' };
+/** Whose voice each activity has (the story voice on results). Sable has the Ruins (digging) since adventures (2026-12-06). */
+export const voiceOf: Partial<Record<string, NpcId>> = { fish: 'marlo', mine: 'grit', dig: 'sable', hunt: 'wren', crime: 'sable' };
 
 /**
  * Story voice: one line on each activity result from that area's townsperson, rotating through three per
@@ -213,11 +213,11 @@ export const voiceLines: Record<string, readonly string[]> = {
   hunt_3: ['Tracks last forever in snow. So do mistakes.', 'Cold makes you slow. Animals know.', 'White on white. Look for the shadows.'],
   hunt_4: ['Everything here is watching you. Watch back.', 'If it\'s bright, it\'s poisonous. If it\'s dull, it\'s hungry.', 'Vines move. Not always because of the wind.'],
   hunt_5: ["Thunder, no rain. Something's coming.", 'Dust on the horizon. Either a herd or trouble.', 'Out here the sun hunts too.'],
-  dig_1: ['Every tide brings something. Mostly bottles.', 'Sand gets everywhere. Into treasure chests, even.', "Pirates buried things here. Badly. Lucky for you."],
-  dig_2: ['My first girlfriend lost a ring here. Still looking.', 'Under every cobble, someone\'s bad day.', "Old Town's older than it looks. Like me."],
-  dig_3: ['Kings built this. Sand won.', 'Brush, don\'t shovel. The bones are shy.', "Mind the scorpions. They were here first."],
-  dig_4: ['Ice keeps secrets better than people.', 'Frozen things wake up grumpy. Dig gently.', 'Cold enough to freeze a thought halfway through.'],
-  dig_5: ['Drained for one tide. Dig fast, swim faster.', 'A whole city, and not one decent pub.', "Statues down here have seen things. They're not telling."],
+  dig_1: ["Every tide brings something in. Some of it was even lost on purpose.", "Pirates buried things here. Badly. Their loss, darling.", "Dig like nobody's watching. Someone always is, of course."],
+  dig_2: ["Under every cobble, someone's little secret. I collect those.", "This street remembers who owed whom. So do I.", "Old Town keeps its doors shut. Not its floors."],
+  dig_3: ["Kings built this. Sand won. Sand always wins, eventually.", "Brush gently. Bones are shy, and so are their owners' heirs.", "The scorpions were here first. Let's not tell them we're here at all."],
+  dig_4: ["Ice keeps secrets better than people. Nearly as well as me.", "Frozen things wake up grumpy. Be a dear and dig quietly.", "Something's under there with its eyes open. Figuratively. I hope."],
+  dig_5: ["Drained for one tide. Dig fast, ask questions later. Or never.", "A whole city, and not a soul to haggle with. Pity.", "The statues saw everything. Lucky for us, they don't talk."],
   crime: ["Hands where people can see them. Mostly.", 'A good job is one nobody remembers.', "Smile. It's the best disguise there is."],
 };
 

@@ -389,6 +389,9 @@ const userSchema = new Schema(
       areaUses: { type: Map, of: Number, default: () => new Map() },
       /** Digging area tier → fossils dug up there. */
       fossilsAt: { type: Map, of: Number, default: () => new Map() },
+      /** Adventures finished, and scenes played (docs/ADVENTURES.md). */
+      adventures: { type: Number, default: 0 },
+      adventureSteps: { type: Number, default: 0 },
     },
 
     /** top.gg votes (content/votes.ts, services/votes.ts). */

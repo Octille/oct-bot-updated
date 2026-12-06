@@ -64,7 +64,7 @@ const tiers = [
   { tier: 2, level: 10, toolTier: 2, luck: 0.25, shiny: 1 / 224, wear: 1.03 },
   { tier: 3, level: 20, toolTier: 3, luck: 0.5, shiny: 1 / 192, wear: 1.04 },
   { tier: 4, level: 30, toolTier: 4, luck: 0.6, shiny: 1 / 160, wear: 1.05 },
-  { tier: 5, level: 45, toolTier: 5, luck: 0.75, shiny: 1 / 128, wear: 1.06 },
+  { tier: 5, level: 45, toolTier: 5, luck: 0.75, shiny: 1 / 128, wear: 1.05 },
 ] as const;
 
 const named = (list: [string, string, string][]): Area[] => list.map(([name, emoji, blurb], i) => ({ ...tiers[i]!, name, emoji, blurb }));

@@ -15,6 +15,9 @@ import { crops } from '../content/garden';
 import { expeditionRules } from '../content/pets';
 import { expectedGiantBonus, expectedHarvestProfit, expectedTideProfit } from './garden';
 import { expectedExpeditionCoins } from '../services/expeditions';
+import { adventureRules } from '../content/adventures';
+import { expectedRunValue } from './adventure';
+import type { SkillId } from '../content/skills';
 
 export const crate = (id: string) => expectedCrateValue(getCrate(id)!);
 export const HOURS = 1.5;
@@ -67,7 +70,12 @@ export const rows = () => scenarios.map((s, i) => {
   const expedition = petLevel >= expeditionRules.minPetLevel
     ? CHECKS_PER_DAY * (expectedExpeditionCoins(petLevel, 8, 'normal') + expeditionRules.materials(8) * (0.7 * 5 + 0.3 * 20) * (1 - 0.1 * 0.5) + 0.05 * 200)
     : 0;
-  const sources = { activities, quests, drops, raid, goal, business, pet, season, vote, garden, expedition };
+  // Adventures (content/adventures.ts): 3 runs a day, spread over the regions the stage has tools for
+  const regions: SkillId[] = [s.rod ? 'fish' : null, s.pickaxe ? 'mine' : null, s.weapon ? 'hunt' : null, s.shovel ? 'dig' : null].filter(Boolean) as SkillId[];
+  const adventures = regions.length && s.level >= adventureRules.minLevel
+    ? adventureRules.runsPerDay * regions.reduce((sum, r) => sum + expectedRunValue(r, s.area ?? 1), 0) / regions.length
+    : 0;
+  const sources = { activities, quests, drops, raid, goal, business, pet, season, vote, garden, expedition, adventures };
   const total = Object.values(sources).reduce((a, b) => a + b, 0);
   const base = HOURS * BASE_2A[i]!;
   // Votes are an optional bonus (top.gg): left out of the comparison with the 2a play baseline

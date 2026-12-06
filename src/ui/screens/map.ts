@@ -11,7 +11,9 @@ import { launchCommand } from '../../framework/launch';
 import { noteUse } from '../../services/commandStats';
 import { getProfile } from '../../services/economy';
 import { resolveArea } from '../../services/skills';
-import { back, btn, ids, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
+import { back, btn, fit, ids, NAV, row, select, SUGGESTED, type Payload, type ScreenCtx } from '../kit';
+import { makeId } from '../../lib/customId';
+import { timeLeft } from '../../lib/format';
 import type { ScreenModule } from './types';
 
 /**
@@ -27,7 +29,14 @@ export const REGIONS: { skill: SkillId; name: string }[] = [
 ];
 
 /** The last activity you did (latest cooldown) and the area it's set to: the red pin. */
-function lastVisit(p: ScreenCtx['profile']): MapData['here'] {
+/** When the adventure cooldown ends (from the profile's cooldowns), or null. */
+function adventureCooldown(p: ScreenCtx['profile']): Date | null {
+  const cds = p.cooldowns as unknown as Map<string, Date> | Record<string, Date> | undefined;
+  const v = cds instanceof Map ? cds.get('adventure') : cds?.adventure;
+  return v ? new Date(v) : null;
+}
+
+export function lastVisit(p: ScreenCtx['profile']): MapData['here'] {
   const cds = p.cooldowns as unknown as Map<string, Date> | Record<string, Date> | undefined;
   const at = (k: string) => {
     const v = cds instanceof Map ? cds.get(k) : cds?.[k];
@@ -75,7 +84,14 @@ function view(ctx: ScreenCtx): Payload {
       }))));
     }
   }
-  components.push(row(back(ctx, null), btn(ids.nav(ctx.owner, ctx.origin, 'adv'), 'Townsfolk', NAV, { emoji: getNpc('oct')!.emoji })));
+  // Adventure (docs/ADVENTURES.md): blue when ready, grey with the time left on cooldown
+  const advUntil = adventureCooldown(p);
+  const advLeft = advUntil ? advUntil.getTime() - Date.now() : 0;
+  components.push(row(
+    back(ctx, null),
+    advLeft > 0 ? btn(makeId('av', ctx.owner, 'pick'), fit(`Adventure · ${timeLeft(advLeft)}`), NAV) : btn(makeId('av', ctx.owner, 'pick'), 'Adventure', SUGGESTED),
+    btn(ids.nav(ctx.owner, ctx.origin, 'adv'), 'Townsfolk', NAV, { emoji: getNpc('oct')!.emoji }),
+  ));
   const list = embed('economy').setDescription(lines.join('\n'));
   return { embeds: [card, list], components, files: [new AttachmentBuilder(pixelIslandMap(data), { name: 'map.png' })], attachments: [] };
 }
