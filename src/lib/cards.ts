@@ -543,9 +543,11 @@ export interface GardenCardData {
   title: string;
   status: string;
   land: GardenBedCard[];
-  /** null = the tide pool is still locked (shows what opens it). */
+  /** null = the tide pool is still locked: one tile says what opens it. */
   tide: GardenBedCard[] | null;
   tideLocked?: string;
+  /** Beds still to unlock after the next one: a small "+N more beds later" line. */
+  moreLater?: number;
 }
 
 const gardenArt = new Map<string, Image>();
@@ -580,7 +582,9 @@ export function gardenCard(d: GardenCardData): Buffer {
   const left = 36;
   const tideX = left + COLS * (BW + GAP) + 18;
   const W = tideX + BW + 36;
-  const H = 680;
+  // Height follows what you have: rows of 3 garden beds (2 rows if the tide pool is open)
+  const rows = Math.max(Math.ceil(d.land.length / COLS), d.tide ? 2 : 1);
+  const H = 132 + rows * 262 - 30 + (d.moreLater ? 34 : 0);
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext('2d');
   // Deep green background with a faint leaf pattern
@@ -701,6 +705,8 @@ export function gardenCard(d: GardenCardData): Buffer {
       if (b.state === 'seed') centred(art('seed'), cx, mid, 44);
       if (b.state === 'sprout') centred(art(tide ? 'tide-sprout' : 'sprout'), cx, mid - 4, 60);
       if (b.state === 'leafy') centred(art(tide ? 'tide-leafy' : 'leafy'), cx, mid - 2, 76);
+      // From ~60% grown: a small picture of the crop in the corner, so you can tell what's growing
+      if (b.state === 'leafy' && b.crop) centred(art(`${b.crop}.card`), x + 26, y + 26, 36);
       if (b.state === 'ready' && b.crop) centred(art(`${b.crop}.card`), cx, mid, 92);
       if (b.state === 'giant' && b.crop) centred(art(`${b.crop}.card`), cx, mid - 8, 116);
       if (b.state === 'wilted' && b.crop) {
@@ -779,16 +785,22 @@ export function gardenCard(d: GardenCardData): Buffer {
   }
 
   d.land.forEach((b, i) => bed(b, left + (i % COLS) * (BW + GAP), rowY(Math.floor(i / COLS)), false));
-  // The tide pool: its own column with a small header
+  if (d.moreLater) {
+    ctx.fillStyle = '#9fb3a6';
+    ctx.font = `600 15px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`+${d.moreLater} more bed${d.moreLater === 1 ? '' : 's'} later`, left + 4, rowY(rows - 1) + BH + 84);
+  }
+  // The tide pool: its own column with a small header; one tile while it's locked
   ctx.fillStyle = 'rgba(46,196,182,0.07)';
-  roundRect(ctx, tideX - 14, 98, BW + 28, H - 98 - 22, 20);
+  roundRect(ctx, tideX - 14, 98, BW + 28, (d.tide ? rows : 1) * 262 + 6, 20);
   ctx.fill();
   ctx.fillStyle = '#7fe0d6';
   ctx.font = `bold 15px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText('TIDE POOL', tideX + BW / 2, 120);
   if (d.tide) d.tide.forEach((b, i) => bed(b, tideX, rowY(i), true));
-  else for (let i = 0; i < 2; i++) bed({ state: 'locked', name: 'Locked', sub: d.tideLocked ?? '' }, tideX, rowY(i), true);
+  else bed({ state: 'locked', name: 'Tide pool', sub: d.tideLocked ?? '' }, tideX, rowY(0), true);
   ctx.restore();
   return canvas.toBuffer('image/png');
 }

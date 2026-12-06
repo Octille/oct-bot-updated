@@ -140,10 +140,9 @@ function cardData(p: ScreenCtx['profile'], plots: Plot[], tide: Plot[], price: n
   };
   const land = plots.map(bedOf);
   // Beds you don't have yet: the next one with its price, the rest just locked
-  const owned = land.length;
-  for (let i = owned; i < gardenRules.startPlots + gardenRules.plotPrices.length; i++) {
-    land.push({ state: 'locked', name: 'Locked', sub: i === owned && price !== null ? `₪${price.toLocaleString('en-US')}` : '' });
-  }
+  // Only the next bed to unlock (with its price); the rest are one "+N more beds later" line
+  const remaining = gardenRules.startPlots + gardenRules.plotPrices.length - land.length;
+  if (remaining > 0 && price !== null) land.push({ state: 'locked', name: 'Next bed', sub: `₪${price.toLocaleString('en-US')}` });
   const readyN = [...plots, ...tide].filter((x) => x.state === 'ready').length;
   const next = [...plots, ...tide].filter((x) => x.state === 'growing').map((x) => x.readyAt!.getTime() - now).sort((a, b) => a - b)[0];
   const status = [readyN ? `${readyN} ready` : null, next !== undefined ? `next in ${timeLeft(next)}` : null].filter(Boolean).join(' · ') || 'Nothing growing';
@@ -152,6 +151,7 @@ function cardData(p: ScreenCtx['profile'], plots: Plot[], tide: Plot[], price: n
     status,
     land,
     tide: tide.length ? tide.map(bedOf) : null,
-    tideLocked: `Fishing ${tideRules.fishingLevel}`,
+    tideLocked: `Unlocks at Fishing ${tideRules.fishingLevel}`,
+    moreLater: Math.max(0, remaining - 1),
   };
 }
