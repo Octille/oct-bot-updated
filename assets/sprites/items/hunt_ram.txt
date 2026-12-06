@@ -6,9 +6,9 @@
 ......kkk..............kkk......
 ...kkkswskkkk......kkkksswkkk...
 ..kwsswWWwsswk....ksswsWwWswsk..
-..ksWwWWwWWwWsk..ksWwWWwWWwWwk..
-.ksWwWWwWWwWWwskksWwWWwWWwWWwsk.
-.kswWWwwwwWWwwwkkswWWwWwwwWwWwk.
+..ksWwWWWWWwWsk..ksWwWWWWWwWwk..
+.ksWWWWwWWWWWwskksWWWWWWWwWWwsk.
+.kswWWwwwwWWwwwkkswWWwWwwwWWWwk.
 .kwWWwkkkswwwSSSSSSswwwkkkwWWwk.
 .ksWwwk..kksSSSSSSSSskk..ksWwwk.
 .kswWwk...kSSSSSSSSSSk...kswWwk.

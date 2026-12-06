@@ -1,3 +1,4 @@
+import { items as allItems } from '../src/content/items';
 import { describe, expect, it } from 'vitest';
 // Loads every command and handler (also fills the command list the Help screen reads)
 import '../src/framework/registry';
@@ -159,7 +160,7 @@ describe('every menu screen', () => {
   it('never shows a negative wallet-after when something is unaffordable', () => {
     for (const path of ['shop.tools.pickaxe', 'shop.tools.weapon', 'shop.item.coin_boost.cons', 'jail']) {
       const text = render(path, { owner: OWNER, origin: 'c', profile: players.jailed!, userName: 'Oct' }).embeds[0]!.toJSON().description ?? '';
-      expect(text, path).not.toMatch(/wallet after ₪ -/);
+      expect(text, path).not.toMatch(/wallet after ₪\s-/);
     }
   });
 
@@ -172,6 +173,8 @@ describe('every menu screen', () => {
         const fallbacks = Object.values(iconDefs).map((d) => d.fallback);
         let text = `${json.title ?? ''}\n${json.description ?? ''}\n${(json.fields ?? []).map((f) => `${f.name} ${f.value}`).join('\n')}`;
         for (const f of fallbacks) text = text.split(f).join('');
+        // Item emoji are game art (docs/ART.md 0): in tests they're the standard-emoji fallbacks
+        for (const it of allItems) text = text.split(it.emoji).join('');
         text = text.split('🧪').join(''); // the test-version notice
         text = text.replace(/[✓★☆▰▱✨]/g, ''); // plain text glyphs (and the prestige-ready sparkle)
         expect(emoji.test(text), `${who} ${path}: ${text.match(emoji)?.[0]}`).toBe(false);
@@ -182,7 +185,7 @@ describe('every menu screen', () => {
   it('unaffordable buy buttons are disabled and say how much more is needed', () => {
     const payload = render('shop.tools.pickaxe', { owner: OWNER, origin: 'c', profile: players.newbie!, userName: 'Oct' });
     const buy = payload.components.flatMap((r) => r.toJSON().components).find((c) => 'label' in c && /Need|Buy/.test(c.label ?? ''));
-    expect(buy && 'label' in buy && buy.label).toMatch(/Need ₪ [\d,]+ more/);
+    expect(buy && 'label' in buy && buy.label).toMatch(/Need ₪\s[\d,]+ more/);
     expect(buy && 'disabled' in buy && buy.disabled).toBe(true);
   });
 

@@ -7,8 +7,9 @@ F = {}
 def fish(fn): F[fn.__name__] = fn; return fn
 
 def side(body=(14, 16, 11, 5.5), ramp=('n', 'N', 'e'), back=None, belly=None, tail='fork', fins=('n', 'N', 'N'),
-         dorsal=1.0, eye=(5, 14), mouth=True, ang=0):
-    """A side-view fish facing left. Returns the sprite before outline (add details, then outline)."""
+         dorsal=1.0, eye=(5, 14), mouth=True, ang=0, dorsal_at=0.0, spiky=False, finlets=False, snout=0, anal=False):
+    """A side-view fish facing left. Options give each species its own silhouette (the book shows it as a
+    silhouette until found). Returns the sprite before outline (add details, then outline)."""
     cx, cy, rx, ry = body
     s = Sprite()
     tx = cx + rx - 1
@@ -18,10 +19,27 @@ def side(body=(14, 16, 11, 5.5), ramp=('n', 'N', 'e'), back=None, belly=None, ta
         s.poly('fin', [(tx - 1, cy - 1), (tx + 5, cy - ry - 5), (tx + 6.5, cy - ry - 4.5), (tx + 3.5, cy), (tx + 6.5, cy + ry + 4.5), (tx + 5, cy + ry + 5), (tx - 1, cy + 1)])
     elif tail == 'round':
         s.ell('fin', tx + 3.5, cy, 4.2, ry * 0.9)
+    elif tail == 'square':
+        s.poly('fin', [(tx - 1, cy - 1.5), (tx + 6.5, cy - ry - 1), (tx + 6.5, cy + ry + 1), (tx - 1, cy + 1.5)])
+    elif tail == 'hetero':   # shark-like: a long upper lobe
+        s.poly('fin', [(tx - 1, cy - 1), (tx + 8, cy - ry - 6), (tx + 5, cy), (tx + 4, cy + ry + 1.5), (tx - 1, cy + 1)])
     if dorsal:
-        s.poly('fin', [(cx - rx * 0.45, cy - ry + 1), (cx - rx * 0.1, cy - ry - 4 * dorsal), (cx + rx * 0.35, cy - ry + 0.5)])
+        d0 = cx - rx * 0.45 + dorsal_at * rx
+        if spiky:
+            for k in range(4):
+                x0 = d0 + k * 2.4
+                s.poly('fin', [(x0, cy - ry + 1), (x0 + 1.2, cy - ry - 3.5 * dorsal), (x0 + 2.4, cy - ry + 1)])
+        else:
+            s.poly('fin', [(d0, cy - ry + 1), (d0 + rx * 0.35, cy - ry - 4 * dorsal), (d0 + rx * 0.8, cy - ry + 0.5)])
+    if finlets:
+        for k in range(3):
+            x0 = cx + rx * 0.45 + k * 2.2
+            s.poly('fin', [(x0, cy - ry + 1.5), (x0 + 1, cy - ry - 0.8), (x0 + 1.8, cy - ry + 1.5)])
+            s.poly('fin', [(x0, cy + ry - 1.5), (x0 + 1, cy + ry + 0.8), (x0 + 1.8, cy + ry - 1.5)])
+    if anal: s.poly('fin', [(cx - 1, cy + ry - 1), (cx + rx * 0.8, cy + ry - 1), (cx + rx * 0.6, cy + ry + 2.5), (cx, cy + ry + 2)])
     s.poly('fin', [(cx - 2, cy + ry - 1), (cx + 1, cy + ry + 3), (cx + 3.5, cy + ry - 1)])
     s.ell('body', cx, cy, rx, ry, ang)
+    if snout: s.poly('body', [(cx - rx + 2, cy - 2), (cx - rx - snout, cy - 0.5), (cx - rx - snout, cy + 1), (cx - rx + 2, cy + 2)])
     s.ramp('fin', *fins).ramp('body', *ramp).render()
     pts = s.where('body')
     if back or belly:
@@ -34,7 +52,7 @@ def side(body=(14, 16, 11, 5.5), ramp=('n', 'N', 'e'), back=None, belly=None, ta
     if eye:
         ex, ey = eye
         s.put('e', [(ex, ey)]); s.put('k', [(ex + 1, ey), (ex, ey + 1), (ex + 1, ey + 1)])
-    if mouth: s.on('body', 'k', [(int(cx - rx) + 1, int(cy) + 1)])
+    if mouth: s.on('body', 'k', [(int(cx - rx - snout) + 1, int(cy) + 1)])
     return s
 
 @fish
@@ -44,20 +62,20 @@ def fish_koi(): shutil.copy(os.path.join(ROOT, 'items', 'koi.txt'), os.path.join
 
 @fish
 def fish_sardine():
-    s = side((15, 16, 12, 3.8), ('n', 'N', 'e'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.6, eye=(5, 15))
+    s = side((15, 16, 12, 3.2), ('n', 'N', 'e'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.5, eye=(5, 15))
     s.on('body', 'k', [(x, 15) for x in range(10, 22, 3)])
     return s.outline()
 
 @fish
 def fish_perch():
-    s = side((14, 16, 10.5, 6), ('y', 'Y', 'S'), back='G', belly='S', fins=('R', 'c', 'c'), dorsal=1.3)
+    s = side((14, 17, 10.5, 6.5), ('y', 'Y', 'S'), back='G', belly='S', fins=('R', 'c', 'c'), dorsal=1.5, spiky=True, dorsal_at=-0.1)
     for x0 in (10, 14, 18, 22):
         s.on('body', 'g', [(x0 + (1 if y > 16 else 0), y) for y in range(11, 20)])
     return s.outline()
 
 @fish
 def fish_carp():
-    s = side((14, 16, 11, 6.5), ('w', 'W', 's'), belly='s', fins=('w', 'W', 'W'), tail='round', dorsal=1.1)
+    s = side((14, 17, 11, 7.8), ('w', 'W', 's'), belly='s', fins=('w', 'W', 'W'), tail='round', dorsal=1.6)
     for x, y in s.where('body'):
         if (x + 2 * y) % 5 == 0: s.g[y][x] = 'w'
     s.outline().put('k', [(2, 18), (1, 19)])
@@ -65,28 +83,28 @@ def fish_carp():
 
 @fish
 def fish_mackerel():
-    s = side((15, 16, 12.5, 4.5), ('t', 'T', 'a'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.7)
+    s = side((14, 16, 12, 4.2), ('t', 'T', 'a'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.8, finlets=True)
     for x in range(8, 24):
         s.on('body', 'k', [(x, 13 + (1 if (x // 2) % 2 else 0))])
     return s.outline()
 
 @fish
 def fish_bass():
-    s = side((14, 16, 11, 6), ('G', 'l', 'L'), back='g', belly='L', fins=('g', 'G', 'G'), dorsal=1.2)
+    s = side((15, 16, 10.5, 6), ('G', 'l', 'L'), back='g', belly='L', fins=('g', 'G', 'G'), dorsal=1.3, spiky=True, snout=2)
     s.on('body', 'g', [(x, 16 + (x % 3 == 0)) for x in range(7, 24)])
     s.on('body', 'k', [(3, 17), (4, 17), (4, 18)])
     return s.outline()
 
 @fish
 def fish_trout():
-    s = side((15, 16, 12, 5), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.9)
+    s = side((14, 16, 11.5, 5), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.9, tail='square')
     s.on('body', 'c', [(x, y) for x in range(7, 25) for y in (16, 17)])
     s.on('body', 'k', [(9, 13), (13, 12), (17, 13), (21, 12), (11, 19), (19, 19)])
     return s.outline()
 
 @fish
 def fish_catfish():
-    s = side((15, 17, 12.5, 5), ('n', 'N', 'N'), back='K', belly='Q', fins=('n', 'n', 'N'), tail='fork', dorsal=0.8, eye=(6, 15))
+    s = side((15, 17, 12.5, 5), ('n', 'N', 'N'), back='K', belly='Q', fins=('n', 'n', 'N'), tail='round', dorsal=0.7, eye=(6, 15), anal=True)
     s.outline()
     # long whiskers, light enough to show on dark
     s.put('N', [(2, 17), (1, 17), (0, 16), (2, 19), (1, 20), (0, 21), (3, 20), (3, 21), (2, 22), (2, 23), (1, 15), (0, 14)])
@@ -110,7 +128,7 @@ def fish_puffer():
 
 @fish
 def fish_tuna():
-    s = side((14, 16, 12, 6), ('p', 'P', 'q'), back='p', belly='e', tail='crescent', fins=('y', 'Y', 'Y'), dorsal=1.0)
+    s = side((14, 16, 12, 6), ('p', 'P', 'q'), back='p', belly='e', tail='crescent', fins=('y', 'Y', 'Y'), dorsal=1.0, finlets=True)
     s.on('body', 'Y', [(x, 21) for x in range(18, 25, 2)] + [(x, 11) for x in range(18, 25, 2)])
     s.on('body', 'N', [(x, 17) for x in range(6, 22)])
     return s.outline()
@@ -172,7 +190,7 @@ def fish_kraken():
 
 @fish
 def fish_minnow():
-    s = side((15, 16, 9, 3), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.5, eye=(8, 15))
+    s = side((15, 16, 7, 2.6), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.4, eye=(10, 15))
     s.on('body', 'k', [(x, 16) for x in range(11, 22, 2)])
     return s.outline()
 
@@ -202,14 +220,14 @@ def fish_eel():
 
 @fish
 def fish_pike():
-    s = side((16, 16, 13, 4.5), ('G', 'l', 'L'), back='g', belly='L', fins=('G', 'G', 'l'), dorsal=0.7, eye=(6, 14))
+    s = side((17, 16, 12, 3.8), ('G', 'l', 'L'), back='g', belly='L', fins=('G', 'G', 'l'), dorsal=0.9, eye=(7, 14), dorsal_at=1.0, snout=3)
     s.on('body', 'Y', [(x, y) for x, y in s.where('body') if (x * 3 + y * 5) % 7 == 0 and 13 < y < 19])
     s.on('body', 'k', [(3, 17), (4, 17), (5, 17)])
     return s.outline()
 
 @fish
 def fish_sturgeon():
-    s = side((16, 17, 13.5, 4.5), ('n', 'N', 'Q'), back='n', belly='Q', fins=('n', 'N', 'N'), dorsal=0.6, eye=(7, 15), tail='fork')
+    s = side((16, 17, 12.5, 4.2), ('n', 'N', 'Q'), back='n', belly='Q', fins=('n', 'N', 'N'), dorsal=0.6, eye=(7, 15), tail='hetero', snout=3, dorsal_at=0.9)
     s.on('body', 'e', [(x, 14) for x in range(8, 26, 3)] + [(x, 19) for x in range(9, 26, 4)])
     s.outline().put('k', [(4, 20), (4, 21), (6, 21), (6, 22)])
     return s

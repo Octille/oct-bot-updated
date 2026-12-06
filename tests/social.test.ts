@@ -198,7 +198,7 @@ describe('anti-alt and daily giving limits (database)', () => {
     const p = await getProfile('lim');
     const day1 = new Date('2026-11-24T12:00:00Z');
     await useAllowance(p, { coins: 30_000, items: 15 }, undefined, day1);
-    await expect(useAllowance(p, { coins: 25_000 }, undefined, day1)).rejects.toThrow(/₪ 20,000 more in coins/);
+    await expect(useAllowance(p, { coins: 25_000 }, undefined, day1)).rejects.toThrow(/₪\s20,000 more in coins/);
     await expect(useAllowance(p, { items: 6 }, undefined, day1)).rejects.toThrow(/5 more items/);
     await useAllowance(p, { coins: 20_000, items: 5 }, undefined, day1);
     expect(allowanceLeft(await getProfile('lim'), day1)).toEqual({ coins: 0, items: 0 });

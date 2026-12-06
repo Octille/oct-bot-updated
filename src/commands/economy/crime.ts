@@ -34,7 +34,7 @@ export default defineCommand({
 
     const message = await interaction.editReply({
       embeds: [embed('economy').setTitle(`${titleIcon('crime')} Crime › Pick your crime`).setDescription(crimes.map((c) =>
-        `**${c.name}** — ${Math.round(c.success * 100)}% success · ${coins(c.payout[0])}–${coins(c.payout[1]).replace('₪ ', '')}\n` +
+        `**${c.name}** — ${Math.round(c.success * 100)}% success · ${coins(c.payout[0])}–${coins(c.payout[1]).replace(/₪\s/, '')}\n` +
         `Caught: ${coins(c.fine)} fine + ${c.jailMinutes} min in jail`).join('\n'))],
       components: rows(crimes.map((c, i) => button('~crime', userId, [i], c.name, ButtonStyle.Secondary))),
     });

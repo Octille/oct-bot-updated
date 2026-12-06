@@ -8,8 +8,8 @@
 ......kcccckccRksscccccccssk....
 ......kcccRsccRscccccccccccsk...
 ......kscRsRccRscccccccccccRk...
-......ksssccscssccccccccccccsk..
-.....ksccecccscsscccRRccccccRk..
+......ksssccccssccccccccccccsk..
+.....ksccecccccsscccRRccccccRk..
 .....kscckcccccRsRRRkksccccccsk.
 .....ksccccccccRkkkk..kscccccRk.
 .....kskcccccccRk.....kscccccRk.

@@ -66,7 +66,7 @@ function list(ctx: ScreenCtx, code: string, pageArg: number) {
     .setDescription([
       ctx.note,
       slice.length
-        ? slice.map(({ id, qty, item }) => `${icon(item!.rarity)} **${item!.name}** ×${num(qty)} · ${coins(item!.sellPrice * qty)}${lock.has(id) ? ` ${icon('locked')}` : ''}`).join('\n')
+        ? slice.map(({ id, qty, item }) => `${icon(item!.rarity)} ${item!.emoji} **${item!.name}** ×${num(qty)} · ${coins(item!.sellPrice * qty)}${lock.has(id) ? ` ${icon('locked')}` : ''}`).join('\n')
         : 'Nothing here yet. Go `/fish`, `/mine`, `/hunt` or `/dig`!',
     ].filter(Boolean).join('\n\n'))
     .setFooter({ text: `Page ${page + 1}/${pages} · total value ${coins(inventoryValue(inventoryOf(ctx.profile)))} · Tip: pick an item to use, sell or lock it.` });
@@ -78,7 +78,7 @@ function list(ctx: ScreenCtx, code: string, pageArg: number) {
     components.push(select(ids.pick(ctx.owner, ctx.origin, 'inv.item'), 'Pick an item', slice.map(({ id, qty, item }) => ({
       label: item!.name,
       value: `${id}.${f.code}.${page}`,
-      emoji: icon(item!.rarity),
+      emoji: item!.emoji,
       description: `×${num(qty)} · ${coins(item!.sellPrice)} each${lock.has(id) ? ' · locked' : ''}`,
     }))));
   }
@@ -132,7 +132,7 @@ function itemScreen(ctx: ScreenCtx, id: string, code: string, page: string) {
 }
 
 function describeStacks(items: Inventory, limit = 12): string {
-  const lines = Object.entries(items).slice(0, limit).map(([id, q]) => `${icon(getItem(id)?.rarity ?? 'common')} ${itemName(id, q)} · ${coins((getItem(id)?.sellPrice ?? 0) * q)}`);
+  const lines = Object.entries(items).slice(0, limit).map(([id, q]) => `${icon(getItem(id)?.rarity ?? 'common')} ${getItem(id)?.emoji ?? ''} ${itemName(id, q)} · ${coins((getItem(id)?.sellPrice ?? 0) * q)}`);
   const more = Object.keys(items).length - limit;
   if (more > 0) lines.push(`…and ${more} more`);
   return lines.join('\n');

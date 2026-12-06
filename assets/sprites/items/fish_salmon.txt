@@ -10,9 +10,9 @@
 ............krrk................
 ..........kkrrrrkkk..........kk.
 .......kkkRRRRRRRRRkkk......krRk
-.....kkRRRRRrRRRRRrRRRkk...krRRk
-....kRRRrRRRRRRrRRRRRrRRk.krRRk.
-...kRRekRRRRrRRRRRRRRRRRRkrRRk..
+.....kkRRRRRRRRRRRRRRRkk...krRRk
+....kRRRRRRRRRRRRRRRRRRRk.krRRk.
+...kRRekRRRRRRRRRRRRRRRRRkrRRk..
 ..kRRRkkRRRRRRRRRRRRRRRRRRrRRk..
 ..kcccccRccccccccccccccccccrRk..
 ..kkccccRcccccccccccccccccrRRk..

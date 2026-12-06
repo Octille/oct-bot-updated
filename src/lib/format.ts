@@ -1,9 +1,9 @@
 export const CURRENCY = 'coins';
 export const CURRENCY_SYMBOL = '₪';
 
-/** `₪ 1,234` */
+/** `₪ 1,234`, with a non-breaking space so the sign never wraps away from the amount */
 export function coins(n: number): string {
-  return `${CURRENCY_SYMBOL} ${Math.trunc(n).toLocaleString('en-US')}`;
+  return `${CURRENCY_SYMBOL}\u00A0${Math.trunc(n).toLocaleString('en-US')}`;
 }
 
 export function num(n: number): string {

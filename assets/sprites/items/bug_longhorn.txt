@@ -14,7 +14,7 @@
 ...kKk......kNNKKKNk......kQk...
 ..kKNk..kkkkNnNNkNnNkkkk..kKQk..
 ..kQNk.kNNNNNnnnknnKNNNNk.kQNk..
-..kQk.kNnkkNnQnnknnnNkkNNk.kQk..
+..kQk.kNnkkNnnnnknnnNkkNNk.kQk..
 ..kQkkNnk.kNnnnnknnnKk.kNNkkKk..
 ..kKk.kk..kNnnnnknnnKk..kk.kQk..
 ..kQk...kkNNnnnnknnQKNkk...kQk..
@@ -22,7 +22,7 @@
 ..kQk.kNnkkNnnnnknnnKkkNNk.kKk..
 ..kKkkNnk.kNnnnnknnnKk.kNNkkQk..
 ..kQk.kk..kNnnnnknnnKk..kk.kQk..
-..kQk...kkNNnQnnknnnKNkk...kQk..
+..kQk...kkNNnnnnknnnKNkk...kQk..
 ..kQk..kNNnNnnnnknnnKNNNk..kKk..
 ..kKk.kNnkkkNnnnknQKkkkNNk.kQk..
 ..kQQkNnk..kNnnnknnKk..kNNkQNk..

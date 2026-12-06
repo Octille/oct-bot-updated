@@ -147,7 +147,7 @@ export function pixelBookPage(d: BookPage): Buffer {
     if (!s) return;
     if (d.shiny.has(id)) drawSprite(x, shinyOf(s), gx, gy);
     else if (d.found.has(id)) drawSprite(x, s, gx, gy);
-    else drawSprite(x, remap(silhouette(s), { K: 'W' }), gx, gy);
+    else drawSprite(x, silhouette(s), gx, gy);   // dark navy on tan: clear on any theme
   });
   return upscale(c, OUT_SCALE).toBuffer('image/png');
 }

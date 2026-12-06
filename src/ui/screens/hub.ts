@@ -76,7 +76,7 @@ export const hub: ScreenModule = {
       .setTitle(`${titleIcon('menu')} Journal`)
       .setDescription([
         ctx.note,
-        `${icon('currency')} **${coins(p.wallet)}** wallet · ${coins(p.bank)} / ${coins(capacityOf(p)).replace('₪ ', '')} bank`,
+        `${icon('currency')} **${coins(p.wallet)}** wallet · ${coins(p.bank)} / ${coins(capacityOf(p)).replace(/₪\s/, '')} bank`,
         canPrestigeNow
           ? `✨ **You can prestige now:** +${Math.round(prestigeIncomeBonus * 100)}% coins forever`
           : `**Adventurer level ${level}** ${bar(into, needed)} ${Math.floor((into / needed) * 100)}%${next ? ` → ${next}` : ` → Level ${level + 1}`}`,

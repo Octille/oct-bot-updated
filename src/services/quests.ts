@@ -41,7 +41,7 @@ export function questDef(id: string): QuestDef | undefined {
 
 export function questLabel(q: Pick<Quest, 'id' | 'target'>): string {
   const def = questDef(q.id);
-  const n = def?.stat === 'earned' ? `₪ ${q.target.toLocaleString('en-US')}` : q.target.toLocaleString('en-US');
+  const n = def?.stat === 'earned' ? `₪\u00A0${q.target.toLocaleString('en-US')}` : q.target.toLocaleString('en-US');
   return (def?.label ?? q.id).replace('{n}', n).replace('(s)', q.target === 1 ? '' : 's');
 }
 
