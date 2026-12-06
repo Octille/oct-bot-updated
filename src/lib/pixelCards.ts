@@ -51,8 +51,8 @@ export function pixelGardenCard(d: GardenData): Buffer {
   // Silkscreen has no ₪ glyph; on the card a number under "Next bed" reads as the price
   const clean = (t: string) => t.replace(/₪\s?/g, '').toUpperCase();
   const labelOf = (t: Tile) => [
-    ...wrap(clean(t.bed.name), font, BW + 6).map((l) => [l, 'e'] as [string, string]),
-    ...(t.bed.sub ? wrap(clean(t.bed.sub), font, BW + 6).map((l) => [l, t.bed.state === 'ready' || t.bed.state === 'giant' ? 'L' : t.bed.state === 'wilted' ? 's' : t.bed.state === 'locked' ? 'q' : 'Q'] as [string, string]) : []),
+    ...wrap(clean(t.bed.name), font, BW).map((l) => [l, 'e'] as [string, string]),
+    ...(t.bed.sub ? wrap(clean(t.bed.sub), font, BW).map((l) => [l, t.bed.state === 'ready' || t.bed.state === 'giant' ? 'L' : t.bed.state === 'wilted' ? 's' : t.bed.state === 'locked' ? 'q' : 'Q'] as [string, string]) : []),
     ...(t.extra ?? []).map((l) => [l, 'Q'] as [string, string]),
   ];
   const cols = Math.min(5, Math.max(4, tiles.length));
