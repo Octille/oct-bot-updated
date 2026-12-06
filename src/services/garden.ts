@@ -16,8 +16,8 @@ function checkLevel(p: Profile): void {
   if (unlockLevel(p) < gardenRules.level) throw new UserError(`The garden opens at account level ${gardenRules.level}.`);
 }
 
-type SlotDoc = { crop: string | null; plantedAt: Date | null; readyAt: Date | null; watered: boolean; reminded: boolean };
-const EMPTY: SlotDoc = { crop: null, plantedAt: null, readyAt: null, watered: false, reminded: false };
+type SlotDoc = { crop: string | null; plantedAt: Date | null; readyAt: Date | null; watered: boolean; ping: boolean; reminded: boolean };
+const EMPTY: SlotDoc = { crop: null, plantedAt: null, readyAt: null, watered: false, ping: false, reminded: false };
 
 /** The slots as a full array (one per plot), to change and save whole. */
 function slotsOf(p: Pick<Profile, 'garden'>): SlotDoc[] {
@@ -51,7 +51,7 @@ export async function plant(userId: string, cropId: string, index?: number, guil
   const owned = ((p.inventory ?? {}) as Record<string, number>)[seedId(crop)] ?? 0;
   const now = new Date();
   const slots = slotsOf(p);
-  slots[target] = { crop: crop.id, plantedAt: now, readyAt: readyAtFor(crop, now.getTime()), watered: false, reminded: false };
+  slots[target] = { crop: crop.id, plantedAt: now, readyAt: readyAtFor(crop, now.getTime()), watered: false, ping: false, reminded: false };
   try {
     await apply(userId, {
       ...(owned > 0 ? { items: { [seedId(crop)]: -1 } } : { wallet: -crop.seedPrice }),
@@ -141,4 +141,25 @@ export function cheapestCrop(p: Pick<Profile, 'inventory'>): string | null {
   const inv = (p.inventory ?? {}) as Record<string, number>;
   const owned = Object.keys(inv).filter((id) => inv[id]! > 0 && getItem(id)?.type === 'crop');
   return owned.sort((a, b) => (getItem(a)!.sellPrice - getItem(b)!.sellPrice))[0] ?? null;
+}
+
+/** "Ping me when ready": a ping for every growing crop that hasn't one (or cancels them all). */
+export async function setGardenPing(userId: string, on: boolean, guildId?: string | null): Promise<number> {
+  const p = await getProfile(userId);
+  const slots = slotsOf(p);
+  const now = Date.now();
+  let n = 0;
+  slots.forEach((x, i) => {
+    const state = plotOf(x, i, now).state;
+    if (on && state === 'growing' && !x.ping) { slots[i] = { ...x, ping: true, reminded: false }; n++; }
+    if (!on && x.ping) { slots[i] = { ...x, ping: false }; n++; }
+  });
+  if (!n) throw new UserError(on ? 'Nothing growing to ping you about.' : 'No pings to cancel.');
+  try {
+    await apply(userId, gardenChange(p, slots), { source: 'garden.ping' });
+  } catch (err) {
+    conflict(err);
+  }
+  if (on) noteUse('remind.ping.garden', { userId, guildId });
+  return n;
 }

@@ -10,7 +10,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **About you, once you use OctBot:**
 - Your **game profile**: coins, bank, items, levels and XP, quests, achievements, pets, businesses, cosmetics, cooldowns, stats, and when you were last active.
-- Your **reminder choices**: which reminder DMs you asked for, and the time zone you picked so they never come at night.
+- Your **reminder choices**: the reminder DMs you asked for (pings for a crop or a pet expedition, and the daily reminder) and, for the daily one, the local time you told it.
 - **Votes on top.gg:** when you vote for OctBot, top.gg tells OctBot your Discord ID (and nothing else). OctBot saves when you last voted, your vote streak, how many days you voted this month and your total votes, to give the vote rewards.
 - A **log of coin and item changes** (for example "+500 coins from /work"). It's used to fix bugs, undo exploits and keep the economy fair.
 - Your **level in each server** you chat in.

@@ -3,7 +3,7 @@ import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
 import { makeId } from '../lib/customId';
 import { logError, logInfo } from '../lib/logger';
-import { claimDueReminders, claimDueTimerReminders, noteReminderSent, setReminders, setTimerReminder } from '../services/reminders';
+import { claimDuePings, claimDueReminders, noteReminderSent, setReminders } from '../services/reminders';
 import { getItem } from '../content/items';
 import { noteUse } from '../services/commandStats';
 import { claimDueVoteReminders } from '../services/votes';
@@ -61,30 +61,30 @@ export const remindersJob: Job = {
   },
 };
 
-/** Every 10 minutes: "your crops are ready" and "your pet is back", for players who turned them on (/remind). */
+/** Every 10 minutes: pings players asked for ("ping me when ready" on /garden, "when back" on /pet). */
 export const timerRemindersJob: Job = {
-  name: 'timer-reminders',
+  name: 'pings',
   schedule: '*/10 * * * *',
   async run(client: Client<true>) {
-    for (const r of await claimDueTimerReminders()) {
+    for (const r of await claimDuePings()) {
       try {
         const user = await client.users.fetch(r.userId);
         const garden = r.kind === 'garden';
         const names = [...new Set(r.crops ?? [])].map((id) => getItem(id)?.name ?? id);
         await user.send({
-          embeds: [embed('economy').setTitle(`${titleIcon('reminder')} ${garden ? 'Your crops are ready' : `${r.petName} is back`}`).setDescription(garden
-            ? `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} ready to harvest. Ready crops wait a while, then wilt to half value.`
+          embeds: [embed('economy').setTitle(`${titleIcon('reminder')} ${garden ? `${names.length === 1 ? names[0] : 'Your crops'} ${names.length === 1 ? 'is' : 'are'} ready` : `${r.petName} is back`}`).setDescription(garden
+            ? `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} ready to harvest in /garden. Ready crops wait a while, then wilt to half value.`
             : `${r.petName} is back from the expedition with loot. Collect it in /pet.`)],
           components: [row(
             btn(ids.go(r.userId, garden ? 'garden' : 'pet'), garden ? 'Open garden' : 'Open pet', MAIN),
             btn(makeId('rm', r.userId, r.kind), 'Off', NAV),
+            btn(makeId('rm', r.userId, 'nopings'), "Don't offer pings", NAV),
           )],
         });
         noteUse(`remind.sent.${r.kind}`, { userId: r.userId });
       } catch (err) {
         const code = (err as { code?: number }).code;
-        if (code === 50007 || code === 10013) await setTimerReminder(r.userId, r.kind, false);
-        else logError('timer reminder', err);
+        if (code !== 50007 && code !== 10013) logError('ping', err);
       }
     }
   },

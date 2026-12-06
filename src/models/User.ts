@@ -90,8 +90,6 @@ const userSchema = new Schema(
       sentDay: { type: Number, default: -1 },
       sentCount: { type: Number, default: 0 },
       lastAt: { type: Date, default: null },
-      /** Garden: the latest ready time already reminded about (a newer ready crop gets a reminder). */
-      gardenAt: { type: Date, default: null },
     },
 
     /** The garden (content/garden.ts). `slots[i]` is plot i: empty when `crop` is null. */
@@ -105,6 +103,8 @@ const userSchema = new Schema(
           plantedAt: { type: Date, default: null },
           readyAt: { type: Date, default: null },
           watered: { type: Boolean, default: false },
+          /** "Ping me when ready" (services/reminders.ts), and whether that ping went out. */
+          ping: { type: Boolean, default: false },
           reminded: { type: Boolean, default: false },
         }, { _id: false })],
         default: [],
@@ -116,6 +116,8 @@ const userSchema = new Schema(
       risk: { type: String, default: null },
       hours: { type: Number, default: null },
       endsAt: { type: Date, default: null },
+      /** "Ping me when back", and whether that ping went out. */
+      ping: { type: Boolean, default: false },
       reminded: { type: Boolean, default: false },
     },
 
@@ -373,10 +375,9 @@ const userSchema = new Schema(
       dmReminders: { type: Boolean, default: false },
       /** No economy hints after /play and /tts say (services/hints.ts). */
       noHints: { type: Boolean, default: false },
-      /** Opt-in reminders (services/reminders.ts): crops ready, pet back. */
-      remindGarden: { type: Boolean, default: false },
-      remindPet: { type: Boolean, default: false },
-      /** The player's time zone as minutes from UTC (for quiet hours); null = not set. */
+      /** "Don't offer pings": hides the Ping buttons on /garden and /pet. */
+      noPings: { type: Boolean, default: false },
+      /** Minutes from UTC, worked out from "What time is it for you right now?" (daily reminder); null = not set. */
       tzOffset: { type: Number, default: null },
       /** UTC hour (0–23) to send reminders; null = the hour they usually claim their daily. */
       remindHour: { type: Number, default: null, min: 0, max: 23 },

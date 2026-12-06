@@ -56,7 +56,7 @@ export async function startExpedition(userId: string, hours: number, risk: Exped
   if (expeditionState(p) !== 'home') throw new UserError(`${p.pet.name} is already out. Collect them first.`);
   const endsAt = new Date(Date.now() + hours * 3_600_000);
   try {
-    await apply(userId, { set: { 'expedition.risk': risk, 'expedition.hours': hours, 'expedition.endsAt': endsAt, 'expedition.reminded': false }, where: { 'expedition.endsAt': null } }, { source: 'expedition.start', meta: { hours, risk } });
+    await apply(userId, { set: { 'expedition.risk': risk, 'expedition.hours': hours, 'expedition.endsAt': endsAt, 'expedition.ping': false, 'expedition.reminded': false }, where: { 'expedition.endsAt': null } }, { source: 'expedition.start', meta: { hours, risk } });
   } catch (err) {
     if (err instanceof EconomyError) throw new UserError('Something changed. Try again.');
     throw err;
@@ -91,4 +91,12 @@ export async function collectExpedition(userId: string, guildId?: string | null,
   noteUse(loot.failed ? 'expedition.failed' : 'expedition.back', { userId, guildId });
   const species = p.pet!.species as PetSpecies;
   return { ...loot, name: p.pet?.name ?? pets[species].name, species, levelUp: newLevel > level };
+}
+
+/** "Ping me when back" (or cancel it) for the current expedition. */
+export async function setExpeditionPing(userId: string, on: boolean, guildId?: string | null): Promise<void> {
+  const p = await getProfile(userId);
+  if (expeditionState(p) !== 'away') throw new UserError('Your pet is home.');
+  await apply(userId, { set: { 'expedition.ping': on, 'expedition.reminded': false }, where: { 'expedition.endsAt': p.expedition!.endsAt } }, { source: 'expedition.ping' });
+  if (on) noteUse('remind.ping.pet', { userId, guildId });
 }

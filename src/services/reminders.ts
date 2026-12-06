@@ -59,25 +59,20 @@ export async function setReminders(userId: string, on: boolean): Promise<void> {
   await User.updateOne({ _id: userId }, { $set: { 'settings.dmReminders': on } });
 }
 
-/* ── Garden and pet reminders (docs/ECONOMY-REWORK.md 3; phase 2 step 4) ─────────────────────────── */
+/* ── Pings and the daily reminder's local time (redesigned 2026-12-06) ─────────────────────────── */
 
-/** Shared by every reminder DM: at most 3 a day, 2 h apart, none 23:00–08:00 local, none after 14 days away. */
-export const reminderLimits = { perDay: 3, gapMs: 2 * 3_600_000, quietFrom: 23, quietTo: 8, inactiveDays: 14 } as const;
+/**
+ * Pings: the player taps "Ping me when ready" (/garden) or "Ping me when back" (/pet) for that crop or
+ * trip, so there's no setup and no quiet hours: they asked. All reminder DMs share a cap of 3 a day.
+ */
+export const reminderLimits = { perDay: 3 } as const;
+/** The daily reminder comes at this local hour if the daily hasn't been claimed. */
+export const DAILY_LOCAL_HOUR = 18;
 
-export interface CapState { reminders?: { sentDay?: number | null; sentCount?: number | null; lastAt?: Date | null } | null; settings?: { tzOffset?: number | null } | null; lastActiveAt?: Date | null }
+export interface CapState { reminders?: { sentDay?: number | null; sentCount?: number | null } | null }
 
-/** Why a reminder can't go out now (null if it can). Quiet hours need the player's time zone. */
-export function reminderBlock(u: CapState, now = new Date()): string | null {
-  const today = dayNumber(now);
-  const r = u.reminders;
-  if (r?.sentDay === today && (r.sentCount ?? 0) >= reminderLimits.perDay) return 'cap';
-  if (r?.lastAt && now.getTime() - new Date(r.lastAt).getTime() < reminderLimits.gapMs) return 'gap';
-  if (u.lastActiveAt && now.getTime() - new Date(u.lastActiveAt).getTime() > reminderLimits.inactiveDays * DAY) return 'inactive';
-  const tz = u.settings?.tzOffset;
-  if (tz === null || tz === undefined) return 'no time zone';
-  const local = new Date(now.getTime() + tz * 60_000).getUTCHours();
-  if (local >= reminderLimits.quietFrom || local < reminderLimits.quietTo) return 'quiet';
-  return null;
+export function capReached(u: CapState, now = new Date()): boolean {
+  return u.reminders?.sentDay === dayNumber(now) && (u.reminders.sentCount ?? 0) >= reminderLimits.perDay;
 }
 
 /** Counts a sent reminder against the shared cap (also called for daily/weekly reminders). */
@@ -92,36 +87,61 @@ export async function noteReminderSent(userId: string, now = new Date()): Promis
   if (u) await User.updateOne({ _id: userId }, { $set: sentUpdate(u as CapState, now) });
 }
 
-export interface DueTimerReminder { userId: string; kind: 'garden' | 'pet'; crops?: string[]; petName?: string }
+export interface DuePing { userId: string; kind: 'garden' | 'pet'; crops?: string[]; petName?: string }
 
-/**
- * Garden ("crops ready") and pet ("back from the expedition") reminders that are due and allowed now.
- * Each is claimed with one conditional update before sending, so it can't go out twice.
- */
-export async function claimDueTimerReminders(now = new Date()): Promise<DueTimerReminder[]> {
-  const due: DueTimerReminder[] = [];
-  const garden = User.find({ 'settings.remindGarden': true, 'garden.slots.readyAt': { $lte: now } },
-    { garden: 1, reminders: 1, settings: 1, lastActiveAt: 1 }, { lean: true }).cursor();
+/** Pings that are due: pinged crops now ready, pinged pets now back. Claimed before sending, so each goes out once. */
+export async function claimDuePings(now = new Date()): Promise<DuePing[]> {
+  const due: DuePing[] = [];
+  const garden = User.find({ 'garden.slots': { $elemMatch: { ping: true, reminded: { $ne: true }, readyAt: { $lte: now } } } },
+    { garden: 1, reminders: 1 }, { lean: true }).cursor();
   for await (const u of garden) {
-    const slots = ((u.garden?.slots ?? []) as { crop?: string | null; readyAt?: Date | null }[]).filter((x) => x?.crop && x.readyAt && new Date(x.readyAt).getTime() <= now.getTime());
-    const latest = Math.max(...slots.map((x) => new Date(x.readyAt!).getTime()));
-    const seen = u.reminders?.gardenAt ? new Date(u.reminders.gardenAt).getTime() : 0;
-    if (!slots.length || latest <= seen || reminderBlock(u as CapState, now)) continue;
-    const res = await User.updateOne({ _id: u._id, 'reminders.gardenAt': u.reminders?.gardenAt ?? null, 'reminders.lastAt': u.reminders?.lastAt ?? null },
-      { $set: { ...sentUpdate(u as CapState, now), 'reminders.gardenAt': new Date(latest) } });
-    if (res.modifiedCount) due.push({ userId: String(u._id), kind: 'garden', crops: slots.map((x) => x.crop!) });
+    if (capReached(u as CapState, now)) continue;
+    const slots = ((u.garden?.slots ?? []) as { crop?: string | null; readyAt?: Date | null; ping?: boolean; reminded?: boolean }[]);
+    const ready = slots.filter((x) => x?.crop && x.ping && !x.reminded && x.readyAt && new Date(x.readyAt).getTime() <= now.getTime());
+    if (!ready.length) continue;
+    // Mark them pinged and bump the garden's version (services/garden.ts), in one conditional update
+    const marked = slots.map((x) => (ready.includes(x) ? { ...x, reminded: true } : x));
+    const res = await User.updateOne({ _id: u._id, 'garden.v': u.garden?.v ?? { $in: [null, 0] } },
+      { $set: { ...sentUpdate(u as CapState, now), 'garden.slots': marked, 'garden.v': (u.garden?.v ?? 0) + 1 } });
+    if (res.modifiedCount) due.push({ userId: String(u._id), kind: 'garden', crops: ready.map((x) => x.crop!) });
   }
-  const pets = User.find({ 'settings.remindPet': true, 'expedition.endsAt': { $lte: now }, 'expedition.reminded': { $ne: true } },
-    { pet: 1, expedition: 1, reminders: 1, settings: 1, lastActiveAt: 1 }, { lean: true }).cursor();
+  const pets = User.find({ 'expedition.ping': true, 'expedition.reminded': { $ne: true }, 'expedition.endsAt': { $lte: now } },
+    { pet: 1, reminders: 1 }, { lean: true }).cursor();
   for await (const u of pets) {
-    if (reminderBlock(u as CapState, now)) continue;
-    const res = await User.updateOne({ _id: u._id, 'expedition.reminded': { $ne: true }, 'reminders.lastAt': u.reminders?.lastAt ?? null },
-      { $set: { ...sentUpdate(u as CapState, now), 'expedition.reminded': true } });
+    if (capReached(u as CapState, now)) continue;
+    const res = await User.updateOne({ _id: u._id, 'expedition.reminded': { $ne: true } }, { $set: { ...sentUpdate(u as CapState, now), 'expedition.reminded': true } });
     if (res.modifiedCount) due.push({ userId: String(u._id), kind: 'pet', petName: u.pet?.name ?? 'Your pet' });
   }
   return due;
 }
 
-export async function setTimerReminder(userId: string, kind: 'garden' | 'pet', on: boolean): Promise<void> {
-  await User.updateOne({ _id: userId }, { $set: { [kind === 'garden' ? 'settings.remindGarden' : 'settings.remindPet']: on } });
+/** Cancels a ping (the DM's Off button, or Cancel on /garden or /pet). */
+export async function cancelPing(userId: string, kind: 'garden' | 'pet'): Promise<void> {
+  if (kind === 'pet') {
+    await User.updateOne({ _id: userId }, { $set: { 'expedition.ping': false } });
+    return;
+  }
+  await User.updateOne({ _id: userId }, { $set: { 'garden.slots.$[s].ping': false }, $inc: { 'garden.v': 1 } }, { arrayFilters: [{ 's.ping': true }] });
 }
+
+/**
+ * "What time is it for you right now?": the offset from UTC (whole hours) for a local time the player
+ * tapped, given as minutes since midnight. Also sets the daily reminder for 6 PM their time.
+ */
+export function offsetFor(localMinutes: number, now = new Date()): number {
+  const utc = now.getUTCHours() * 60 + now.getUTCMinutes();
+  let diff = localMinutes - utc;
+  // Offsets run from UTC−10 to UTC+14 (UTC−11/−12 are nearly uninhabited; +13 is New Zealand in summer)
+  if (diff < -10 * 60) diff += 24 * 60;
+  if (diff > 14 * 60) diff -= 24 * 60;
+  return Math.round(diff / 60) * 60;
+}
+
+export const utcHourForLocal = (localHour: number, offsetMinutes: number): number => (((localHour * 60 - offsetMinutes) / 60) % 24 + 24) % 24;
+
+/** A guess at someone's UTC offset (minutes) from their Discord language, to offer nearby times first. */
+const LOCALE_OFFSET: Record<string, number> = {
+  'en-US': -300, 'es-419': -300, 'pt-BR': -180, 'en-GB': 0, de: 60, fr: 60, es: 60, 'es-ES': 60, it: 60, nl: 60, pl: 60, 'sv-SE': 60, da: 60, no: 60, cs: 60, hu: 60, hr: 60,
+  fi: 120, el: 120, ro: 120, bg: 120, uk: 120, lt: 120, ru: 180, tr: 180, hi: 330, th: 420, vi: 420, id: 420, 'zh-CN': 480, 'zh-TW': 480, ja: 540, ko: 540,
+};
+export const guessOffset = (locale: string | null | undefined): number => LOCALE_OFFSET[locale ?? ''] ?? LOCALE_OFFSET[(locale ?? '').split('-')[0]!] ?? 0;

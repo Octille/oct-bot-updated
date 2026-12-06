@@ -1,22 +1,29 @@
 import { noteUse } from '../services/commandStats';
 import { defineComponent } from '../framework/types';
 import { icon } from '../lib/icons';
-import { setReminders, setTimerReminder } from '../services/reminders';
+import { cancelPing, setReminders } from '../services/reminders';
+import { User } from '../models/User';
 
 /** "Turn off reminders" in a reminder DM: `rm:<userId>:off`. */
 export const remindersHandler = defineComponent({
   prefix: 'rm',
   async execute({ interaction, id }) {
     if (!interaction.isButton()) return;
-    // rm:<user>:off (daily/weekly), rm:<user>:garden, rm:<user>:pet
+    // rm:<user>:off (daily/weekly), rm:<user>:garden / pet (cancel that ping), rm:<user>:nopings
     const kind = id.args[0];
     if (kind === 'garden' || kind === 'pet') {
-      await setTimerReminder(interaction.user.id, kind, false);
+      await cancelPing(interaction.user.id, kind);
       noteUse(`remind.off.${kind}`, { userId: interaction.user.id });
-      await interaction.update({ content: `${icon('success')} ${kind === 'garden' ? 'Garden' : 'Pet'} reminders are off. Turn them back on in \`/remind\`.`, embeds: [], components: [] });
+      await interaction.update({ content: `${icon('success')} Ping cancelled.`, embeds: [], components: [] });
+      return;
+    }
+    if (kind === 'nopings') {
+      await User.updateOne({ _id: interaction.user.id }, { $set: { 'settings.noPings': true } });
+      noteUse('remind.off.pings', { userId: interaction.user.id });
+      await interaction.update({ content: `${icon('success')} I won't offer pings any more.`, embeds: [], components: [] });
       return;
     }
     await setReminders(interaction.user.id, false);
-    await interaction.update({ content: `${icon('success')} Reminders are off. Turn them back on in \`/remind\`.`, embeds: [], components: [] });
+    await interaction.update({ content: `${icon('success')} Reminders are off. Turn them back on in \`/quests\`.`, embeds: [], components: [] });
   },
 });

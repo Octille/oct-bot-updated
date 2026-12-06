@@ -10,7 +10,8 @@ import { unlockLevel } from '../../services/progression';
 import { bonusName, claimBonus, claimQuest, nextReset, questDone, questLabel, questProgress, questSet, rerollQuest } from '../../services/quests';
 import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { back, btn, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
-import { remindHour } from '../../services/reminders';
+import { DAILY_LOCAL_HOUR, guessOffset, remindHour, utcHourForLocal } from '../../services/reminders';
+import { noteUse } from '../../services/commandStats';
 import type { ScreenModule } from './types';
 
 function view(ctx: ScreenCtx, scope: QuestScope): Payload {
@@ -37,7 +38,7 @@ function view(ctx: ScreenCtx, scope: QuestScope): Payload {
   if (p.settings?.dmReminders) {
     const hour = remindHour(p.settings?.remindHour, p.streak?.lastDaily);
     const at = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + hour * 3_600_000);
-    e.addFields({ name: 'DM reminders', value: `On, at <t:${Math.floor(at.getTime() / 1000)}:t> your time${p.settings?.remindHour === null || p.settings?.remindHour === undefined ? ' (when you usually claim)' : ''}` });
+    e.addFields({ name: 'DM reminders', value: `On: if your daily isn't claimed by <t:${Math.floor(at.getTime() / 1000)}:t>${p.settings?.remindHour === null || p.settings?.remindHour === undefined ? ' (when you usually claim)' : ''}` });
   }
 
   const claimables = s.list.map((q, i) => ({ q, i })).filter(({ q }) => !q.claimed && questDone(p, q));
@@ -57,7 +58,7 @@ function view(ctx: ScreenCtx, scope: QuestScope): Payload {
     back(ctx, null),
     btn(ids.nav(ctx.owner, ctx.origin, `quests.${scope === 'daily' ? 'weekly' : 'daily'}`), scope === 'daily' ? 'Weekly quests' : 'Daily quests', NAV),
     btn(ids.act(ctx.owner, ctx.origin, `quests.${scope}`, 'remind'), p.settings?.dmReminders ? 'Turn off reminders' : 'DM me reminders', NAV),
-    ...(p.settings?.dmReminders ? [btn(ids.act(ctx.owner, ctx.origin, `quests.${scope}`, 'hour'), 'Remind me at…', NAV)] : []),
+    ...(p.settings?.dmReminders ? [btn(ids.nav(ctx.owner, ctx.origin, `quests.${scope}.tz.${p.settings?.tzOffset ?? 0}`), 'Change my time', NAV)] : []),
   ));
   return { embeds: [e], components };
 }
@@ -65,7 +66,9 @@ function view(ctx: ScreenCtx, scope: QuestScope): Payload {
 /** quests.daily · quests.weekly */
 export const questsScreen: ScreenModule = {
   render(path, ctx) {
-    return view(ctx, path[1] === 'weekly' ? 'weekly' : 'daily');
+    const scope = path[1] === 'weekly' ? 'weekly' : 'daily';
+    if (path[2] === 'tz') return timeView(ctx, scope, path[3] ?? '0');
+    return view(ctx, scope);
   },
 
   async act(path, action, args, interaction, ctx) {
@@ -86,26 +89,18 @@ export const questsScreen: ScreenModule = {
           const q = await rerollQuest(ctx.owner, scope, Number(interaction.values[0]));
           return { path: here, note: `${icon('success')} New quest: **${questLabel(q)}**.` };
         }
-        case 'hour': {
-          if (!interaction.isButton()) return { path: here };
-          const input = new TextInputBuilder().setCustomId('hour').setLabel('Hour in UTC (0–23), or "auto"').setPlaceholder(`Now it's ${new Date().getUTCHours()}:00 UTC`)
-            .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(5);
-          await interaction.showModal(new ModalBuilder().setCustomId(ids.act(ctx.owner, ctx.origin, here, 'hoursub')).setTitle('Remind me at…')
-            .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input)));
-          return { handled: true };
-        }
-        case 'hoursub': {
-          if (!interaction.isModalSubmit()) return { path: here };
-          const raw = interaction.fields.getTextInputValue('hour').trim().toLowerCase().replace(/:00$/, '');
-          const hour = raw === 'auto' ? null : Number(raw);
-          if (hour !== null && (!Number.isInteger(hour) || hour < 0 || hour > 23)) throw new UserError('Enter a whole hour from 0 to 23 (UTC), or "auto".');
-          await apply(ctx.owner, { set: { 'settings.remindHour': hour } }, { source: 'settings' });
-          if (hour === null) return { path: here, note: `${icon('success')} Reminders will come around when you usually claim your daily.` };
-          const at = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + hour * 3_600_000);
-          return { path: here, note: `${icon('success')} Reminders will come at <t:${Math.floor(at.getTime() / 1000)}:t> your time.` };
+        case 'tzset': {
+          // "What time is it for you right now?": the tapped offset; remind at 6 PM their time
+          const offset = Number(args[0]);
+          if (!Number.isInteger(offset) || offset < -600 || offset > 840) return { path: here };
+          await apply(ctx.owner, { set: { 'settings.tzOffset': offset, 'settings.dmReminders': true, 'settings.remindHour': utcHourForLocal(DAILY_LOCAL_HOUR, offset) } }, { source: 'settings' });
+          noteUse('remind.daily.on', { userId: ctx.owner });
+          return { path: here, note: `${icon('success')} Got it. If your daily isn't claimed by 6 PM your time, I'll DM you (DMs must be open). Turn it off here any time.` };
         }
         case 'remind': {
           const on = !ctx.profile.settings?.dmReminders;
+          // First time: ask what time it is for them, instead of a time zone menu
+          if (on && (ctx.profile.settings?.tzOffset === null || ctx.profile.settings?.tzOffset === undefined)) return { path: `${here}.tz.${guessOffset(interaction.locale)}` };
           await apply(ctx.owner, { set: { 'settings.dmReminders': on } }, { source: 'settings' });
           return { path: here, note: on ? `${icon('success')} I'll DM you when your daily or weekly is ready and you haven't claimed it. Make sure your DMs are open.` : 'Reminders off.' };
         }
@@ -116,4 +111,42 @@ export const questsScreen: ScreenModule = {
     }
     return { path: here };
   },
+};
+
+/** Local time now at a UTC offset (minutes), like "6:40 PM". */
+function localNow(offset: number, now = Date.now()): string {
+  const d = new Date(now + offset * 60_000);
+  const h = d.getUTCHours();
+  return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * "What time is it for you right now?": six nearby times (around a guess from the Discord language),
+ * or all 24 with "Other time". Tapping one works out the time zone.
+ */
+function timeView(ctx: ScreenCtx, scope: QuestScope, arg: string): Payload {
+  const here = `quests.${scope}`;
+  const all = arg === 'all';
+  const guess = Math.round((Number(arg) || 0) / 60) * 60;
+  const offsets = all
+    ? Array.from({ length: 24 }, (_, i) => (i - 10) * 60).sort((a, b) => localSort(a) - localSort(b))
+    : [-2, -1, 0, 1, 2, 3].map((k) => guess + k * 60).filter((o) => o >= -600 && o <= 840);
+  const buttons = offsets.map((o) => btn(ids.act(ctx.owner, ctx.origin, here, 'tzset', o), localNow(o), NAV));
+  const rows = [];
+  for (let i = 0; i < buttons.length; i += 5) rows.push(row(...buttons.slice(i, i + 5)));
+  const nav = [back(ctx, here), ...(all ? [] : [btn(ids.nav(ctx.owner, ctx.origin, `${here}.tz.all`), 'Other time', NAV)])];
+  if (all) rows[rows.length - 1]!.components.length < 5 ? rows[rows.length - 1]!.addComponents(...nav) : rows.push(row(...nav));
+  else rows.push(row(...nav));
+  return {
+    embeds: [embed('economy').setTitle(`${titleIcon('reminder')} Daily reminder`).setDescription([
+      '**What time is it for you right now?**',
+      `I'll DM you at 6 PM your time if your daily isn't claimed. That's the only reminder that repeats; at most 3 reminder DMs a day in total.`,
+    ].join('\n'))],
+    components: rows.slice(0, 5),
+  };
+}
+
+const localSort = (offset: number): number => {
+  const d = new Date(Date.now() + offset * 60_000);
+  return d.getUTCHours() * 60 + d.getUTCMinutes();
 };

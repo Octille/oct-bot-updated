@@ -95,7 +95,7 @@ function crawl(start: string, p: Profile, origin: Origin): Seen[] {
   return [...seen].map(([path, payload]) => ({ path, payload }));
 }
 
-const ENTRY = ['hub', 'shop', 'shop.tools', 'inv.all.0', 'inv.sell.all.0.all', 'inv.sell.r-legendary.1.all', 'wardrobe', 'bal', 'job', 'dex.all', 'help', 'jail', 'ach', 'prestige', 'prestige.confirm', 'casino', 'quests.daily', 'quests.weekly', 'pet', 'biz', 'progress', 'garden', 'remind', 'craft.tools'];
+const ENTRY = ['hub', 'shop', 'shop.tools', 'inv.all.0', 'inv.sell.all.0.all', 'inv.sell.r-legendary.1.all', 'wardrobe', 'bal', 'job', 'dex.all', 'help', 'jail', 'ach', 'prestige', 'prestige.confirm', 'casino', 'quests.daily', 'quests.weekly', 'pet', 'biz', 'progress', 'garden', 'craft.tools'];
 
 describe('every menu screen', () => {
   for (const [who, p] of Object.entries(players)) {

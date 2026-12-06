@@ -4,9 +4,8 @@ import { UserError } from '../../lib/errors';
 import { embed } from '../../lib/embeds';
 import { coins, num, timeLeft } from '../../lib/format';
 import { icon, titleIcon } from '../../lib/icons';
-import { buyPlot, harvestAll, nextPlotPrice, plant, plotsOf, waterAll } from '../../services/garden';
+import { buyPlot, harvestAll, nextPlotPrice, plant, plotsOf, setGardenPing, waterAll } from '../../services/garden';
 import { unlockLevel } from '../../services/progression';
-import { setTimerReminder } from '../../services/reminders';
 import { back, btn, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
 import type { ScreenModule } from './types';
 
@@ -58,7 +57,7 @@ function view(ctx: ScreenCtx, tier?: number): Payload {
     btn(ids.act(ctx.owner, ctx.origin, 'garden', 'harvest'), 'Harvest all', MAIN, { disabled: !ready }),
     btn(ids.act(ctx.owner, ctx.origin, 'garden', 'water'), 'Water all', NAV, { disabled: !dry }),
     ...(price !== null ? [btn(ids.act(ctx.owner, ctx.origin, 'garden', 'plot'), `Buy plot · ${coins(price).replace(/\*/g, '')}`, NAV, { disabled: p.wallet < price })] : []),
-    btn(ids.act(ctx.owner, ctx.origin, 'garden', 'remind'), p.settings?.remindGarden ? 'Reminder: on' : 'Remind me', NAV),
+    ...pingButton(ctx, plots),
   ));
   return { embeds: [e], components };
 }
@@ -98,11 +97,10 @@ export const gardenScreen: ScreenModule = {
           const n = await buyPlot(ctx.owner, interaction.guildId);
           return { path: 'garden', note: `${icon('success')} Plot ${n} is yours.` };
         }
-        case 'remind': {
-          const on = !ctx.profile.settings?.remindGarden;
-          if (on && (ctx.profile.settings?.tzOffset === null || ctx.profile.settings?.tzOffset === undefined)) return { path: 'garden', note: `${icon('warning')} Set your time zone in \`/remind\` first, so reminders never come at night.` };
-          await setTimerReminder(ctx.owner, 'garden', on);
-          return { path: 'garden', note: on ? `${icon('success')} I'll DM you when crops are ready (at most 3 reminders a day, never at night). Turn it off in /remind or with the Off button.` : 'Garden reminders are off.' };
+        case 'ping':
+        case 'unping': {
+          const n = await setGardenPing(ctx.owner, action === 'ping', interaction.guildId);
+          return { path: 'garden', note: action === 'ping' ? `${icon('success')} I'll DM you when ${n === 1 ? 'it\'s' : 'they\'re'} ready (at most 3 DMs a day).` : 'Ping cancelled.' };
         }
       }
     } catch (err) {
@@ -112,3 +110,14 @@ export const gardenScreen: ScreenModule = {
     return { path: 'garden' };
   },
 };
+
+/** 🔔 Ping me when ready / Cancel ping (hidden for players who chose "Don't offer pings"). */
+function pingButton(ctx: ScreenCtx, plots: ReturnType<typeof plotsOf>) {
+  if (ctx.profile.settings?.noPings) return [];
+  const slots = (ctx.profile.garden?.slots ?? []) as unknown as ({ ping?: boolean } | null)[];
+  const growing = plots.filter((x) => x.state === 'growing');
+  const unpinged = growing.filter((x) => !slots[x.index]?.ping);
+  if (unpinged.length) return [btn(ids.act(ctx.owner, ctx.origin, 'garden', 'ping'), 'Ping me when ready', NAV, { emoji: '🔔' })];
+  if (growing.length) return [btn(ids.act(ctx.owner, ctx.origin, 'garden', 'unping'), 'Cancel ping', NAV, { emoji: '🔕' })];
+  return [];
+}

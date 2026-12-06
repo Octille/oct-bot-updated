@@ -1,8 +1,7 @@
 import { cheapestCrop } from '../../services/garden';
-import { collectExpedition, expectedExpeditionCoins, expeditionState, startExpedition } from '../../services/expeditions';
+import { collectExpedition, expectedExpeditionCoins, expeditionState, setExpeditionPing, startExpedition } from '../../services/expeditions';
 import { expeditionRules, type ExpeditionRisk } from '../../content/pets';
 import { getItem, itemLabel } from '../../content/items';
-import { setTimerReminder } from '../../services/reminders';
 import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { icon, titleIcon } from '../../lib/icons';
 import { embed } from '../../lib/embeds';
@@ -73,7 +72,9 @@ function petView(ctx: ScreenCtx): Payload {
   const row2 = [];
   if (state === 'back') row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'collect'), 'Collect expedition loot', MAIN));
   if (crop && fedReady) row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'feedcrop', crop), `Feed a ${getItem(crop)?.name ?? 'crop'}`, NAV));
-  row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'remind'), p.settings?.remindPet ? 'Reminder: on' : 'Remind me when back', NAV));
+  if (state === 'away' && !p.settings?.noPings) row2.push(p.expedition?.ping
+    ? btn(ids.act(ctx.owner, ctx.origin, 'pet', 'unping'), 'Cancel ping', NAV, { emoji: '🔕' })
+    : btn(ids.act(ctx.owner, ctx.origin, 'pet', 'ping'), 'Ping me when back', NAV, { emoji: '🔔' }));
   return {
     embeds: [e],
     components: [...extra, row(...row2), row(
@@ -129,12 +130,10 @@ export const petScreen: ScreenModule = {
           const r = await carePet(ctx.owner, 'feed', new Date(), _args[0]);
           return { path: 'pet', note: `${icon('success')} Fed ${ctx.profile.pet?.name} a ${getItem(_args[0]!)?.name ?? 'crop'}. Happiness ${r.happiness}%.${r.levelUp ? ' **Level up!**' : ''}` };
         }
-        case 'remind': {
-          const on = !ctx.profile.settings?.remindPet;
-          if (on && (ctx.profile.settings?.tzOffset === null || ctx.profile.settings?.tzOffset === undefined)) return { path: 'pet', note: `${icon('warning')} Set your time zone in \`/remind\` first, so reminders never come at night.` };
-          await setTimerReminder(ctx.owner, 'pet', on);
-          return { path: 'pet', note: on ? `${icon('success')} I'll DM you when your pet is back (at most 3 reminders a day, never at night). Turn it off in /remind or with the Off button.` : 'Pet reminders are off.' };
-        }
+        case 'ping':
+        case 'unping':
+          await setExpeditionPing(ctx.owner, action === 'ping', interaction.guildId);
+          return { path: 'pet', note: action === 'ping' ? `${icon('success')} I'll DM you when ${ctx.profile.pet?.name} is back (at most 3 DMs a day).` : 'Ping cancelled.' };
         case 'feed':
         case 'play': {
           const r = await carePet(ctx.owner, action);
