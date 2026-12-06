@@ -7,6 +7,8 @@ export interface Animal {
   name: string;
   emoji: string;
   rarity: Rarity;
+  /** Hunting area (content/skills.ts); 1 = the Meadow. */
+  area?: number;
 }
 
 export const animals: readonly Animal[] = [
@@ -23,6 +25,26 @@ export const animals: readonly Animal[] = [
   { id: 'hunt_moose', name: 'Moose', emoji: '🫎', rarity: 'legendary' },
   { id: 'hunt_stag', name: 'White Stag', emoji: '🤍', rarity: 'legendary' },
   { id: 'hunt_phoenix', name: 'Phoenix', emoji: '🐦‍🔥', rarity: 'mythic' },
+  // Forest (area 2)
+  { id: 'hunt_badger', name: 'Badger', emoji: '🦡', rarity: 'common', area: 2 },
+  { id: 'hunt_owl', name: 'Owl', emoji: '🦉', rarity: 'uncommon', area: 2 },
+  { id: 'hunt_lynx', name: 'Lynx', emoji: '🐈', rarity: 'rare', area: 2 },
+  { id: 'hunt_blackbear', name: 'Black Bear', emoji: '🐻', rarity: 'epic', area: 2 },
+  // Tundra (area 3)
+  { id: 'hunt_hare', name: 'Arctic Hare', emoji: '🐇', rarity: 'uncommon', area: 3 },
+  { id: 'hunt_arcticfox', name: 'Arctic Fox', emoji: '🦊', rarity: 'rare', area: 3 },
+  { id: 'hunt_ram', name: 'Bighorn Ram', emoji: '🐏', rarity: 'epic', area: 3 },
+  { id: 'hunt_polarbear', name: 'Polar Bear', emoji: '🐻‍❄️', rarity: 'legendary', area: 3 },
+  // Jungle (area 4)
+  { id: 'hunt_toucan', name: 'Toucan', emoji: '🐦', rarity: 'rare', area: 4 },
+  { id: 'hunt_python', name: 'Python', emoji: '🐍', rarity: 'epic', area: 4 },
+  { id: 'hunt_tiger', name: 'Bengal Tiger', emoji: '🐅', rarity: 'legendary', area: 4 },
+  { id: 'hunt_gorilla', name: 'Silverback', emoji: '🦍', rarity: 'legendary', area: 4 },
+  // Badlands (area 5)
+  { id: 'hunt_vulture', name: 'Vulture', emoji: '🦅', rarity: 'epic', area: 5 },
+  { id: 'hunt_scorpion', name: 'Giant Scorpion', emoji: '🦂', rarity: 'legendary', area: 5 },
+  { id: 'hunt_bison', name: 'Bison', emoji: '🦬', rarity: 'legendary', area: 5 },
+  { id: 'hunt_thunderbird', name: 'Thunderbird', emoji: '🦅', rarity: 'mythic', area: 5 },
 ];
 
 /** Base rarity weights (Slingshot). Weapon luck moves weight away from common. */

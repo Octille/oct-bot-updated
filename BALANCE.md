@@ -34,9 +34,9 @@ These targets are enforced by tests in `tests/game.test.ts` ("balance targets"),
 | Stage | Work | Mine | Fish | Hunt | Dig | Crime | Beg | Search | **Gross / hour** | Tool wear | **Net / hour** |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | New player (first hour) | ₪ 2,798 (18%) | ₪ 3,260 (21%) | ₪ 5,309 (35%) | ₪ 0 (0%) | ₪ 0 (0%) | ₪ 0 (0%) | ₪ 1,341 (9%) | ₪ 2,555 (17%) | **₪ 15,262** | −₪ 75 (0%) | **₪ 15,187** |
-| Early (level 5, day ~2) | ₪ 5,231 (16%) | ₪ 5,972 (18%) | ₪ 7,591 (23%) | ₪ 2,973 (9%) | ₪ 4,431 (14%) | ₪ 2,302 (7%) | ₪ 1,341 (4%) | ₪ 2,555 (8%) | **₪ 32,396** | −₪ 2,618 (8%) | **₪ 29,778** |
-| Mid (level 15, week ~3) | ₪ 15,037 (22%) | ₪ 15,194 (22%) | ₪ 14,591 (22%) | ₪ 7,349 (11%) | ₪ 9,447 (14%) | ₪ 2,302 (3%) | ₪ 1,341 (2%) | ₪ 2,555 (4%) | **₪ 67,815** | −₪ 8,650 (13%) | **₪ 59,165** |
-| Late (level 35+) | ₪ 34,913 (27%) | ₪ 33,909 (27%) | ₪ 26,247 (21%) | ₪ 11,990 (9%) | ₪ 14,690 (11%) | ₪ 2,302 (2%) | ₪ 1,341 (1%) | ₪ 2,555 (2%) | **₪ 127,947** | −₪ 17,988 (14%) | **₪ 109,959** |
+| Early (level 5, day ~2) | ₪ 5,231 (16%) | ₪ 5,919 (18%) | ₪ 7,748 (24%) | ₪ 3,053 (9%) | ₪ 4,520 (14%) | ₪ 2,302 (7%) | ₪ 1,341 (4%) | ₪ 2,555 (8%) | **₪ 32,669** | −₪ 2,697 (8%) | **₪ 29,972** |
+| Mid (level 15, week ~3) | ₪ 15,037 (22%) | ₪ 15,310 (22%) | ₪ 15,035 (22%) | ₪ 7,563 (11%) | ₪ 9,644 (14%) | ₪ 2,302 (3%) | ₪ 1,341 (2%) | ₪ 2,555 (4%) | **₪ 68,786** | −₪ 9,083 (13%) | **₪ 59,704** |
+| Late (level 35+) | ₪ 34,913 (27%) | ₪ 34,292 (26%) | ₪ 27,170 (21%) | ₪ 12,395 (10%) | ₪ 15,039 (12%) | ₪ 2,302 (2%) | ₪ 1,341 (1%) | ₪ 2,555 (2%) | **₪ 130,008** | −₪ 19,427 (15%) | **₪ 110,581** |
 
 Assumes every command is used as soon as its cooldown ends, 85% of minigames won (30% perfect), 80% of fish reeled in and 75% of hunts hit. Finds count at their full value (instant bonus + sell price). Crime (unlocked at level 3) is the average of the three crimes. Percentages are each loop's share of gross income. A new player has no weapon or shovel yet, so hunt and dig are zero in the first row.
 
@@ -160,18 +160,18 @@ An engaged player's day: 1.5 active hours of activities, all quests, 3 drops, on
 
 | Source (per day) | Lv 0 | Lv 5 | Lv 15 | Lv 35 |
 |---|---|---|---|---|
-| activities | ₪22,780 (46%) | ₪44,667 (57%) | ₪88,747 (65%) | ₪164,939 (64%) |
+| activities | ₪22,780 (46%) | ₪44,959 (57%) | ₪89,556 (66%) | ₪165,871 (64%) |
 | quests | ₪8,895 (18%) | ₪10,770 (14%) | ₪14,520 (11%) | ₪30,710 (12%) |
 | drops | ₪3,766 (8%) | ₪3,766 (5%) | ₪3,766 (3%) | ₪3,766 (1%) |
 | raid | ₪5,108 (10%) | ₪5,108 (7%) | ₪5,108 (4%) | ₪5,108 (2%) |
 | goal | ₪4,193 (9%) | ₪4,193 (5%) | ₪4,193 (3%) | ₪4,193 (2%) |
 | business | ₪0 (0%) | ₪4,176 (5%) | ₪8,352 (6%) | ₪25,272 (10%) |
-| pet | ₪0 (0%) | ₪-777 (-1%) | ₪1,219 (1%) | ₪7,247 (3%) |
+| pet | ₪0 (0%) | ₪-775 (-1%) | ₪1,239 (1%) | ₪7,294 (3%) |
 | season | ₪1,045 (2%) | ₪1,045 (1%) | ₪1,045 (1%) | ₪1,045 (0%) |
 | vote | ₪3,489 (7%) | ₪5,289 (7%) | ₪8,889 (7%) | ₪16,089 (6%) |
-| **Total** | **₪49,277** | **₪78,238** | **₪135,839** | **₪258,370** |
+| **Total** | **₪49,277** | **₪78,531** | **₪136,668** | **₪259,348** |
 | 2a baseline (1.5 h) | ₪22,950 | ₪46,950 | ₪103,350 | ₪194,850 |
-| vs 2a (without votes) | +100% ⚠️ | +55% ⚠️ | +23% ⚠️ | +24% ⚠️ |
+| vs 2a (without votes) | +100% ⚠️ | +56% ⚠️ | +24% ⚠️ | +25% ⚠️ |
 | vote streak crates, first month only | ₪3,451 | ₪3,451 | ₪3,451 | ₪3,451 |
 
 | Sink at level 35 (per day) | ₪/day | Share of gross income | Assumption |
@@ -237,3 +237,13 @@ One-off rewards, not in the daily income table (docs/ECONOMY-REWORK.md 5; conten
 - **Whole page complete:** +1 luck in that page's activity (fish, hunt, dig), at most +3. The only lasting effect.
 - **Shinies:** 1 in 256 catches/finds of book items (1 in 200 with a Luck Potion); sell for 5×, so about +1.6% on the sale value of those items.
 - **Backfill (2026-12-06 dry run):** 14 of 451 profiles get finds from the fishdex, inventories and logged finds; nobody has a reward due yet (₪0). Rewards that become due pay out once, when the player next plays.
+
+## Skills and areas (phase 2 step 2, 2026-12-06)
+
+docs/ECONOMY-REWORK.md 2.1; content/skills.ts. The per-hour and daily tables above include areas: each stage uses the area its players typically reach (level 5: area 2, level 15: area 3, level 35: area 5).
+- **Skills:** Fishing, Mining, Hunting, Digging, levels 1–50. Total XP for level n = 25 × (n − 1)². XP per action: fish 30, hunt 40, mine 50, dig 50 (≈600 per active hour each); +50% for a rare find, +150% for epic or better, a third for a miss. Level 10 ≈ 3.4 h of that activity, 25 ≈ 24 h, 45 (area 5) ≈ 80 h, 50 ≈ 100 h.
+- **Starting levels:** past actions × today's XP per action, capped at level 25 (2026-12-06 dry run: 4 of 451 profiles get one; two reach the cap in Mining).
+- **Areas** (5 per skill; skill level 1 / 10 / 20 / 30 / 45 and tool tier 1–5): rarity luck +0 / +0.25 / +0.5 / +0.6 / +0.75, shiny 1/256 / 1/224 / 1/192 / 1/160 / 1/128, tool wear ×1.00 / 1.03 / 1.05 / 1.07 / 1.08. **No coin multiplier.** The doc's ×1.15–1.6 wear and +0.5–2 luck broke two targets (wear 10–15% of income; late game under +25% vs 2a), so both are smaller.
+- **Effect** (`tests/skills.test.ts` "income guard"): gross per hour +0.8% (level 5), +1.4% (15), +2.0% (35); net per hour +0.7% / +0.9% / +0.7%; daily totals +0.4% / +0.6% / +0.4%. Well within the +10% limit.
+- **New finds:** 86 (fish 20, animals 16, gems 20, dig finds 30: 10 treasures and 20 fossils), each sold at its rarity's normal price. Pages: Fish 36, Wildlife 29, Gems 25, Treasures 24, Fossils 20 (134 items).
+- **New one-off book rewards:** 16 area sets, ₪25k / 60k / 120k / 250k for areas 2–5 plus a title (₪1.82M in total); Fossils page steps ₪19k / 75k / 250k / 938k.

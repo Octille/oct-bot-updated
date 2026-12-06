@@ -1,3 +1,4 @@
+import { inArea } from './fishing';
 import { animalRarityWeights, animals, animalValue, huntDelay, huntLuckPerPoint, huntWindowMs, type Animal } from '../content/hunting';
 import { rarities, type Rarity } from '../content/rarity';
 import { defaultRng, pick, randInt, weighted, type Rng } from '../lib/rng';
@@ -12,10 +13,10 @@ export interface Hunt {
   value: number;
 }
 
-export function planHunt(luck: number, valueMult: number, rng: Rng = defaultRng): Hunt {
+export function planHunt(luck: number, valueMult: number, rng: Rng = defaultRng, area = 1): Hunt {
   const weights = boostedWeights(animalRarityWeights, luck, huntLuckPerPoint);
   const rarity = weighted(rarities, (r) => weights[r], rng);
-  const animal = pick(animals.filter((a) => a.rarity === rarity), rng);
+  const animal = pick(inArea(animals, area).filter((a) => a.rarity === rarity), rng);
   return {
     animal,
     bush: randInt(0, 2, rng),

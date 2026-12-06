@@ -9,6 +9,8 @@ export interface FishSpecies {
   rarity: Rarity;
   /** Size range in kg; bigger catches are worth more. */
   kg: [number, number];
+  /** Fishing area (content/skills.ts); 1 = the Pond, where every fish below without an area lives. */
+  area?: number;
 }
 
 export const fishSpecies: readonly FishSpecies[] = [
@@ -28,6 +30,30 @@ export const fishSpecies: readonly FishSpecies[] = [
   { id: 'fish_koi', name: 'Golden Koi', emoji: '🎏', rarity: 'legendary', kg: [2, 12] },
   { id: 'fish_coelacanth', name: 'Coelacanth', emoji: '🦕', rarity: 'legendary', kg: [40, 90] },
   { id: 'fish_kraken', name: 'Oct, the Kraken', emoji: '🦑', rarity: 'mythic', kg: [900, 2500] },
+  // River (area 2)
+  { id: 'fish_minnow', name: 'Minnow', emoji: '🐟', rarity: 'common', kg: [0.01, 0.05], area: 2 },
+  { id: 'fish_crayfish', name: 'Crayfish', emoji: '🦞', rarity: 'uncommon', kg: [0.05, 0.3], area: 2 },
+  { id: 'fish_eel', name: 'River Eel', emoji: '🐍', rarity: 'rare', kg: [1, 6], area: 2 },
+  { id: 'fish_pike', name: 'Pike', emoji: '🐟', rarity: 'epic', kg: [2, 20], area: 2 },
+  { id: 'fish_sturgeon', name: 'Sturgeon', emoji: '🐟', rarity: 'legendary', kg: [20, 300], area: 2 },
+  // Reef (area 3)
+  { id: 'fish_clownfish', name: 'Clownfish', emoji: '🐠', rarity: 'uncommon', kg: [0.1, 0.25], area: 3 },
+  { id: 'fish_seahorse', name: 'Seahorse', emoji: '🐠', rarity: 'rare', kg: [0.01, 0.05], area: 3 },
+  { id: 'fish_turtle', name: 'Sea Turtle', emoji: '🐢', rarity: 'epic', kg: [70, 180], area: 3 },
+  { id: 'fish_lionfish', name: 'Lionfish', emoji: '🐠', rarity: 'epic', kg: [0.5, 1.5], area: 3 },
+  { id: 'fish_manta', name: 'Manta Ray', emoji: '🐟', rarity: 'legendary', kg: [500, 1500], area: 3 },
+  // Deep Sea (area 4)
+  { id: 'fish_crab', name: 'Giant Crab', emoji: '🦀', rarity: 'rare', kg: [5, 20], area: 4 },
+  { id: 'fish_jellyfish', name: 'Jellyfish', emoji: '🪼', rarity: 'epic', kg: [1, 30], area: 4 },
+  { id: 'fish_hammerhead', name: 'Hammerhead', emoji: '🦈', rarity: 'epic', kg: [200, 450], area: 4 },
+  { id: 'fish_whale', name: 'Sperm Whale', emoji: '🐋', rarity: 'legendary', kg: [15000, 45000], area: 4 },
+  { id: 'fish_nautilus', name: 'Nautilus', emoji: '🐚', rarity: 'legendary', kg: [0.5, 2], area: 4 },
+  // Abyss (area 5)
+  { id: 'fish_gulper', name: 'Gulper Eel', emoji: '🐍', rarity: 'rare', kg: [1, 4], area: 5 },
+  { id: 'fish_vampsquid', name: 'Vampire Squid', emoji: '🦑', rarity: 'epic', kg: [0.3, 1], area: 5 },
+  { id: 'fish_serpent', name: 'Sea Serpent', emoji: '🐉', rarity: 'legendary', kg: [300, 900], area: 5 },
+  { id: 'fish_seadragon', name: 'Sea Dragon', emoji: '🐉', rarity: 'legendary', kg: [0.1, 0.5], area: 5 },
+  { id: 'fish_leviathan', name: 'Leviathan', emoji: '🐋', rarity: 'mythic', kg: [50000, 90000], area: 5 },
 ];
 
 /** Base rarity weights (Old Rod). Rod luck moves weight away from common. */

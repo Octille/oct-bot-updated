@@ -200,6 +200,21 @@ const userSchema = new Schema(
       until: { type: Date, default: null },
     },
 
+    /** Skill XP per gathering activity (content/skills.ts). */
+    skills: {
+      fish: { type: Number, default: 0 },
+      mine: { type: Number, default: 0 },
+      hunt: { type: Number, default: 0 },
+      dig: { type: Number, default: 0 },
+    },
+    /** The area each activity uses (remembered from the last `area:` pick; 1 = the first area). */
+    areas: {
+      fish: { type: Number, default: 1 },
+      mine: { type: Number, default: 1 },
+      hunt: { type: Number, default: 1 },
+      dig: { type: Number, default: 1 },
+    },
+
     /** Collection book (content/collection.ts, services/collection.ts). */
     book: {
       /** Book item ids found at least once (base ids; a shiny counts as finding the item). */

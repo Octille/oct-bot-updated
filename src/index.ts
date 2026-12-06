@@ -16,6 +16,7 @@ import { attachTts, onTtsMessage, setMessageContentAvailable } from './tts/mode'
 import { startAudioServer, stopAudioServer, watchEngineDefault } from './tts/engine';
 import { backfillActivity } from './services/reach';
 import { backfillBook } from './services/bookBackfill';
+import { seedSkills } from './services/skillsBackfill';
 import { startVoteWebhook, stopVoteWebhook, type CreditResult } from './services/votes';
 import { startDashboardApi, stopDashboardApi } from './services/dashboardApi';
 import { describeVote, thanksMessage } from './ui/vote';
@@ -144,6 +145,8 @@ connectDatabase()
     await backfillActivity();
     // Collection book: what players already found (once; services/bookBackfill.ts)
     await backfillBook();
+    // Starting skill levels from past stats, capped at 25 (once; services/skillsBackfill.ts)
+    await seedSkills();
     await start(await fetchAppFlags(env.DISCORD_TOKEN));
     startDisconnectWatch();
     startDiskWatch();

@@ -20,9 +20,9 @@ const ID = (n: number) => `5000000000000000${String(n).padStart(2, '0')}`;
 
 describe('collection book content', () => {
   it('pages, sets and shinies fit together', () => {
-    expect(livePages().map((p) => p.id)).toEqual(['fish', 'wildlife', 'gems', 'treasures']);
-    expect(BOOK_ITEMS).toHaveLength(48);
-    expect(new Set(BOOK_ITEMS).size).toBe(48);
+    expect(livePages().map((p) => p.id)).toEqual(['fish', 'wildlife', 'gems', 'treasures', 'fossils']);
+    expect(BOOK_ITEMS).toHaveLength(134);
+    expect(new Set(BOOK_ITEMS).size).toBe(134);
     for (const id of BOOK_ITEMS) expect(getItem(id), id).toBeTruthy();
     for (const s of bookSets) {
       const page = bookPages.find((p) => p.id === s.page)!;
@@ -32,12 +32,15 @@ describe('collection book content', () => {
       expect(s.coins).toBeLessThanOrEqual(250_000);
     }
     // Shinies: one per book item, 5× the price, always treated as rare by bulk sales
-    expect(items.filter((i) => i.id.endsWith('_s'))).toHaveLength(48);
+    expect(items.filter((i) => i.id.endsWith('_s'))).toHaveLength(134);
     expect(getItem(shinyId('fish_sardine'))!.sellPrice).toBe(getItem('fish_sardine')!.sellPrice * 5);
     expect(isRareItem(shinyId('fish_sardine'))).toBe(true);
     // Steps: found ≥ ceil(percent × size), like the fishdex
     expect(stepReached(3, 13, 25)).toBe(false);
     expect(stepReached(4, 13, 25)).toBe(true);
+    // Area sets: one per area beyond the first, ₪25k–250k by tier
+    expect(bookSets).toHaveLength(27);
+    expect(bookSets.filter((s) => s.coins === 250_000).map((s) => s.id).sort()).toEqual(['abyss', 'badlands', 'legends', 'sunken', 'void']);
   });
 
   it('shinies are 1 in 256 (1 in 200 with a Luck Potion), only for book items', () => {
@@ -88,13 +91,13 @@ describe('collection book (database)', () => {
     await eco.apply(ID(2), { items: Object.fromEntries(small.items.map((id) => [id, 1])) }, { source: 'hunt' });
     const before = (await eco.getProfile(ID(2))).wallet;
     const due = pendingRewards(await eco.getProfile(ID(2)));
-    // Small Game (₪15k) and Wildlife 25% (4 of 13: ₪12k)
+    // Small Game (₪15k); Wildlife 25% needs 8 of 29 now
     expect(due.sets.map((s) => s.id)).toEqual(['smallgame']);
-    expect(due.steps.map((s) => s.key)).toEqual(['wildlife:25']);
+    expect(due.steps).toEqual([]);
     const lines = await claimBookRewards(ID(2));
     expect(lines.join('\n')).toMatch(/Small Game/);
     const after = await eco.getProfile(ID(2));
-    expect(after.wallet - before).toBe(15_000 + 12_000);
+    expect(after.wallet - before).toBe(15_000);
     expect(after.cosmetics?.owned).toContain('title_small_game');
     // Never twice
     expect(await claimBookRewards(ID(2))).toEqual([]);
@@ -105,7 +108,8 @@ describe('collection book (database)', () => {
     await eco.loadProfile(ID(3));
     await User.updateOne({ _id: ID(3) }, { $set: { fishdexRewards: [25] } });
     const fish = bookPages.find((p) => p.id === 'fish')!;
-    await eco.apply(ID(3), { items: Object.fromEntries(fish.items.slice(0, 8).map((id) => [id, 1])) }, { source: 'fish' });
+    // 18 of 36 = 50%
+    await eco.apply(ID(3), { items: Object.fromEntries(fish.items.slice(0, 18).map((id) => [id, 1])) }, { source: 'fish' });
     const due = pendingRewards(await eco.getProfile(ID(3)));
     expect(due.fishSteps.map((s) => s.percent)).toEqual([50]);
   });

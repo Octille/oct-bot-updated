@@ -1,5 +1,7 @@
 import { fishdexRewards, fishSpecies } from './fishing';
 import { animals } from './hunting';
+import { treasures } from './digging';
+import { allGems } from './mining';
 
 /**
  * The collection book (docs/ECONOMY-REWORK.md 5, phase 2 step 1; approved 2026-12-05).
@@ -30,22 +32,39 @@ export const bookPages: readonly BookPage[] = [
     steps: [{ percent: 25, coins: 12_000 }, { percent: 50, coins: 49_000 }, { percent: 75, coins: 163_000 }, { percent: 100, coins: 609_000 }],
   },
   {
-    id: 'gems', title: 'Gems', emoji: '💎', items: ['gem_quartz', 'gem_emerald', 'gem_sapphire', 'gem_ruby', 'gem_octite'],
+    id: 'gems', title: 'Gems', emoji: '💎', items: allGems.map((g) => g.itemId),
     steps: [{ percent: 25, coins: 5_000 }, { percent: 50, coins: 19_000 }, { percent: 75, coins: 63_000 }, { percent: 100, coins: 234_000 }],
   },
   {
     id: 'treasures', title: 'Treasures', emoji: '🏺', luckFor: 'dig',
-    items: ['lost_sock', 'rubber_duck', 'old_coin', 'golden_ticket', 'dig_bottle', 'dig_arrowhead', 'dig_fossil', 'dig_vase', 'dig_chest', 'dig_crown', 'crime_watch', 'crime_ring', 'crime_bond', 'crime_painting'],
+    items: [
+      'lost_sock', 'rubber_duck', 'old_coin', 'golden_ticket', 'dig_bottle', 'dig_arrowhead', 'dig_fossil', 'dig_vase', 'dig_chest', 'dig_crown', 'crime_watch', 'crime_ring', 'crime_bond', 'crime_painting',
+      // Old Town and Sunken City (digging areas 2 and 5)
+      ...treasures.filter((t) => (t.area ?? 1) > 1 && t.page !== 'fossils').map((t) => t.id),
+    ],
     steps: [{ percent: 25, coins: 13_000 }, { percent: 50, coins: 53_000 }, { percent: 75, coins: 175_000 }, { percent: 100, coins: 656_000 }],
   },
   // Coming with the garden and areas (phases 3–4)
   { id: 'bugs', title: 'Bugs', emoji: '🐞', items: [], steps: [] },
-  { id: 'fossils', title: 'Fossils', emoji: '🦴', items: [], steps: [] },
+  {
+    id: 'fossils', title: 'Fossils', emoji: '🦴', items: treasures.filter((t) => t.page === 'fossils').map((t) => t.id),
+    steps: [{ percent: 25, coins: 19_000 }, { percent: 50, coins: 75_000 }, { percent: 75, coins: 250_000 }, { percent: 100, coins: 938_000 }],
+  },
   { id: 'harvest', title: 'Harvest', emoji: '🌽', items: [], steps: [] },
 ];
 
 /** Pages with items (the ones shown). */
 export const livePages = (): BookPage[] => bookPages.filter((p) => p.items.length > 0);
+
+/** Coins for an area's set, by area tier. */
+export const areaSetCoins: Record<number, number> = { 2: 25_000, 3: 60_000, 4: 120_000, 5: 250_000 };
+
+/** The set of an area's own items (on a page, by item id prefix). */
+function areaSet(page: PageId, prefix: string, id: string, name: string, titleName: string, tier: number, areaOf: (id: string) => number | undefined): BookSet[] {
+  const pageItems = bookPages.find((p) => p.id === page)!.items;
+  const items = pageItems.filter((i) => i.startsWith(`${prefix}_`) && areaOf(i) === tier);
+  return [{ id, page, name, items, coins: areaSetCoins[tier]!, title: `title_${id}`, titleName }];
+}
 
 export interface BookSet {
   id: string;
@@ -70,6 +89,23 @@ export const bookSets: readonly BookSet[] = [
   { id: 'lostfound', page: 'treasures', name: 'Lost and Found', items: ['lost_sock', 'rubber_duck', 'old_coin', 'golden_ticket'], coins: 15_000, title: 'title_rummager', titleName: 'Rummager' },
   { id: 'buried', page: 'treasures', name: 'Buried History', items: ['dig_bottle', 'dig_arrowhead', 'dig_fossil', 'dig_vase', 'dig_chest', 'dig_crown'], coins: 120_000, title: 'title_archaeologist', titleName: 'Archaeologist' },
   { id: 'heist', page: 'treasures', name: 'The Heist', items: ['crime_watch', 'crime_ring', 'crime_bond', 'crime_painting'], coins: 150_000, title: 'title_heist_crew', titleName: 'Heist Crew' },
+  // One set per area beyond the first (content/skills.ts): ₪25k / 60k / 120k / 250k for areas 2–5
+  ...areaSet('fish', 'fish', 'river', 'River Run', 'River Runner', 2, (id) => fishSpecies.find((f) => f.id === id)?.area),
+  ...areaSet('fish', 'fish', 'reef', 'Reef Life', 'Reef Diver', 3, (id) => fishSpecies.find((f) => f.id === id)?.area),
+  ...areaSet('fish', 'fish', 'deepsea', 'Deep Sea', 'Deep Diver', 4, (id) => fishSpecies.find((f) => f.id === id)?.area),
+  ...areaSet('fish', 'fish', 'abyss', 'Abyssal', 'Abyss Walker', 5, (id) => fishSpecies.find((f) => f.id === id)?.area),
+  ...areaSet('wildlife', 'hunt', 'forest', 'Forest Floor', 'Forest Ranger', 2, (id) => animals.find((a) => a.id === id)?.area),
+  ...areaSet('wildlife', 'hunt', 'tundra', 'Tundra', 'Tundra Tracker', 3, (id) => animals.find((a) => a.id === id)?.area),
+  ...areaSet('wildlife', 'hunt', 'jungle', 'Jungle Kings', 'Jungle Stalker', 4, (id) => animals.find((a) => a.id === id)?.area),
+  ...areaSet('wildlife', 'hunt', 'badlands', 'Badlands', 'Storm Chaser', 5, (id) => animals.find((a) => a.id === id)?.area),
+  ...areaSet('gems', 'gem', 'copper', 'Copper Caves', 'Coppersmith', 2, (id) => allGems.find((g) => g.itemId === id)?.area),
+  ...areaSet('gems', 'gem', 'grotto', 'Crystal Grotto', 'Crystal Seeker', 3, (id) => allGems.find((g) => g.itemId === id)?.area),
+  ...areaSet('gems', 'gem', 'magma', 'Magma Depths', 'Magma Born', 4, (id) => allGems.find((g) => g.itemId === id)?.area),
+  ...areaSet('gems', 'gem', 'void', 'Void Rift', 'Void Touched', 5, (id) => allGems.find((g) => g.itemId === id)?.area),
+  ...areaSet('treasures', 'dig', 'oldtown', 'Old Town', 'Town Historian', 2, (id) => treasures.find((t) => t.id === id)?.area),
+  ...areaSet('fossils', 'fos', 'desert', 'Desert Bones', 'Bone Digger', 3, (id) => treasures.find((t) => t.id === id)?.area),
+  ...areaSet('fossils', 'fos', 'glacier', 'Ice Age', 'Frost Digger', 4, (id) => treasures.find((t) => t.id === id)?.area),
+  ...areaSet('treasures', 'dig', 'sunken', 'Sunken City', 'Atlantean', 5, (id) => treasures.find((t) => t.id === id)?.area),
 ];
 
 /** Every item id in the book. */

@@ -1,3 +1,6 @@
+import { getProfile } from '../../services/economy';
+import { areaChoices, resolveArea, skillLines } from '../../services/skills';
+import { areaOf, areaWear, xpForAction } from '../../game/skills';
 import { rollShiny } from '../../game/collection';
 import { findLine } from '../../services/collection';
 import { icon, titleIcon } from '../../lib/icons';
@@ -12,7 +15,7 @@ import { button, levelUpText, rows } from '../../lib/ui';
 import { logError } from '../../lib/logger';
 import { pick } from '../../lib/rng';
 import { cooldowns } from '../../content/earning';
-import { itemLabel } from '../../content/items';
+import { getItem, itemLabel } from '../../content/items';
 import { resolveMine, rollTunnels } from '../../game/mining';
 import { grant, incomeMultiplier, luckBonus } from '../../services/progression';
 import { boostEffect } from '../../content/consumables';
@@ -28,8 +31,12 @@ const FLAVOUR: Record<string, string[]> = {
 };
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('mine').setDescription('Pick a tunnel and mine for ore'),
+  data: new SlashCommandBuilder().setName('mine').setDescription('Pick a tunnel and mine for ore')
+    .addStringOption((o) => o.setName('area').setDescription('Where to mine (higher Mining levels unlock more)').setAutocomplete(true)),
   category: 'economy',
+  async autocomplete(interaction) {
+    await interaction.respond(areaChoices(await getProfile(interaction.user.id), 'mine', interaction.options.getFocused()));
+  },
   defer: 'public',
   blockedInJail: true,
   cooldown: { key: 'mine', seconds: cooldowns.mine },
@@ -38,10 +45,13 @@ export default defineCommand({
     const pickaxe = equipped(profile, 'pickaxe');
     const toolMult = pickaxe.tool && !pickaxe.broken ? pickaxe.tool.mult ?? 1 : 1;
     const choices = rollTunnels();
+    // The area (content/skills.ts): its own gems, a little more luck, better shiny odds, more wear
+    const area = await resolveArea(userId, profile, 'mine', interaction.options.getString('area'));
+    const place = areaOf('mine', area);
 
     const message = await interaction.editReply({
       embeds: [embed('economy')
-        .setTitle(`${titleIcon('mine')} Mine › Pick a tunnel`)
+        .setTitle(`${titleIcon('mine')} Mine › ${place.emoji} ${place.name} › Pick a tunnel`)
         .setDescription(choices.map((t) => `**${t.name}** — ${t.hint}`).join('\n'))
         .setFooter({ text: `${describeTool(pickaxe, 'pickaxe').replace(/\*\*/g, '')}${pickaxe.broken ? ' (mining bare-handed until repaired)' : ''}` })],
       components: rows(choices.map((t, i) => button('~mine', userId, [i], t.name, ButtonStyle.Secondary))),
@@ -53,12 +63,14 @@ export default defineCommand({
       chosen = true;
       (async () => {
         const tunnel = choices[Number(parseId(i.customId).args[0])]!;
-        const result = resolveMine(tunnel, toolMult, incomeMultiplier(profile), undefined, luckBonus(profile) ? boostEffect.gemMult : 1);
+        const result = resolveMine(tunnel, toolMult, incomeMultiplier(profile), undefined, luckBonus(profile) ? boostEffect.gemMult : 1, area, place.luck);
         const usesTool = !!pickaxe.tool && !pickaxe.broken;
-        const used = usesTool ? Math.min(result.durabilityUsed, pickaxe.durability) : 0;
+        const used = usesTool ? Math.min(areaWear(result.durabilityUsed, area, 'mine'), pickaxe.durability) : 0;
 
-        // Gems are shiny 1 time in 256 (content/collection.ts)
-        const gemId = result.gemId ? rollShiny(result.gemId, profile) : null;
+        // Gems can be shiny (content/collection.ts), more often in higher areas
+        const gemId = result.gemId ? rollShiny(result.gemId, profile, undefined, place.shiny) : null;
+        const gained = xpForAction('mine', result.gemId ? getItem(result.gemId)?.rarity ?? null : null, !result.caveIn);
+        const skill = skillLines(profile, 'mine', gained, area, userId, interaction.guildId);
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: result.coins,
           items: gemId ? { [gemId]: 1 } : undefined,
@@ -67,6 +79,7 @@ export default defineCommand({
             ...(result.caveIn ? { 'stats.caveIns': 1 } : {}),
             ...(result.gemId ? { 'stats.gemsFound': 1 } : {}),
             ...(used ? { 'tools.pickaxe.durability': -used } : {}),
+            'skills.mine': gained,
           },
           where: used ? { 'tools.pickaxe.durability': { $gte: used } } : undefined,
         }, { source: 'mine', xp: 'mine', guildId: interaction.guildId, profile, meta: { tunnel: tunnel.id, ore: result.ore.id } });
@@ -83,12 +96,13 @@ export default defineCommand({
         if (usesTool && toolNow.broken) lines.push(`${icon('warning')} **Your pickaxe broke.** Repair it in /tools.`);
         const lvl = levelUpText(levelUp);
         if (lvl) lines.push(lvl);
+        lines.push(...skill);
         const next = await afterAction(userId, 'mine');
         if (next.note) lines.push(next.note);
 
         await i.update({
           embeds: [embed(result.caveIn ? 'warning' : 'success')
-            .setTitle(`${titleIcon('mine')} Mine › ${tunnel.name}`)
+            .setTitle(`${titleIcon('mine')} Mine › ${place.emoji} ${place.name} › ${tunnel.name}`)
             .setDescription(lines.join('\n'))
             .setFooter({ text: `+${xp} XP • ${describeTool(toolNow, 'pickaxe').replace(/\*\*/g, '')}` })],
           components: [...rows(choices.map((t, n) => button('~mine', userId, [n], t.name, t.id === tunnel.id ? ButtonStyle.Primary : ButtonStyle.Secondary, undefined, true))), next.row],

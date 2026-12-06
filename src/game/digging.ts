@@ -1,3 +1,4 @@
+import { inArea } from './fishing';
 import { digLuckPerPoint, gridSize, squareOdds, treasureRarityWeights, treasures, treasureValue, type Treasure } from '../content/digging';
 import { rarities } from '../content/rarity';
 import { defaultRng, pick, randInt, weighted, type Rng } from '../lib/rng';
@@ -14,7 +15,7 @@ export interface Plot {
   treasureAt: number;
 }
 
-export function makePlot(luck: number, valueMult: number, rng: Rng = defaultRng): Plot {
+export function makePlot(luck: number, valueMult: number, rng: Rng = defaultRng, area = 1): Plot {
   const cells = gridSize * gridSize;
   const treasureAt = randInt(0, cells - 1, rng);
   const weights = boostedWeights(treasureRarityWeights, luck, digLuckPerPoint);
@@ -22,7 +23,7 @@ export function makePlot(luck: number, valueMult: number, rng: Rng = defaultRng)
   for (let i = 0; i < cells; i++) {
     if (i === treasureAt) {
       const rarity = weighted(rarities, (r) => weights[r], rng);
-      const treasure = pick(treasures.filter((t) => t.rarity === rarity), rng);
+      const treasure = pick(inArea(treasures, area).filter((t) => t.rarity === rarity), rng);
       squares.push({ kind: 'treasure', treasure, value: Math.round(treasureValue[rarity] * valueMult) });
       continue;
     }

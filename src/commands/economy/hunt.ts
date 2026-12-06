@@ -1,3 +1,6 @@
+import { getProfile } from '../../services/economy';
+import { areaChoices, resolveArea, skillLines } from '../../services/skills';
+import { areaOf, areaWear, xpForAction } from '../../game/skills';
 import { itemLabel } from '../../content/items';
 import { rollShiny } from '../../game/collection';
 import { findLine } from '../../services/collection';
@@ -24,8 +27,12 @@ import { describeTool, equipped } from '../../services/tools';
 type Phase = 'waiting' | 'shown' | 'done';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('hunt').setDescription('Something bursts out of a bush: hit it fast'),
+  data: new SlashCommandBuilder().setName('hunt').setDescription('Something bursts out of a bush: hit it fast')
+    .addStringOption((o) => o.setName('area').setDescription('Where to hunt (higher Hunting levels unlock more)').setAutocomplete(true)),
   category: 'economy',
+  async autocomplete(interaction) {
+    await interaction.respond(areaChoices(await getProfile(interaction.user.id), 'hunt', interaction.options.getFocused()));
+  },
   defer: 'public',
   blockedInJail: true,
   cooldown: { key: 'hunt', seconds: moreCooldowns.hunt },
@@ -35,7 +42,10 @@ export default defineCommand({
     if (!weapon.tool) throw new UserError('You need something to hunt with. Buy a Slingshot in `/tools`.');
     if (weapon.broken) throw new UserError(`Your ${weapon.tool.name} is broken. \`/tools\` to repair it.`);
 
-    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile, 'hunt'), weapon.tool.valueMult ?? 1);
+    // The area (content/skills.ts): its own animals, a little more luck, better shiny odds, more wear
+    const area = await resolveArea(userId, profile, 'hunt', interaction.options.getString('area'));
+    const place = areaOf('hunt', area);
+    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile, 'hunt') + place.luck, weapon.tool.valueMult ?? 1, undefined, area);
     const windowMs = huntWindow(hunt.animal.rarity, weapon.tool.windowBonusMs ?? 0);
     const footer = describeTool(weapon, 'weapon').replace(/\*\*/g, '');
     const bushes = (reveal: { animalAt?: number; picked?: number; disabled?: boolean } = {}) => rows([0, 1, 2].map((i) => {
@@ -45,7 +55,7 @@ export default defineCommand({
     }));
 
     const message = await interaction.editReply({
-      embeds: [embed('economy').setTitle(`${titleIcon('hunt')} Hunt`).setDescription('You crouch in the long grass. Stay still... watch the bushes.').setFooter({ text: footer })],
+      embeds: [embed('economy').setTitle(`${titleIcon('hunt')} Hunt › ${place.emoji} ${place.name}`).setDescription('You crouch low. Stay still... watch the bushes.').setFooter({ text: footer })],
       components: bushes(),
     });
 
@@ -59,8 +69,11 @@ export default defineCommand({
       timers.forEach(clearTimeout);
       collector.stop('done');
       const info = rarityInfo[hunt.animal.rarity];
-      const wear = { 'tools.weapon.durability': -1 };
-      const where = { 'tools.weapon.durability': { $gte: 1 } };
+      const used = Math.max(1, Math.min(areaWear(1, area, 'hunt'), weapon.durability));
+      const wear = { 'tools.weapon.durability': -used };
+      const where = { 'tools.weapon.durability': { $gte: used } };
+      const gained = xpForAction('hunt', hunt.animal.rarity, outcome === 'hit');
+      const skill = skillLines(profile, 'hunt', gained, area, userId, interaction.guildId);
       let text: string;
       // A shiny catch shows the shiny picture
       let shownShiny: string | null = null;
@@ -69,12 +82,12 @@ export default defineCommand({
       if (outcome === 'hit') {
         const bonus = trophyBonus(hunt);
         // 1 in 256 is shiny (content/collection.ts)
-        const got = rollShiny(hunt.animal.id, profile);
+        const got = rollShiny(hunt.animal.id, profile, undefined, place.shiny);
         if (got !== hunt.animal.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus || undefined,
           items: { [got]: 1 },
-          inc: { ...wear, 'stats.hunted': 1 },
+          inc: { ...wear, 'stats.hunted': 1, 'skills.hunt': gained },
           where,
         }, { source: 'hunt', xp: 'hunt', guildId: interaction.guildId, profile, meta: { animal: hunt.animal.id } });
         text = [
@@ -83,16 +96,18 @@ export default defineCommand({
           bonus > 0 ? `Trophy bonus **+${coins(bonus)}**. The trophy sells for ${coins(animalValue[hunt.animal.rarity])} more later.` : `The trophy sells for ${coins(animalValue[hunt.animal.rarity])}.`,
           equipped(after, 'weapon').broken ? `${icon('warning')} **Your weapon broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
+          ...skill,
         ].filter(Boolean).join('\n');
         footerText = `+${xp} XP`;
       } else {
-        await apply(userId, { inc: { ...wear, 'stats.missedHunts': 1 }, where }, { source: 'hunt' });
-        text = {
+        await apply(userId, { inc: { ...wear, 'stats.missedHunts': 1, 'skills.hunt': gained }, where }, { source: 'hunt' });
+        text = skill.join('\n');
+        text = `${{
           early: 'You fired at a leaf. Everything for a mile heard that.',
           wrong: `Wrong bush! A ${hunt.animal.name.toLowerCase()} darts away behind you.`,
           late: `Too slow. The ${hunt.animal.name.toLowerCase()} vanished into the trees.`,
           hit: '',
-        }[outcome];
+        }[outcome]}\n${text}`;
       }
       const next = await afterAction(userId, 'hunt');
       const payload = {

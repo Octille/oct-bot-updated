@@ -1,3 +1,7 @@
+import { SKILLS, skillInfo } from '../../content/skills';
+import { levelOf } from '../../game/skills';
+import { btn, NAV, row } from '../../ui/kit';
+import { ANYONE, makeId } from '../../lib/customId';
 import { bookTotals } from '../../game/collection';
 import { AttachmentBuilder, SlashCommandBuilder } from 'discord.js';
 import { defineCommand } from '../../framework/types';
@@ -61,9 +65,13 @@ export default defineCommand({
         // The collection book (the fishdex is its Fish page)
         ['Collection', (({ found, total }) => `${num(found)} / ${num(total)}`)(bookTotals(p))],
         ['Daily streak', `${num(p.streak?.count ?? 0)} day${p.streak?.count === 1 ? '' : 's'}`],
-        ['Shifts worked', num(p.stats?.worked ?? 0)],
+        // Skill levels (content/skills.ts); shifts worked moved to the Stats button
+        ['Skills', SKILLS.map((k) => `${skillInfo[k].emoji}${levelOf(p, k)}`).join(' ')],
       ],
     });
-    return interaction.editReply({ files: [new AttachmentBuilder(png, { name: 'profile.png' })] });
+    return interaction.editReply({
+      files: [new AttachmentBuilder(png, { name: 'profile.png' })],
+      components: [row(btn(makeId('pstat', ANYONE, target.id), 'Stats', NAV))],
+    });
   },
 });

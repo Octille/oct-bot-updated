@@ -17,15 +17,21 @@ import { rarityInfo } from '../../content/rarity';
 import { freshCatchBonus, newFishdexRewards, planCast, reelWindow, rollCatch } from '../../game/fishing';
 import { fishSpecies, fishValue } from '../../content/fishing';
 import { grant, luckBonus } from '../../services/progression';
-import { apply } from '../../services/economy';
+import { apply, getProfile } from '../../services/economy';
+import { areaChoices, resolveArea, skillLines } from '../../services/skills';
+import { areaOf, areaWear, xpForAction } from '../../game/skills';
 import { describeTool, ensureStarterRod, equipped } from '../../services/tools';
 import * as cooldownService from '../../services/cooldowns';
 
 type Phase = 'ready' | 'waiting' | 'bite' | 'done';
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('fish').setDescription('Cast your line and hit REEL the moment something bites'),
+  data: new SlashCommandBuilder().setName('fish').setDescription('Cast your line and hit REEL the moment something bites')
+    .addStringOption((o) => o.setName('area').setDescription('Where to fish (higher Fishing levels unlock more)').setAutocomplete(true)),
   category: 'economy',
+  async autocomplete(interaction) {
+    await interaction.respond(areaChoices(await getProfile(interaction.user.id), 'fish', interaction.options.getFocused()));
+  },
   defer: 'public',
   blockedInJail: true,
   cooldown: { key: 'fish', seconds: cooldowns.fish },
@@ -34,13 +40,16 @@ export default defineCommand({
     const profile = await ensureStarterRod(userId);
     const rod = equipped(profile, 'rod');
     if (!rod.tool || rod.broken) throw new UserError('Your rod is broken. `/tools` to repair it.');
+    // The area (content/skills.ts): its own fish, a little more luck, better shiny odds, more rod wear
+    const area = await resolveArea(userId, profile, 'fish', interaction.options.getString('area'));
+    const place = areaOf('fish', area);
 
-    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile, 'fish'), rod.tool.valueMult ?? 1);
+    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile, 'fish') + place.luck, rod.tool.valueMult ?? 1, undefined, area);
     const plan = planCast();
     const windowMs = reelWindow(catchRoll.species.rarity, rod.tool.windowBonusMs ?? 0);
     const id = (label: string, style: ButtonStyle, emoji?: string, disabled = false) =>
       rows([button('~fish', userId, ['go'], label, style, emoji, disabled)]);
-    const scene = (text: string) => embed('economy').setTitle(`${titleIcon('fish')} Fish`).setDescription(text)
+    const scene = (text: string) => embed('economy').setTitle(`${titleIcon('fish')} Fish › ${place.emoji} ${place.name}`).setDescription(text)
       .setFooter({ text: describeTool(rod, 'rod').replace(/\*\*/g, '') });
 
     const message = await interaction.editReply({ embeds: [scene('The water is calm. Ready when you are.')], components: id('Cast line', ButtonStyle.Success) });
@@ -57,9 +66,12 @@ export default defineCommand({
 
       const fish = catchRoll.species;
       const info = rarityInfo[fish.rarity];
-      // Casting always wears the rod; only a catch pays out
-      const durability = { 'tools.rod.durability': -1 };
-      const where = { 'tools.rod.durability': { $gte: 1 } };
+      // Casting always wears the rod (more in higher areas); only a catch pays out
+      const wear = Math.max(1, Math.min(areaWear(1, area, 'fish'), rod.durability));
+      const durability = { 'tools.rod.durability': -wear };
+      const where = { 'tools.rod.durability': { $gte: wear } };
+      const gained = xpForAction('fish', fish.rarity, outcome === 'caught');
+      const skill = skillLines(profile, 'fish', gained, area, userId, interaction.guildId);
       let text: string;
       let footerXp = '';
       // A shiny catch shows the shiny picture
@@ -75,12 +87,12 @@ export default defineCommand({
         const rewardCoins = rewards.reduce((s, r) => s + r.coins, 0);
 
         // 1 in 256 is shiny (content/collection.ts); the fishdex counts the species either way
-        const got = rollShiny(fish.id, profile);
+        const got = rollShiny(fish.id, profile, undefined, place.shiny);
         if (got !== fish.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus + rewardCoins || undefined,
           items: { [got]: 1 },
-          inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1 },
+          inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1, 'skills.fish': gained },
           max: { [`fishdex.${fish.id}.biggest`]: catchRoll.kg },
           addToSet: { fishdexRewards: rewards.map((r) => r.percent) },
           // The rod must still have durability, and the rewards must not have been claimed meanwhile
@@ -96,13 +108,14 @@ export default defineCommand({
           ...rewards.map((r) => `${icon('success')} **Fishdex ${r.percent}% complete!** +${coins(r.coins)}`),
           equipped(after, 'rod').broken ? `${icon('warning')} **Your rod broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
+          ...skill,
         ].filter(Boolean).join('\n');
         footerXp = `+${xp} XP`;
       } else {
-        await apply(userId, { inc: { ...durability, 'stats.fishLost': 1 }, where }, { source: 'fish' });
-        text = outcome === 'early'
+        await apply(userId, { inc: { ...durability, 'stats.fishLost': 1, 'skills.fish': gained }, where }, { source: 'fish' });
+        text = [outcome === 'early'
           ? 'Too early! You yanked the line and scared everything away.'
-          : `It got away... something ${info.label.toLowerCase()} was on the line.`;
+          : `It got away... something ${info.label.toLowerCase()} was on the line.`, ...skill].join('\n');
       }
 
       const next = await afterAction(userId, 'fish');

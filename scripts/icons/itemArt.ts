@@ -35,7 +35,7 @@ const SMALL_BODY: Record<string, string> = {
 /**
  * Our own simple glyphs (white fill on a 512 viewBox) where game-icons has nothing close. Named `oct-*`.
  * Swordfish: a fish with a long bill and a tall dorsal sail. Coelacanth: a chunky fish with fleshy
- * lobed fins and its three-lobed tail.
+ * lobed fins and its three-lobed tail. Pike, sturgeon, lionfish and hammerhead: the area fish game-icons lacks.
  */
 export const CUSTOM_BODY: Record<string, string> = {
   'oct-swordfish':
@@ -43,6 +43,28 @@ export const CUSTOM_BODY: Record<string, string> = {
     '<path d="M126 256L36 168L72 256L36 344Z"/>' +
     '<path d="M168 226C176 130 236 92 300 214Z"/>' +
     '<path d="M236 284L196 352L276 292Z"/>',
+  // Pike: long and slim, a duck-bill snout, the dorsal fin far back by the tail
+  'oct-pike':
+    '<path fill-rule="evenodd" d="M70 256C130 220 300 212 420 234L500 250L420 270C300 294 130 292 70 256Z M432 244a11 11 0 1 0 0.1 0Z"/>' +
+    '<path d="M86 256L22 196L46 256L22 316Z"/><path d="M118 236L152 184L196 232Z"/><path d="M126 276L160 322L200 282Z"/>',
+  // Sturgeon: armoured back plates, a long upper tail lobe, whiskers under a pointed snout
+  'oct-sturgeon':
+    '<path fill-rule="evenodd" d="M96 256C156 212 330 206 432 236L498 264L432 278C330 304 156 300 96 256Z M446 248a10 10 0 1 0 0.1 0Z"/>' +
+    '<path d="M108 256L18 162L66 262L40 318Z"/>' +
+    '<path d="M168 224L184 196L200 222Z"/><path d="M222 216L238 188L254 214Z"/><path d="M276 212L292 184L308 212Z"/><path d="M330 214L346 186L362 216Z"/><path d="M384 222L400 196L414 226Z"/>' +
+    '<rect x="432" y="276" width="10" height="34" rx="5"/><rect x="458" y="272" width="10" height="30" rx="5"/>',
+  // Lionfish: a round body with a fan of long spines on top and fanned fins below
+  'oct-lionfish':
+    '<path fill-rule="evenodd" d="M150 290C170 222 290 208 380 240C430 258 446 290 420 316C380 352 250 360 190 340C160 330 146 312 150 290Z M392 272a13 13 0 1 0 0.1 0Z"/>' +
+    '<path d="M160 290L76 236L100 290L76 344Z"/>' +
+    '<path d="M196 236L150 92L222 226Z"/><path d="M236 222L214 64L262 216Z"/><path d="M278 214L284 56L304 214Z"/><path d="M318 216L352 70L340 222Z"/><path d="M352 226L414 104L370 236Z"/>' +
+    '<path d="M260 340L176 452L230 448L270 352Z"/><path d="M300 344L282 470L334 456L318 346Z"/><path d="M336 338L388 446L414 420L354 330Z"/>',
+  // Hammerhead, seen from above: the wide flat head, pectoral fins, a tail
+  'oct-hammerhead':
+    '<path fill-rule="evenodd" d="M126 72H386C406 72 420 86 420 104C420 122 406 132 386 132H126C106 132 92 122 92 104C92 86 106 72 126 72Z M128 102a12 12 0 1 0 0.1 0Z M384 102a12 12 0 1 0 0.1 0Z"/>' +
+    '<path d="M256 120C306 170 304 300 256 420C208 300 206 170 256 120Z"/>' +
+    '<path d="M236 214L130 300L238 262Z"/><path d="M276 214L382 300L274 262Z"/>' +
+    '<path d="M256 396L196 486L256 452L316 486Z"/>',
   'oct-coelacanth':
     '<path fill-rule="evenodd" d="M120 256C150 180 300 156 400 196C450 216 474 246 462 270C440 310 330 340 210 330C160 326 130 300 120 256Z M404 236a16 16 0 1 0 0.1 0Z"/>' +
     '<path d="M132 256L52 176L78 256L52 336Z"/><path d="M84 238L14 256L84 274Z"/>' +

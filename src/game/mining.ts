@@ -1,4 +1,6 @@
-import { caveIn as caveInConfig, gems, mineBase, ores, tunnels, type Ore, type Tunnel } from '../content/mining';
+import { allGems, caveIn as caveInConfig, mineBase, ores, tunnels, type Ore, type Tunnel } from '../content/mining';
+import { getItem } from '../content/items';
+import { rarities } from '../content/rarity';
 import { chance, defaultRng, randInt, shuffle, weighted, type Rng } from '../lib/rng';
 
 /** Three different tunnels to choose from. */
@@ -14,13 +16,25 @@ export interface MineResult {
   durabilityUsed: number;
 }
 
-export function resolveMine(tunnel: Tunnel, toolMult: number, incomeMult: number, rng: Rng = defaultRng, gemMult = 1): MineResult {
+/**
+ * The gems an area can give: the Quarry's plus the area's own, with the area's rarity luck moving
+ * weight towards the rarer ones (content/skills.ts).
+ */
+export function gemPool(area = 1, luck = 0): { itemId: string; weight: number }[] {
+  return allGems.filter((g) => g.area === 1 || g.area === area).map((g) => {
+    const rarity = getItem(g.itemId)?.rarity ?? 'common';
+    const rare = rarities.indexOf(rarity) >= rarities.indexOf('rare');
+    return { itemId: g.itemId, weight: g.weight * (rare ? 1 + luck * 0.35 : 1) };
+  });
+}
+
+export function resolveMine(tunnel: Tunnel, toolMult: number, incomeMult: number, rng: Rng = defaultRng, gemMult = 1, area = 1, areaLuck = 0): MineResult {
   const ore = weighted(ores, (o) => o.weight, rng);
   const base = randInt(mineBase.min, mineBase.max, rng);
   const collapsed = chance(tunnel.caveIn, rng);
   const haul = base * toolMult * ore.mult * tunnel.haul * incomeMult;
   const coins = Math.max(1, Math.round(collapsed ? haul * caveInConfig.haulKept : haul));
-  const gemId = !collapsed && chance(tunnel.gem * gemMult, rng) ? weighted(gems, (g) => g.weight, rng).itemId : null;
+  const gemId = !collapsed && chance(tunnel.gem * gemMult, rng) ? weighted(gemPool(area, areaLuck), (g) => g.weight, rng).itemId : null;
   return { ore, coins, caveIn: collapsed, gemId, durabilityUsed: 1 + (collapsed ? caveInConfig.extraDurability : 0) };
 }
 

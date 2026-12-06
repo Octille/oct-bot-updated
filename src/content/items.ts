@@ -3,6 +3,7 @@ import { fishSpecies, fishValue } from './fishing';
 import { animals, animalValue } from './hunting';
 import { treasures, treasureValue } from './digging';
 import { basics, buybackRate } from './shop';
+import { areaGemPrice, areaGems } from './mining';
 import { BOOK_ITEMS, shinyId, shinyRules } from './collection';
 
 export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish';
@@ -50,6 +51,11 @@ const baseItems: Item[] = [
   { id: 'v2_cookie', name: 'Original Cookie', emoji: '🍪', rarity: 'common', type: 'collectible', sellPrice: 25, tradable: true, description: 'Bought in the original OctBot shop. Somehow still fresh.' },
 ];
 
+// Gems from the deeper mining areas (content/mining.ts)
+const areaGemItems: Item[] = areaGems.map((g) => ({
+  id: g.id, name: g.name, emoji: g.emoji, rarity: g.rarity, type: 'material', sellPrice: areaGemPrice[g.rarity], tradable: true, description: g.description,
+}));
+
 const huntItems: Item[] = animals.map((a) => ({
   id: a.id, name: a.name, emoji: a.emoji, rarity: a.rarity, type: 'material', sellPrice: animalValue[a.rarity], tradable: true,
   description: `A ${a.name.toLowerCase()} trophy from /hunt.`,
@@ -58,7 +64,7 @@ const huntItems: Item[] = animals.map((a) => ({
 const digItems: Item[] = [
   ...treasures.map((t): Item => ({
     id: t.id, name: t.name, emoji: t.emoji, rarity: t.rarity, type: 'collectible', sellPrice: treasureValue[t.rarity], tradable: true,
-    description: `Dug up with /dig.`,
+    description: t.page === 'fossils' ? 'A fossil dug up with /dig. Find them all for the Fossils page of your /collection.' : `Dug up with /dig.`,
   })),
   { id: 'dig_worm', name: 'Earthworm', emoji: '🪱', rarity: 'common', type: 'material', sellPrice: 15, tradable: true, description: 'Wriggly. Worth almost nothing.' },
   { id: 'dig_cap', name: 'Bottle Cap', emoji: '🧢', rarity: 'common', type: 'material', sellPrice: 25, tradable: true, description: 'Currency in some wastelands. Not this one.' },
@@ -95,7 +101,7 @@ const crateItems: Item[] = [
   { id: 'crate_legendary', name: 'Legendary Crate', emoji: '🌟', rarity: 'legendary', type: 'crate', sellPrice: 160_000, tradable: true, description: 'Five big rolls.' },
 ];
 
-const regularItems: Item[] = [...baseItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
+const regularItems: Item[] = [...baseItems, ...areaGemItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
 
 /** Shiny versions of every collection book item (content/collection.ts): 1 in 256 finds, 5× the price. */
 const shinyItems: Item[] = BOOK_ITEMS.map((id) => {

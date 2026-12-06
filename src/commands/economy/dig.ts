@@ -1,3 +1,6 @@
+import { getProfile } from '../../services/economy';
+import { areaChoices, resolveArea, skillLines } from '../../services/skills';
+import { areaOf, areaWear, xpForAction } from '../../game/skills';
 import { rollShiny } from '../../game/collection';
 import { findLine } from '../../services/collection';
 import { withItemArt } from '../../lib/itemArt';
@@ -37,8 +40,12 @@ function squareFace(sq: Square): { emoji: string; label: string; style: ButtonSt
 }
 
 export default defineCommand({
-  data: new SlashCommandBuilder().setName('dig').setDescription('Dig a 3×3 plot for buried treasure, following the hints'),
+  data: new SlashCommandBuilder().setName('dig').setDescription('Dig a 3×3 plot for buried treasure, following the hints')
+    .addStringOption((o) => o.setName('area').setDescription('Where to dig (higher Digging levels unlock more)').setAutocomplete(true)),
   category: 'economy',
+  async autocomplete(interaction) {
+    await interaction.respond(areaChoices(await getProfile(interaction.user.id), 'dig', interaction.options.getFocused()));
+  },
   defer: 'public',
   blockedInJail: true,
   cooldown: { key: 'dig', seconds: moreCooldowns.dig },
@@ -49,7 +56,10 @@ export default defineCommand({
     if (shovel.broken) throw new UserError(`Your ${shovel.tool.name} is broken. \`/tools\` to repair it.`);
 
     const incomeMult = incomeMultiplier(profile);
-    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile, 'dig'), (shovel.tool.valueMult ?? 1) * incomeMult);
+    // The area (content/skills.ts): its own finds, a little more luck, better shiny odds, more wear
+    const area = await resolveArea(userId, profile, 'dig', interaction.options.getString('area'));
+    const place = areaOf('dig', area);
+    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile, 'dig') + place.luck, (shovel.tool.valueMult ?? 1) * incomeMult, undefined, area);
     const maxDigs = shovel.tool.digs ?? 2;
     const dug: number[] = [];
     const hints: string[] = [];
@@ -60,7 +70,7 @@ export default defineCommand({
       const face = squareFace(sq);
       return button('~dig', userId, [i], face.label, dug.includes(i) ? face.style : ButtonStyle.Secondary, face.emoji, true);
     }));
-    const status = (extra?: string) => embed('economy').setTitle(`${titleIcon('dig')} Dig`)
+    const status = (extra?: string) => embed('economy').setTitle(`${titleIcon('dig')} Dig › ${place.emoji} ${place.name}`)
       .setDescription([
         `Somewhere in this plot is buried treasure. You have **${maxDigs - dug.length}** dig${maxDigs - dug.length === 1 ? '' : 's'} left.`,
         hints.length ? hints.join('\n') : 'Pick a square. Each dig gives a hint: **hot** (treasure is next to it), **warm** (same row or column) or **cold**.',
@@ -94,7 +104,7 @@ export default defineCommand({
           const bonus = appraisalBonus(sq);
           wallet += bonus;
           // 1 in 256 is shiny (content/collection.ts)
-          treasureGot = rollShiny(sq.treasure.id, profile);
+          treasureGot = rollShiny(sq.treasure.id, profile, undefined, place.shiny);
           items[treasureGot] = (items[treasureGot] ?? 0) + 1;
           const info = rarityInfo[sq.treasure.rarity];
           lines.push(`${icon(sq.treasure.rarity)} **Treasure! ${itemLabel(treasureGot)}** (${info.label}) · sells for ${coins(getItem(treasureGot)?.sellPrice ?? treasureValue[sq.treasure.rarity])}${bonus ? `, plus **+${coins(bonus)}** appraisal bonus` : ''}`);
@@ -108,14 +118,19 @@ export default defineCommand({
       const hidden = plot.squares[plot.treasureAt] as Extract<Square, { kind: 'treasure' }>;
       if (!foundTreasure) lines.push(`The ${hidden.treasure.emoji} ${hidden.treasure.name} was right there (shown below). So close.`);
 
+      // More shovel wear in higher areas; skill XP (more for a rarer treasure, a third if none was found)
+      const used = Math.max(1, Math.min(areaWear(1, area, 'dig'), shovel.durability));
+      const gained = xpForAction('dig', foundTreasure ? hidden.treasure.rarity : null, foundTreasure);
+      const skill = skillLines(profile, 'dig', gained, area, userId, interaction.guildId);
       const { xp, levelUp } = await grant(userId, {
         wallet: wallet || undefined,
         items,
-        inc: { 'tools.shovel.durability': -1, 'stats.digs': 1, ...(foundTreasure ? { 'stats.treasures': 1 } : {}) },
-        where: { 'tools.shovel.durability': { $gte: 1 } },
+        inc: { 'tools.shovel.durability': -used, 'stats.digs': 1, ...(foundTreasure ? { 'stats.treasures': 1 } : {}), 'skills.dig': gained },
+        where: { 'tools.shovel.durability': { $gte: used } },
       }, { source: 'dig', xp: 'dig', guildId: interaction.guildId, profile, meta: { digs: dug.length, treasure: foundTreasure } });
       const lvl = levelUpText(levelUp);
       if (lvl) lines.push(lvl);
+      lines.push(...skill);
 
       const next = await afterAction(userId, 'dig');
       if (next.note) lines.push(next.note);

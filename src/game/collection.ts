@@ -68,11 +68,14 @@ export function bookLuck(p: BookSource, activity: 'fish' | 'hunt' | 'dig'): numb
   return ranked.some((pg) => pg.luckFor === activity) ? 1 : 0;
 }
 
-/** Turns a find into its shiny version 1 time in 256 (1 in 200 with a Luck Potion). */
-export function rollShiny(itemId: string, p: BookSource, rng: Rng = defaultRng): string {
+/**
+ * Turns a find into its shiny version: 1 in 256 in the first area, better in higher areas
+ * (content/skills.ts), and at least 1 in 200 with a Luck Potion.
+ */
+export function rollShiny(itemId: string, p: BookSource, rng: Rng = defaultRng, areaChance: number = shinyRules.chance): string {
   if (!isBookItem(itemId)) return itemId;
   const lucky = !!p.boosts && isActive(p.boosts, 'luck');
-  return chance(lucky ? shinyRules.luckyChance : shinyRules.chance, rng) ? shinyId(itemId) : itemId;
+  return chance(lucky ? Math.max(areaChance, shinyRules.luckyChance) : areaChance, rng) ? shinyId(itemId) : itemId;
 }
 
 export const pageById = (id: string): BookPage | undefined => bookPages.find((p) => p.id === (id as PageId));

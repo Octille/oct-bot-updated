@@ -16,15 +16,20 @@ export interface Catch {
 }
 
 /** What's on the line. Bigger fish and better rods are worth more. */
-export function rollCatch(luck: number, valueMult = 1, rng: Rng = defaultRng): Catch {
+export function rollCatch(luck: number, valueMult = 1, rng: Rng = defaultRng, area = 1): Catch {
   const weights = rarityWeights(luck);
   const rarity = weighted(rarities, (r) => weights[r], rng);
-  const species = pick(fishSpecies.filter((f) => f.rarity === rarity), rng);
+  const species = pick(inArea(fishSpecies, area).filter((f) => f.rarity === rarity), rng);
   const sizeRoll = rng.next() ** 1.6;
   const [min, max] = species.kg;
   const kg = Math.round((min + (max - min) * sizeRoll) * 100) / 100;
   const value = Math.round(fishValue[rarity] * (0.75 + 0.75 * sizeRoll) * valueMult);
   return { species, kg, value };
+}
+
+/** What lives in an area: the first area's species plus the area's own (content/skills.ts). */
+export function inArea<T extends { area?: number }>(list: readonly T[], area: number): T[] {
+  return list.filter((x) => (x.area ?? 1) === 1 || x.area === area);
 }
 
 /** Fishdex rewards newly earned by having `speciesCaught` species, excluding ones already claimed. */

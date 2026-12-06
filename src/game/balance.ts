@@ -13,7 +13,8 @@ import { getItem, searchItemWeights } from '../content/items';
 import { gems } from '../content/mining';
 import { accountXp, totalXpForLevel } from '../content/levels';
 import { expectedCatchValue } from './fishing';
-import { expectedGemChance, expectedMineCoins } from './mining';
+import { expectedGemChance, expectedMineCoins, gemPool } from './mining';
+import { areaOf } from './skills';
 import { PERFECT_BONUS } from './jobs';
 
 /** How a typical player performs. */
@@ -34,13 +35,15 @@ export interface Scenario {
   rod: string;
   weapon: string | null;
   shovel: string | null;
+  /** The area tier players at this stage typically reach (content/skills.ts); 1 if left out. */
+  area?: number;
 }
 
 export const scenarios: Scenario[] = [
   { name: 'New player (first hour)', level: 0, job: 'barista', shifts: 0, pickaxe: null, rod: 'rod_old', weapon: null, shovel: null },
-  { name: 'Early (level 5, day ~2)', level: 5, job: 'coder', shifts: 10, pickaxe: 'pick_iron', rod: 'rod_carbon', weapon: 'weapon_bow', shovel: 'shovel_spade' },
-  { name: 'Mid (level 15, week ~3)', level: 15, job: 'chef', shifts: 40, pickaxe: 'pick_drill', rod: 'rod_pro', weapon: 'weapon_rifle', shovel: 'shovel_auger' },
-  { name: 'Late (level 35+)', level: 35, job: 'ceo', shifts: 150, pickaxe: 'pick_excavator', rod: 'rod_legend', weapon: 'weapon_harpoon', shovel: 'shovel_treasure' },
+  { name: 'Early (level 5, day ~2)', level: 5, job: 'coder', shifts: 10, pickaxe: 'pick_iron', rod: 'rod_carbon', weapon: 'weapon_bow', shovel: 'shovel_spade', area: 2 },
+  { name: 'Mid (level 15, week ~3)', level: 15, job: 'chef', shifts: 40, pickaxe: 'pick_drill', rod: 'rod_pro', weapon: 'weapon_rifle', shovel: 'shovel_auger', area: 3 },
+  { name: 'Late (level 35+)', level: 35, job: 'ceo', shifts: 150, pickaxe: 'pick_excavator', rod: 'rod_legend', weapon: 'weapon_harpoon', shovel: 'shovel_treasure', area: 5 },
 ];
 
 const perHour = (cooldownSeconds: number) => 3600 / cooldownSeconds;
@@ -70,9 +73,10 @@ function workPerShift(jobId: string, shifts: number): number {
   return job.basePay * rankFor(shifts).mult * perf;
 }
 
-function gemValuePerMine(): number {
-  const totalWeight = gems.reduce((s, g) => s + g.weight, 0);
-  const avgGem = gems.reduce((s, g) => s + (g.weight / totalWeight) * (getItem(g.itemId)?.sellPrice ?? 0), 0);
+function gemValuePerMine(area = 1, luck = 0): number {
+  const pool = gemPool(area, luck);
+  const totalWeight = pool.reduce((s, g) => s + g.weight, 0);
+  const avgGem = pool.reduce((s, g) => s + (g.weight / totalWeight) * (getItem(g.itemId)?.sellPrice ?? 0), 0);
   return expectedGemChance() * avgGem;
 }
 
@@ -89,28 +93,36 @@ export function searchPerUse(): number {
   return search.coinsChance * avg(search.coins) + search.itemChance * itemValue - search.mishapChance * avg(search.mishapLoss);
 }
 
-export function hourly(s: Scenario): HourlyBreakdown {
+/**
+ * Gross and net income per active hour for a stage. Players use the area their stage typically reaches
+ * (`s.area`; areas add rarity luck and tool wear, never coin multipliers). `noAreas` gives the numbers
+ * from before areas, for the income guard test.
+ */
+export function hourly(s: Scenario, opts: { noAreas?: boolean } = {}): HourlyBreakdown {
   const pickaxe = findTool('pickaxe', s.pickaxe);
   const rod = findTool('rod', s.rod)!;
+  const tier = opts.noAreas ? 1 : s.area ?? 1;
+  const areaLuck = (skill: 'fish' | 'mine' | 'hunt' | 'dig') => areaOf(skill, tier).luck;
+  const areaWearMult = (skill: 'fish' | 'mine' | 'hunt' | 'dig') => areaOf(skill, tier).wear;
 
   const work = workPerShift(s.job, s.shifts) * perHour(cooldowns.work);
-  const mine = (expectedMineCoins(pickaxe?.mult ?? 1) + gemValuePerMine()) * perHour(cooldowns.mine);
-  const fish = expectedCatchValue(rod.luck ?? 0, rod.valueMult ?? 1) * assumptions.fishCatch * perHour(cooldowns.fish);
+  const mine = (expectedMineCoins(pickaxe?.mult ?? 1) + gemValuePerMine(tier, areaLuck('mine'))) * perHour(cooldowns.mine);
+  const fish = expectedCatchValue((rod.luck ?? 0) + areaLuck('fish'), rod.valueMult ?? 1) * assumptions.fishCatch * perHour(cooldowns.fish);
   const begH = begPerUse() * perHour(cooldowns.beg);
   const searchH = searchPerUse() * perHour(cooldowns.search);
 
   const weapon = findTool('weapon', s.weapon);
   const shovel = findTool('shovel', s.shovel);
-  const hunt = weapon ? expectedHuntValue(weapon.luck ?? 0, weapon.valueMult ?? 1) * assumptions.huntHit * perHour(moreCooldowns.hunt) : 0;
-  const dig = shovel ? expectedDigValue(shovel.digs ?? 2, shovel.luck ?? 0, shovel.valueMult ?? 1) * perHour(moreCooldowns.dig) : 0;
+  const hunt = weapon ? expectedHuntValue((weapon.luck ?? 0) + areaLuck('hunt'), weapon.valueMult ?? 1) * assumptions.huntHit * perHour(moreCooldowns.hunt) : 0;
+  const dig = shovel ? expectedDigValue(shovel.digs ?? 2, (shovel.luck ?? 0) + areaLuck('dig'), shovel.valueMult ?? 1) * perHour(moreCooldowns.dig) : 0;
   const crime = s.level >= crimeUnlockLevel
     ? (crimes.reduce((sum, c) => sum + expectedCrimeValue(c), 0) / crimes.length) * perHour(moreCooldowns.crime)
     : 0;
 
   const wearOf = (tool: ReturnType<typeof findTool>, usesPerHour: number, perUse = 1) =>
     tool ? (repairCost(tool, 0) / tool.durability) * perUse * usesPerHour : 0;
-  const wear = wearOf(pickaxe, perHour(cooldowns.mine), MINE_WEAR_PER_USE) + wearOf(rod, perHour(cooldowns.fish))
-    + wearOf(weapon, perHour(moreCooldowns.hunt)) + wearOf(shovel, perHour(moreCooldowns.dig));
+  const wear = wearOf(pickaxe, perHour(cooldowns.mine), MINE_WEAR_PER_USE * areaWearMult('mine')) + wearOf(rod, perHour(cooldowns.fish), areaWearMult('fish'))
+    + wearOf(weapon, perHour(moreCooldowns.hunt), areaWearMult('hunt')) + wearOf(shovel, perHour(moreCooldowns.dig), areaWearMult('dig'));
 
   const gross = work + mine + fish + begH + searchH + hunt + dig + crime;
   const xp = avg(accountXp.work) * perHour(cooldowns.work) + avg(accountXp.mine) * perHour(cooldowns.mine)
