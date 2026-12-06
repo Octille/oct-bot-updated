@@ -1,0 +1,13 @@
+12x12
+...k..kk....
+..klkkllk...
+.klGklGkkk..
+..kGglGkllk.
+..kGGlGkGgk.
+..kGGlGlGgk.
+..kGglGlGgk.
+.klGglGGGgk.
+.klGglGGGGk.
+.klGglGgGGk.
+..kGgGGlGgk.
+...kkkkkkk..
