@@ -1,3 +1,4 @@
+import { rollExtraFinds } from '../../game/garden';
 import { rollShiny } from '../../game/collection';
 import { findLine } from '../../services/collection';
 import { icon, titleIcon } from '../../lib/icons';
@@ -60,6 +61,14 @@ export default defineCommand({
           text = `**${spot.name}**: ${result.line}`;
         }
 
+        // Sometimes a bug or a seed as well (content/bugs.ts, content/garden.ts)
+        const extra = rollExtraFinds('search');
+        if (extra.length) {
+          const c = change as { items?: Record<string, number> };
+          c.items = { ...(c.items ?? {}) };
+          for (const id of extra) c.items[id] = (c.items[id] ?? 0) + 1;
+          bookNote = [bookNote, `Also found: ${extra.map((id) => `**${itemLabel(id)}**`).join(', ')}`, ...extra.map((id) => findLine(profile, id, userId, interaction.guildId))].filter(Boolean).join('\n');
+        }
         const { xp, levelUp } = await grant(userId, { ...change, inc: { 'stats.searched': 1 } }, { source: 'search', xp: 'search', guildId: interaction.guildId, profile, meta: { spot: spot.name, outcome: result.kind } });
         const next = await afterAction(userId, 'search');
         await i.update({

@@ -17,7 +17,7 @@ const LOSE = 'your level and XP, wallet, bank, and all fish, gems, treasure, oth
 const KEEP = 'tools, consumables, cosmetics, achievements, fishdex progress, job ranks, streaks and everything you unlocked';
 
 const LOOT_LABEL: Partial<Record<ItemType, [string, string]>> = {
-  fish: ['fish', 'fish'], material: ['gem or material', 'gems and materials'], collectible: ['treasure or find', 'treasure and finds'], crate: ['crate', 'crates'], resource: ['crafting material', 'crafting materials'],
+  fish: ['fish', 'fish'], material: ['gem or material', 'gems and materials'], collectible: ['treasure or find', 'treasure and finds'], crate: ['crate', 'crates'], resource: ['crafting material', 'crafting materials'], crop: ['crop', 'crops'],
 };
 
 /** "12 fish, 3 gems and materials, 1 crate (sells for ₪8,400)" */

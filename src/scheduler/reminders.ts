@@ -3,7 +3,9 @@ import { embed } from '../lib/embeds';
 import { titleIcon } from '../lib/icons';
 import { makeId } from '../lib/customId';
 import { logError, logInfo } from '../lib/logger';
-import { claimDueReminders, setReminders } from '../services/reminders';
+import { claimDueReminders, claimDueTimerReminders, noteReminderSent, setReminders, setTimerReminder } from '../services/reminders';
+import { getItem } from '../content/items';
+import { noteUse } from '../services/commandStats';
 import { claimDueVoteReminders } from '../services/votes';
 import { VOTE_URL } from '../content/votes';
 import { ButtonBuilder, ButtonStyle } from 'discord.js';
@@ -32,6 +34,7 @@ export const remindersJob: Job = {
           )],
         });
         sent++;
+        await noteReminderSent(r.userId);
       } catch (err) {
         // DMs closed (50007) or the account is gone (10013): stop trying
         const code = (err as { code?: number }).code;
@@ -53,6 +56,35 @@ export const remindersJob: Job = {
         const code = (err as { code?: number }).code;
         if (code === 50007 || code === 10013) await User.updateOne({ _id: userId }, { $set: { 'settings.voteReminders': false } });
         else logError('vote reminder', err);
+      }
+    }
+  },
+};
+
+/** Every 10 minutes: "your crops are ready" and "your pet is back", for players who turned them on (/remind). */
+export const timerRemindersJob: Job = {
+  name: 'timer-reminders',
+  schedule: '*/10 * * * *',
+  async run(client: Client<true>) {
+    for (const r of await claimDueTimerReminders()) {
+      try {
+        const user = await client.users.fetch(r.userId);
+        const garden = r.kind === 'garden';
+        const names = [...new Set(r.crops ?? [])].map((id) => getItem(id)?.name ?? id);
+        await user.send({
+          embeds: [embed('economy').setTitle(`${titleIcon('reminder')} ${garden ? 'Your crops are ready' : `${r.petName} is back`}`).setDescription(garden
+            ? `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} ready to harvest. Ready crops wait a while, then wilt to half value.`
+            : `${r.petName} is back from the expedition with loot. Collect it in /pet.`)],
+          components: [row(
+            btn(ids.go(r.userId, garden ? 'garden' : 'pet'), garden ? 'Open garden' : 'Open pet', MAIN),
+            btn(makeId('rm', r.userId, r.kind), 'Off', NAV),
+          )],
+        });
+        noteUse(`remind.sent.${r.kind}`, { userId: r.userId });
+      } catch (err) {
+        const code = (err as { code?: number }).code;
+        if (code === 50007 || code === 10013) await setTimerReminder(r.userId, r.kind, false);
+        else logError('timer reminder', err);
       }
     }
   },

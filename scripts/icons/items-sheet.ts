@@ -9,7 +9,8 @@ import { Resvg } from '@resvg/resvg-js';
 import { items } from '../../src/content/items';
 import { pickaxes, rods, shovels, weapons } from '../../src/content/tools';
 import { itemFrameSvg } from './itemArt';
-import { ITEM_ART, TOOL_ART } from './itemMap';
+import { ITEM_ART, PET_ART, TOOL_ART } from './itemMap';
+import { pets, type PetSpecies } from '../../src/content/pets';
 import { baseOfShiny } from '../../src/content/collection';
 
 interface Row { id: string; name: string; rarity: string; icon: string; loose?: string; pips?: number; shiny?: boolean }
@@ -34,10 +35,14 @@ const allGroups: [string, Row[]][] = [
   ['Fossils', itemRows((id) => id.startsWith('fos_'))],
   ['Crime', itemRows((id) => id.startsWith('crime_'))],
   ['Gems', itemRows((id) => id.startsWith('gem_'))],
-  ['Collectibles', itemRows((id, type) => type === 'collectible' && !/^(dig|crime|fos)_/.test(id))],
+  ['Collectibles', itemRows((id, type) => type === 'collectible' && !/^(dig|crime|fos|bug)_/.test(id))],
   ['Crafting materials (common · fine · flawless)', itemRows((_, type) => type === 'resource')],
+  ['Crops', itemRows((_, type) => type === 'crop')],
+  ['Seeds (one icon per grow time)', itemRows((_, type) => type === 'seed')],
+  ['Bugs', itemRows((id) => id.startsWith('bug_'))],
   ['Consumables', itemRows((_, type) => type === 'consumable')],
   ['Crates', itemRows((_, type) => type === 'crate')],
+  ['Pets (no rarity: ₪40k pets rare, the ₪60k octopus epic)', Object.entries(PET_ART).map(([id, a]) => ({ id, name: pets[id.replace('pet_', '') as PetSpecies].name, rarity: a.rarity!, icon: a.icon, loose: a.loose }))],
   ['Tools (framed by tier; the game gives tools no rarity)', [...toolRows(rods), ...toolRows(weapons), ...toolRows(pickaxes), ...toolRows(shovels)]],
 ];
 // --only id,id: just those entries (to preview changes)

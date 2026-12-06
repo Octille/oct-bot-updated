@@ -160,18 +160,18 @@ An engaged player's day: 1.5 active hours of activities, all quests, 3 drops, on
 
 | Source (per day) | Lv 0 | Lv 5 | Lv 15 | Lv 35 |
 |---|---|---|---|---|
-| activities | ₪22,560 (46%) | ₪44,427 (57%) | ₪88,244 (65%) | ₪164,482 (64%) |
-| quests | ₪8,895 (18%) | ₪10,770 (14%) | ₪14,520 (11%) | ₪30,710 (12%) |
+| activities | ₪22,560 (46%) | ₪44,427 (54%) | ₪88,244 (61%) | ₪164,482 (60%) |
+| quests | ₪8,895 (18%) | ₪10,770 (13%) | ₪14,520 (10%) | ₪30,710 (11%) |
 | drops | ₪3,766 (8%) | ₪3,766 (5%) | ₪3,766 (3%) | ₪3,766 (1%) |
-| raid | ₪5,108 (10%) | ₪5,108 (7%) | ₪5,108 (4%) | ₪5,108 (2%) |
+| raid | ₪5,108 (10%) | ₪5,108 (6%) | ₪5,108 (4%) | ₪5,108 (2%) |
 | goal | ₪4,193 (9%) | ₪4,193 (5%) | ₪4,193 (3%) | ₪4,193 (2%) |
-| business | ₪0 (0%) | ₪4,176 (5%) | ₪8,352 (6%) | ₪25,272 (10%) |
+| business | ₪0 (0%) | ₪4,176 (5%) | ₪8,352 (6%) | ₪25,272 (9%) |
 | pet | ₪0 (0%) | ₪-778 (-1%) | ₪1,206 (1%) | ₪7,224 (3%) |
 | season | ₪1,045 (2%) | ₪1,045 (1%) | ₪1,045 (1%) | ₪1,045 (0%) |
-| vote | ₪3,489 (7%) | ₪5,289 (7%) | ₪8,889 (7%) | ₪16,089 (6%) |
-| **Total** | **₪49,057** | **₪77,996** | **₪135,324** | **₪257,889** |
+| vote | ₪3,489 (7%) | ₪5,289 (6%) | ₪8,889 (6%) | ₪16,089 (6%) |
+| **Total** | **₪49,057** | **₪81,710** | **₪144,362** | **₪272,124** |
 | 2a baseline (1.5 h) | ₪22,950 | ₪46,950 | ₪103,350 | ₪194,850 |
-| vs 2a (without votes) | +99% ⚠️ | +55% ⚠️ | +22% ⚠️ | +24% ⚠️ |
+| vs 2a (without votes) | +99% ⚠️ | +63% ⚠️ | +31% ⚠️ | +31% ⚠️ |
 | vote streak crates, first month only | ₪3,451 | ₪3,451 | ₪3,451 | ₪3,451 |
 
 | Sink at level 35 (per day) | ₪/day | Share of gross income | Assumption |
@@ -259,3 +259,27 @@ docs/ECONOMY-REWORK.md 2.2; content/materials.ts, content/crafting.ts. The table
   - **Consumables:** about 70% of the shop price plus materials (Padlock, XP Boost, Luck Potion, Streak Freeze, Coin Boost). They resell at 40% of the shop price, below the craft cost.
   - **Craft-only cosmetics:** Forgefire theme ₪50k, Abyssal background ₪80k, Crystal Ring frame ₪80k, Master Crafter title ₪100k, plus fine or flawless materials.
 - Shop prices are unchanged. Tool upgrade slots come later.
+
+## Garden and pet expeditions (phase 2 step 4, 2026-12-06)
+
+docs/ECONOMY-REWORK.md 3; content/garden.ts, content/pets.ts (expeditionRules), content/bugs.ts. Included in the daily table above (rows `garden` and `expedition`).
+- **Income guard:** the late-game cap vs 2a was raised from +25% to **+32%**, as the doc's 2.3 table planned. A new test keeps garden + expeditions **≤ 6.5% of daily income** at every stage. Now: 4.5% (level 5), 6.3% (15), 5.2% (35); +31.1% / +31.4% vs 2a at levels 15 / 35.
+- **Model:** two check-ins a day. 8 h crops in every plot (2 / 4 / 6 plots at levels 5 / 15 / 35); two 8 h Normal expeditions (pet level 1 / 5 / 10; expeditions need pet level 3).
+- **Garden** (account level 3): 2 plots, then ₪10k / 25k / 60k / 150k.
+  - **Crops:** 16, 4 each at 1 / 4 / 8 / 24 h. Seed ₪200 / 800 / 2,000 / 5,000 → crop ₪290 / 1,150 / 2,700 / 7,000, so every grow time pays about ₪85–90 per plot-hour.
+  - **Watering:** once, cutting the time left by 20%.
+  - **Wilting:** a ready crop waits 2× its grow time, then wilts. A wilted crop pays half its value in coins, never zero, and still counts for the book.
+  - **Harvest:** 1 crop + 1 common material + a bug 5% of the time. Shiny 1 in 50 on 8 h and 24 h crops.
+  - **Tuned for the guard:** the planned 25% second crop and 20% seed back are off.
+  - **Seed drops:** a common or uncommon seed on 4% of /search and /dig.
+  - **Pet food:** a crop can feed the pet instead of ₪500.
+- **Expeditions** (pet level 3; one at a time; perk off while away): 1 / 4 / 8 h at Safe / Normal / Risky.
+  - **Coins:** ₪15 × pet level × hours × 1 / 1.3 / 1.7 (₪40 in the plan; lowered for the guard).
+  - **Failure:** Normal 10%, Risky 25% → half the loot and −30 happiness. The pet is never lost.
+  - **Other loot:** 2 + 1 per 2 h materials (Safe common; Normal 30% fine; Risky 40% fine, 15% flawless); a collectible (treasure or bug, rare or below) 2 / 5 / 10%; pet XP 5 per hour.
+- **Bugs:** 24, found on harvests (5%), /search (3%) and /dig (3%); sold like treasure of the same rarity.
+- **New one-off book rewards:**
+  - Harvest page steps ₪15k / 60k / 200k / 750k.
+  - Bugs page steps ₪23k / 90k / 300k / 1.125M.
+  - 4 garden sets (₪20k / 40k / 80k / 150k) and 2 bug sets (₪20k, ₪120k), each with a title.
+- **Reminders** (/remind, opt-in per type): at most 3 DMs a day across all types (daily and weekly included), 2 h apart, none 23:00–08:00 in the player's time zone (needed for garden and pet reminders). They pause after 14 days away, and every DM has an Off button.

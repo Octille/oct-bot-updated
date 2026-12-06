@@ -15,7 +15,7 @@ import { items } from '../../src/content/items';
 import { baseOfShiny, isBookItem } from '../../src/content/collection';
 import { pickaxes, rods, shovels, weapons } from '../../src/content/tools';
 import { itemFrameSvg } from './itemArt';
-import { ITEM_ART, TOOL_ART } from './itemMap';
+import { ITEM_ART, PET_ART, TOOL_ART } from './itemMap';
 
 const outDir = join(__dirname, '..', '..', 'assets', 'items');
 mkdirSync(outDir, { recursive: true });
@@ -29,6 +29,8 @@ const entries: { id: string; icon: string; rarity: string; pips?: number; shiny?
     if (!a) throw new Error(`No art for item ${i.id}: add it to scripts/icons/itemMap.ts`);
     return { id: i.id, icon: a.icon, rarity: i.rarity as string, pips: a.pips, shiny: !!base };
   }),
+  // Pets (art phase B)
+  ...Object.entries(PET_ART).map(([id, a]) => ({ id, icon: a.icon, rarity: a.rarity!, pips: undefined as number | undefined, shiny: false })),
   ...[...pickaxes, ...rods, ...weapons, ...shovels].map((t) => {
     const a = TOOL_ART[t.id];
     if (!a?.rarity) throw new Error(`No art for tool ${t.id}: add it to scripts/icons/itemMap.ts`);

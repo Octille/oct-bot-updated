@@ -1,3 +1,5 @@
+import { crops } from './garden';
+import { bugs } from './bugs';
 import { fishdexRewards, fishSpecies } from './fishing';
 import { animals } from './hunting';
 import { treasures } from './digging';
@@ -45,12 +47,18 @@ export const bookPages: readonly BookPage[] = [
     steps: [{ percent: 25, coins: 13_000 }, { percent: 50, coins: 53_000 }, { percent: 75, coins: 175_000 }, { percent: 100, coins: 656_000 }],
   },
   // Coming with the garden and areas (phases 3–4)
-  { id: 'bugs', title: 'Bugs', emoji: '🐞', items: [], steps: [] },
+  {
+    id: 'bugs', title: 'Bugs', emoji: '🐞', items: bugs.map((b) => b.id),
+    steps: [{ percent: 25, coins: 23_000 }, { percent: 50, coins: 90_000 }, { percent: 75, coins: 300_000 }, { percent: 100, coins: 1_125_000 }],
+  },
   {
     id: 'fossils', title: 'Fossils', emoji: '🦴', items: treasures.filter((t) => t.page === 'fossils').map((t) => t.id),
     steps: [{ percent: 25, coins: 19_000 }, { percent: 50, coins: 75_000 }, { percent: 75, coins: 250_000 }, { percent: 100, coins: 938_000 }],
   },
-  { id: 'harvest', title: 'Harvest', emoji: '🌽', items: [], steps: [] },
+  {
+    id: 'harvest', title: 'Harvest', emoji: '🌽', items: crops.map((c) => c.id),
+    steps: [{ percent: 25, coins: 15_000 }, { percent: 50, coins: 60_000 }, { percent: 75, coins: 200_000 }, { percent: 100, coins: 750_000 }],
+  },
 ];
 
 /** Pages with items (the ones shown). */
@@ -106,6 +114,12 @@ export const bookSets: readonly BookSet[] = [
   ...areaSet('fossils', 'fos', 'desert', 'Desert Bones', 'Bone Digger', 3, (id) => treasures.find((t) => t.id === id)?.area),
   ...areaSet('fossils', 'fos', 'glacier', 'Ice Age', 'Frost Digger', 4, (id) => treasures.find((t) => t.id === id)?.area),
   ...areaSet('treasures', 'dig', 'sunken', 'Sunken City', 'Atlantean', 5, (id) => treasures.find((t) => t.id === id)?.area),
+  // Garden (content/garden.ts): one set per grow time
+  ...([[1, 'quick', 'Quick Growers', 'Green Thumb', 20_000], [4, 'veg', 'Veg Patch', 'Gardener', 40_000], [8, 'big', 'Big Harvest', 'Harvester', 80_000], [24, 'rare', 'Rare Blooms', 'Master Gardener', 150_000]] as const)
+    .map(([h, id, name, titleName, coins]): BookSet => ({ id: `garden_${id}`, page: 'harvest', name, items: crops.filter((c) => c.growHours === h).map((c) => c.id), coins, title: `title_garden_${id}`, titleName })),
+  // Bugs (content/bugs.ts)
+  { id: 'pests', page: 'bugs', name: 'Garden Pests', items: ['bug_ant', 'bug_fly', 'bug_snail', 'bug_slug', 'bug_earwig', 'bug_mite'], coins: 20_000, title: 'title_pest_control', titleName: 'Pest Control' },
+  { id: 'beetles', page: 'bugs', name: 'Beetle Hall', items: ['bug_shieldbug', 'bug_scarab', 'bug_longhorn', 'bug_stagbeetle', 'bug_hercules'], coins: 120_000, title: 'title_beetle_keeper', titleName: 'Beetle Keeper' },
 ];
 
 /** Every item id in the book. */

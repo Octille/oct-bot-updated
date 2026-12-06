@@ -23,6 +23,8 @@ import inventory from './economy/inventory';
 import iteminfo from './economy/iteminfo';
 import collection from './economy/collection';
 import craftCmd from './economy/craft';
+import gardenCmd from './economy/garden';
+import remindCmd from './utility/remind';
 import sell from './economy/sell';
 import use from './economy/use';
 import shop from './economy/shop';
@@ -85,7 +87,7 @@ export const commands: SlashCommand[] = [
   balance, bank, daily, weekly, streak,
   work, job, mine, fish, fishdex, tools, beg, search,
   hunt, dig, crime, bail,
-  inventory, iteminfo, collection, craftCmd, sell, use, shop, buy, cosmetics, quests, pet, business,
+  inventory, iteminfo, collection, craftCmd, gardenCmd, remindCmd, sell, use, shop, buy, cosmetics, quests, pet, business,
   raid, season,
   play, musicCmd, joinCmd, leaveCmd, ttsCmd, lyricsCmd, karaokeCmd, voteCmd,
   banCmd, unbanCmd, kickCmd, timeoutCmd, untimeoutCmd, purgeCmd, warnCmd, warningsCmd,

@@ -8,6 +8,7 @@ import { animals } from '../content/hunting';
 import { ITEM_EMOJI_PREFIX } from '../content/itemArt';
 import { items } from '../content/items';
 import { pickaxes, rods, shovels, weapons } from '../content/tools';
+import { pets } from '../content/pets';
 import { logError, logInfo } from './logger';
 
 /**
@@ -34,6 +35,8 @@ function holders(): Map<string, { emoji: string }[]> {
   for (const list of [items, fishSpecies, animals, treasures, pickaxes, rods, weapons, shovels]) {
     for (const o of list as readonly { id: string; emoji: string }[]) add(o.id, o);
   }
+  // Pets (art phase B): `pet_<species>`
+  for (const [species, info] of Object.entries(pets)) add(`pet_${species}`, info);
   const boostItem: Record<string, string> = { xp: 'xp_boost', coin: 'coin_boost', luck: 'luck_potion' };
   for (const [kind, b] of Object.entries(boosts)) if (boostItem[kind]) add(boostItem[kind]!, b);
   return out;

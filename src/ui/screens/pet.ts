@@ -1,3 +1,8 @@
+import { cheapestCrop } from '../../services/garden';
+import { collectExpedition, expectedExpeditionCoins, expeditionState, startExpedition } from '../../services/expeditions';
+import { expeditionRules, type ExpeditionRisk } from '../../content/pets';
+import { getItem, itemLabel } from '../../content/items';
+import { setTimerReminder } from '../../services/reminders';
 import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
 import { icon, titleIcon } from '../../lib/icons';
 import { embed } from '../../lib/embeds';
@@ -49,13 +54,29 @@ function petView(ctx: ScreenCtx): Payload {
     level < petRules.maxLevel ? `XP ${bar(pet.xp ?? 0, petRules.xpToNext(level))} ${pet.xp ?? 0} / ${petRules.xpToNext(level)}` : null,
     '',
     perkText,
+    '',
+    expeditionLine(p, level),
     `-# Happiness drops ${petRules.decayPerHour}% an hour. Feeding: +${petRules.feed.happiness}% every ${petRules.feed.cooldownHours}h. Playing: +${petRules.play.happiness}% every ${petRules.play.cooldownHours}h.`,
   ].filter((l) => l !== null && l !== undefined).join('\n'));
   const fedReady = ready(pet.fedAt, petRules.feed.cooldownHours);
   const playReady = ready(pet.playedAt, petRules.play.cooldownHours);
+  const crop = cheapestCrop(p);
+  const state = expeditionState(p, now);
+  const extra = [];
+  if (state === 'home' && level >= expeditionRules.minPetLevel) {
+    extra.push(select(ids.act(ctx.owner, ctx.origin, 'pet', 'exp'), 'Send on an expedition…', expeditionRules.hours.flatMap((h) =>
+      (['safe', 'normal', 'risky'] as const).map((risk) => {
+        const r = expeditionRules.risk[risk];
+        return { label: `${h} h · ${r.label}`, value: `${h}.${risk}`, description: `≈ ${coins(Math.round(expectedExpeditionCoins(level, h, risk))).replace(/\*/g, '')} + materials${r.failChance ? ` · ${Math.round(r.failChance * 100)}% chance it goes badly` : ' · always safe'}` };
+      }))));
+  }
+  const row2 = [];
+  if (state === 'back') row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'collect'), 'Collect expedition loot', MAIN));
+  if (crop && fedReady) row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'feedcrop', crop), `Feed a ${getItem(crop)?.name ?? 'crop'}`, NAV));
+  row2.push(btn(ids.act(ctx.owner, ctx.origin, 'pet', 'remind'), p.settings?.remindPet ? 'Reminder: on' : 'Remind me when back', NAV));
   return {
     embeds: [e],
-    components: [row(
+    components: [...extra, row(...row2), row(
       back(ctx, null),
       btn(ids.act(ctx.owner, ctx.origin, 'pet', 'rename'), 'Rename', NAV),
       btn(ids.nav(ctx.owner, ctx.origin, 'pet.release'), 'Release', NAV),
@@ -90,6 +111,30 @@ export const petScreen: ScreenModule = {
           await adoptPet(ctx.owner, species, pets[species].name);
           return { path: 'pet', note: `${icon('success')} Welcome home! Rename your ${pets[species].name.toLowerCase()} any time.` };
         }
+        case 'exp': {
+          if (!interaction.isStringSelectMenu()) return { path: 'pet' };
+          const [h, risk] = interaction.values[0]!.split('.');
+          const back = await startExpedition(ctx.owner, Number(h), risk as ExpeditionRisk, interaction.guildId);
+          return { path: 'pet', note: `${icon('success')} ${ctx.profile.pet?.name} set off. Back <t:${Math.floor(back.getTime() / 1000)}:R>.` };
+        }
+        case 'collect': {
+          const loot = await collectExpedition(ctx.owner, interaction.guildId);
+          const got = Object.entries(loot.items).map(([id, q]) => itemLabel(id, q)).join(', ');
+          return { path: 'pet', note: [
+            loot.failed ? `${icon('warning')} It went badly: ${loot.name} came back tired, with half the loot.` : `${icon('success')} ${loot.name} is back!`,
+            `**+${coins(loot.coins)}**${got ? ` · ${got}` : ''}${loot.levelUp ? ' · **Pet level up!**' : ''}`,
+          ].join('\n') };
+        }
+        case 'feedcrop': {
+          const r = await carePet(ctx.owner, 'feed', new Date(), _args[0]);
+          return { path: 'pet', note: `${icon('success')} Fed ${ctx.profile.pet?.name} a ${getItem(_args[0]!)?.name ?? 'crop'}. Happiness ${r.happiness}%.${r.levelUp ? ' **Level up!**' : ''}` };
+        }
+        case 'remind': {
+          const on = !ctx.profile.settings?.remindPet;
+          if (on && (ctx.profile.settings?.tzOffset === null || ctx.profile.settings?.tzOffset === undefined)) return { path: 'pet', note: `${icon('warning')} Set your time zone in \`/remind\` first, so reminders never come at night.` };
+          await setTimerReminder(ctx.owner, 'pet', on);
+          return { path: 'pet', note: on ? `${icon('success')} I'll DM you when your pet is back (at most 3 reminders a day, never at night). Turn it off in /remind or with the Off button.` : 'Pet reminders are off.' };
+        }
         case 'feed':
         case 'play': {
           const r = await carePet(ctx.owner, action);
@@ -118,3 +163,11 @@ export const petScreen: ScreenModule = {
     return { path: 'pet' };
   },
 };
+
+/** "Out on a 4 h Normal expedition, back in 2 hours" / "Back with loot!" / how to unlock. */
+function expeditionLine(p: ScreenCtx['profile'], level: number): string {
+  const state = expeditionState(p);
+  if (state === 'away') return `🧭 Out on a ${p.expedition!.hours} h ${expeditionRules.risk[p.expedition!.risk as ExpeditionRisk].label.toLowerCase()} expedition, back <t:${Math.floor(new Date(p.expedition!.endsAt!).getTime() / 1000)}:R>. Its perk is off while it's away.`;
+  if (state === 'back') return '🧭 **Back from the expedition with loot!**';
+  return level >= expeditionRules.minPetLevel ? '🧭 Send it on an expedition for coins and materials (pick one below).' : `🧭 Expeditions open at pet level ${expeditionRules.minPetLevel}.`;
+}

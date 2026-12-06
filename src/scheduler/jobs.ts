@@ -2,7 +2,7 @@ import { topggStatsJob } from './topgg';
 import type { Job } from './index';
 import { voiceXpJob } from './voiceXp';
 import { robSweepJob } from './robSweep';
-import { remindersJob } from './reminders';
+import { remindersJob, timerRemindersJob } from './reminders';
 import { eventsHourlyJob, eventsMinuteJob } from './events';
 import { snapshotSupply } from '../services/ecoStats';
 import { cleanupLegacyProfiles } from '../services/legacyCleanup';
@@ -22,4 +22,4 @@ const legacyCleanupJob: Job = {
 };
 
 /** All scheduled jobs. Each feature phase adds its jobs here. */
-export const jobs: Job[] = [voiceXpJob, robSweepJob, remindersJob, eventsHourlyJob, eventsMinuteJob, supplySnapshotJob, legacyCleanupJob, topggStatsJob];
+export const jobs: Job[] = [voiceXpJob, robSweepJob, remindersJob, timerRemindersJob, eventsHourlyJob, eventsMinuteJob, supplySnapshotJob, legacyCleanupJob, topggStatsJob];

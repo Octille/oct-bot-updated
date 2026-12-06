@@ -1,3 +1,5 @@
+import { crops, seedId } from './garden';
+import { bugs } from './bugs';
 import { GRADES, gradeInfo, materialId, materialInfo, MATERIALS } from './materials';
 import type { Rarity } from './rarity';
 import { fishSpecies, fishValue } from './fishing';
@@ -8,7 +10,7 @@ import { areaGemPrice, areaGems } from './mining';
 import { BOOK_ITEMS, shinyId, shinyRules } from './collection';
 
 /** `resource`: crafting materials (content/materials.ts); `material`: gems and hunting trophies. */
-export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish' | 'resource';
+export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish' | 'resource' | 'crop' | 'seed';
 
 export interface Item {
   id: string;
@@ -115,7 +117,17 @@ const materialItems: Item[] = MATERIALS.flatMap((mat) => GRADES.map((g): Item =>
   description: `${materialInfo[mat].blurb} A crafting material: use it in /craft.`,
 })));
 
-const regularItems: Item[] = [...baseItems, ...areaGemItems, ...materialItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
+// Garden (content/garden.ts): crops and their seeds. Bugs (content/bugs.ts) sell like treasure.
+const cropItems: Item[] = crops.flatMap((c): Item[] => [
+  { id: c.id, name: c.name, emoji: c.emoji, rarity: c.rarity, type: 'crop', sellPrice: c.sellPrice, tradable: true, description: `Grown in /garden (${c.growHours} h). Sell it, feed it to your pet, or keep it for the Harvest page of /collection.` },
+  { id: seedId(c), name: `${c.name} Seeds`, emoji: '🌱', rarity: c.rarity, type: 'seed', sellPrice: Math.round(c.seedPrice * 0.4), tradable: true, description: `Plant it in /garden: grows into a ${c.name} in ${c.growHours} h.` },
+]);
+const bugItems: Item[] = bugs.map((b) => ({
+  id: b.id, name: b.name, emoji: b.emoji, rarity: b.rarity, type: 'collectible', sellPrice: treasureValue[b.rarity], tradable: true,
+  description: 'A bug found while gardening, searching or digging. Collect them for the Bugs page of /collection.',
+}));
+
+const regularItems: Item[] = [...baseItems, ...areaGemItems, ...materialItems, ...cropItems, ...bugItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
 
 /** Shiny versions of every collection book item (content/collection.ts): 1 in 256 finds, 5× the price. */
 const shinyItems: Item[] = BOOK_ITEMS.map((id) => {

@@ -317,8 +317,14 @@ describe('5b answers (database)', () => {
 });
 
 describe('combined income', () => {
-  it('late game (level 15 and 35) for an engaged player stays under +25% vs the 2a baseline', async () => {
+  // Raised from +25% to +32% with the garden and pet expeditions (2026-12-06, docs/ECONOMY-REWORK.md 2.3)
+  it('late game (level 15 and 35) for an engaged player stays under +32% vs the 2a baseline', async () => {
     const { rows } = await import('../src/game/income.js');
-    for (const r of rows().filter((x) => x.level >= 15)) expect(r.over, r.name).toBeLessThan(0.25);
+    for (const r of rows().filter((x) => x.level >= 15)) expect(r.over, r.name).toBeLessThan(0.32);
+  });
+
+  it('the garden and pet expeditions together stay at or under 6.5% of daily income at every stage', async () => {
+    const { rows } = await import('../src/game/income.js');
+    for (const r of rows()) expect((r.sources.garden + r.sources.expedition) / r.total, r.name).toBeLessThanOrEqual(0.065);
   });
 });

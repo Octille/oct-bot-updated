@@ -21,6 +21,8 @@ const FILTERS: { code: string; label: string; type?: ItemType }[] = [
   { code: 'material', label: 'Materials & trophies', type: 'material' },
   { code: 'collectible', label: 'Collectibles & treasure', type: 'collectible' },
   { code: 'resource', label: 'Crafting materials', type: 'resource' },
+  { code: 'crop', label: 'Crops', type: 'crop' },
+  { code: 'seed', label: 'Seeds', type: 'seed' },
   { code: 'consumable', label: 'Consumables', type: 'consumable' },
   { code: 'crate', label: 'Crates', type: 'crate' },
 ];

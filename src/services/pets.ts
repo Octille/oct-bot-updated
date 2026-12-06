@@ -16,6 +16,9 @@ export function petHappiness(p: PetSource, now = Date.now()): number {
 /** The pet's perk strength (0 when it's unhappy or there's no pet), scaled by level. */
 export function petPerk(p: PetSource, species: PetSpecies, now = Date.now()): number {
   if (p.pet?.species !== species || petHappiness(p, now) < petRules.happyAt) return 0;
+  // Away on an expedition: no perk until it's back (services/expeditions.ts)
+  const away = (p as { expedition?: { endsAt?: Date | null } | null }).expedition?.endsAt;
+  if (away) return 0;
   return (pets[species].perkAtMax * (p.pet.level ?? 1)) / petRules.maxLevel;
 }
 
@@ -38,7 +41,8 @@ export async function adoptPet(userId: string, species: PetSpecies, name: string
 }
 
 /** Feed (costs coins) or play (free): happiness up, XP up, level up. One guarded update. */
-export async function carePet(userId: string, kind: 'feed' | 'play', now = new Date()): Promise<{ happiness: number; levelUp: boolean }> {
+/** Feed (₪500, or one crop from /garden when `cropId` is given) or play with the pet. */
+export async function carePet(userId: string, kind: 'feed' | 'play', now = new Date(), cropId?: string | null): Promise<{ happiness: number; levelUp: boolean }> {
   const p = await getProfile(userId);
   if (!p.pet?.species) throw new UserError("You don't have a pet. Adopt one in `/pet`.");
   const rule = petRules[kind];
@@ -53,7 +57,8 @@ export async function carePet(userId: string, kind: 'feed' | 'play', now = new D
   const stamp = kind === 'feed' ? 'pet.fedAt' : 'pet.playedAt';
   try {
     await apply(userId, {
-      wallet: kind === 'feed' ? -petRules.feed.cost : undefined,
+      wallet: kind === 'feed' && !cropId ? -petRules.feed.cost : undefined,
+      items: kind === 'feed' && cropId ? { [cropId]: -1 } : undefined,
       set: { 'pet.happiness': happiness, 'pet.caredAt': now, 'pet.level': level, 'pet.xp': xp, [stamp]: now },
       where: { 'pet.species': p.pet.species, [stamp]: last ?? null },
     }, { source: `pet.${kind}` });

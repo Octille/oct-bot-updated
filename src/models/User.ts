@@ -86,6 +86,37 @@ const userSchema = new Schema(
     reminders: {
       dailyDay: { type: Number, default: -1 },
       weeklyWeek: { type: Number, default: -1 },
+      /** All reminder DMs share a cap (services/reminders.ts): the UTC day, how many went out that day, and the last one. */
+      sentDay: { type: Number, default: -1 },
+      sentCount: { type: Number, default: 0 },
+      lastAt: { type: Date, default: null },
+      /** Garden: the latest ready time already reminded about (a newer ready crop gets a reminder). */
+      gardenAt: { type: Date, default: null },
+    },
+
+    /** The garden (content/garden.ts). `slots[i]` is plot i: empty when `crop` is null. */
+    garden: {
+      plots: { type: Number, default: 2 },
+      /** Bumped on every change, so two changes can't overwrite each other (services/garden.ts). */
+      v: { type: Number, default: 0 },
+      slots: {
+        type: [new Schema({
+          crop: { type: String, default: null },
+          plantedAt: { type: Date, default: null },
+          readyAt: { type: Date, default: null },
+          watered: { type: Boolean, default: false },
+          reminded: { type: Boolean, default: false },
+        }, { _id: false })],
+        default: [],
+      },
+    },
+
+    /** A pet expedition (content/pets.ts expeditionRules); `endsAt` null when the pet is home. */
+    expedition: {
+      risk: { type: String, default: null },
+      hours: { type: Number, default: null },
+      endsAt: { type: Date, default: null },
+      reminded: { type: Boolean, default: false },
     },
 
     /** One pet (content/pets.ts). Happiness decays from `happiness` at `caredAt`. */
@@ -342,6 +373,11 @@ const userSchema = new Schema(
       dmReminders: { type: Boolean, default: false },
       /** No economy hints after /play and /tts say (services/hints.ts). */
       noHints: { type: Boolean, default: false },
+      /** Opt-in reminders (services/reminders.ts): crops ready, pet back. */
+      remindGarden: { type: Boolean, default: false },
+      remindPet: { type: Boolean, default: false },
+      /** The player's time zone as minutes from UTC (for quiet hours); null = not set. */
+      tzOffset: { type: Number, default: null },
       /** UTC hour (0–23) to send reminders; null = the hour they usually claim their daily. */
       remindHour: { type: Number, default: null, min: 0, max: 23 },
       /** DM when they can vote on top.gg again. */

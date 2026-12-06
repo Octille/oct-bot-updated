@@ -1,3 +1,4 @@
+import { rollExtraFinds } from '../../game/garden';
 import { GATHER_PAY } from '../../content/materials';
 import { materialsLine, rollMaterials } from '../../game/materials';
 import { getProfile } from '../../services/economy';
@@ -124,6 +125,10 @@ export default defineCommand({
       const used = Math.max(1, Math.min(areaWear(1, area, 'dig'), shovel.durability));
       const gained = xpForAction('dig', foundTreasure ? hidden.treasure.rarity : null, foundTreasure);
       const skill = skillLines(profile, 'dig', gained, area, userId, interaction.guildId);
+      // Sometimes a bug or a seed as well (content/bugs.ts, content/garden.ts)
+      const extra = rollExtraFinds('dig');
+      for (const id of extra) items[id] = (items[id] ?? 0) + 1;
+      if (extra.length) lines.push(`Also found: ${extra.map((id) => `**${itemLabel(id)}**`).join(', ')}`, ...extra.map((id) => findLine(profile, id, userId, interaction.guildId)).filter((l): l is string => !!l));
       // Crafting materials (content/materials.ts), graded by the area
       const mats = rollMaterials('dig', area);
       for (const [id, q] of Object.entries(mats)) items[id] = (items[id] ?? 0) + q;
