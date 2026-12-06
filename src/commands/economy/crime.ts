@@ -1,3 +1,5 @@
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { btn, ids, MAIN, NAV, row as uiRow } from '../../ui/kit';
@@ -47,13 +49,15 @@ export default defineCommand({
         const done = rows(crimes.map((c, n) => button('~crime', userId, [n], c.name, c === crime ? (result.success ? ButtonStyle.Success : ButtonStyle.Danger) : ButtonStyle.Secondary, undefined, true)));
 
         if (result.success) {
+          // Loot is shiny 1 time in 256 (content/collection.ts)
+          const lootId = result.loot ? rollShiny(result.loot, profile) : null;
           const { xp, levelUp } = await grant(userId, {
             wallet: result.coins,
-            items: result.loot ? { [result.loot]: 1 } : undefined,
+            items: lootId ? { [lootId]: 1 } : undefined,
             inc: { 'stats.crimes': 1, [`stats.crimeWins.${crime.id}`]: 1, ...(result.loot ? { 'stats.crimeLoot': 1, [`stats.crimeLootItems.${result.loot}`]: 1 } : {}) },
           }, { source: 'crime', xp: 'crime', guildId: interaction.guildId, profile, meta: { crime: crime.id, loot: result.loot } });
-          const loot = result.loot
-            ? `${icon(getItem(result.loot)!.rarity)} You also swiped a **${itemLabel(result.loot)}** (only found through crime)`
+          const loot = lootId
+            ? [`${icon(getItem(lootId)!.rarity)} You also swiped a **${itemLabel(lootId)}** (only found through crime)`, findLine(profile, lootId, userId, interaction.guildId)].filter(Boolean).join('\n')
             : null;
           const next = await afterAction(userId, 'crime');
           await i.update({ embeds: [embed('success').setTitle(`${titleIcon('crime')} Crime › ${crime.name}`)

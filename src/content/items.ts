@@ -3,6 +3,7 @@ import { fishSpecies, fishValue } from './fishing';
 import { animals, animalValue } from './hunting';
 import { treasures, treasureValue } from './digging';
 import { basics, buybackRate } from './shop';
+import { BOOK_ITEMS, shinyId, shinyRules } from './collection';
 
 export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish';
 
@@ -94,7 +95,21 @@ const crateItems: Item[] = [
   { id: 'crate_legendary', name: 'Legendary Crate', emoji: '🌟', rarity: 'legendary', type: 'crate', sellPrice: 160_000, tradable: true, description: 'Five big rolls.' },
 ];
 
-export const items: readonly Item[] = [...baseItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
+const regularItems: Item[] = [...baseItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
+
+/** Shiny versions of every collection book item (content/collection.ts): 1 in 256 finds, 5× the price. */
+const shinyItems: Item[] = BOOK_ITEMS.map((id) => {
+  const base = regularItems.find((i) => i.id === id)!;
+  return {
+    ...base,
+    id: shinyId(id),
+    name: `Shiny ${base.name}`,
+    sellPrice: base.sellPrice * shinyRules.sellMult,
+    description: `A rare shiny ${base.name.toLowerCase()}: about 1 in 256 are. Sells for ${shinyRules.sellMult}× a normal one, and marks it shiny in your /collection.`,
+  };
+});
+
+export const items: readonly Item[] = [...regularItems, ...shinyItems];
 const byId = new Map(items.map((i) => [i.id, i]));
 
 export function getItem(id: string): Item | undefined {

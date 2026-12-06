@@ -200,6 +200,18 @@ const userSchema = new Schema(
       until: { type: Date, default: null },
     },
 
+    /** Collection book (content/collection.ts, services/collection.ts). */
+    book: {
+      /** Book item ids found at least once (base ids; a shiny counts as finding the item). */
+      found: { type: [String], default: [] },
+      /** Book item ids found shiny at least once. */
+      shiny: { type: [String], default: [] },
+      /** Set ids whose reward was paid. */
+      sets: { type: [String], default: [] },
+      /** Page steps paid, as `<page>:<percent>` (the fish page uses fishdexRewards). */
+      steps: { type: [String], default: [] },
+    },
+
     /** The UTC day an economy hint was last shown (one a day, across all servers). */
     hintDay: { type: Number, default: null },
 

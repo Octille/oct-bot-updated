@@ -1,3 +1,6 @@
+import { itemLabel } from '../../content/items';
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { notableRarity, withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
@@ -32,7 +35,7 @@ export default defineCommand({
     const rod = equipped(profile, 'rod');
     if (!rod.tool || rod.broken) throw new UserError('Your rod is broken. `/tools` to repair it.');
 
-    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile), rod.tool.valueMult ?? 1);
+    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile, 'fish'), rod.tool.valueMult ?? 1);
     const plan = planCast();
     const windowMs = reelWindow(catchRoll.species.rarity, rod.tool.windowBonusMs ?? 0);
     const id = (label: string, style: ButtonStyle, emoji?: string, disabled = false) =>
@@ -59,6 +62,8 @@ export default defineCommand({
       const where = { 'tools.rod.durability': { $gte: 1 } };
       let text: string;
       let footerXp = '';
+      // A shiny catch shows the shiny picture
+      let shownShiny: string | null = null;
 
       if (outcome === 'caught') {
         const dex = (profile.fishdex ?? {}) as Record<string, { caught: number }>;
@@ -69,9 +74,12 @@ export default defineCommand({
         const bonus = freshCatchBonus(catchRoll);
         const rewardCoins = rewards.reduce((s, r) => s + r.coins, 0);
 
+        // 1 in 256 is shiny (content/collection.ts); the fishdex counts the species either way
+        const got = rollShiny(fish.id, profile);
+        if (got !== fish.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus + rewardCoins || undefined,
-          items: { [fish.id]: 1 },
+          items: { [got]: 1 },
           inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1 },
           max: { [`fishdex.${fish.id}.biggest`]: catchRoll.kg },
           addToSet: { fishdexRewards: rewards.map((r) => r.percent) },
@@ -79,10 +87,12 @@ export default defineCommand({
           where: { ...where, ...(rewards.length ? { fishdexRewards: { $nin: rewards.map((r) => r.percent) } } : {}) },
         }, { source: 'fish', xp: 'fish', guildId: interaction.guildId, profile, meta: { fish: fish.id, kg: catchRoll.kg, rewards: rewards.map((r) => r.percent) } });
         text = [
-          `${icon('success')} Caught a **${fish.emoji} ${fish.name}** · ${num(catchRoll.kg)} kg · ${icon(fish.rarity)} ${info.label}`,
+          `${icon('success')} Caught a **${itemLabel(got)}** · ${num(catchRoll.kg)} kg · ${icon(fish.rarity)} ${info.label}`,
+          // Only the shiny note here: the fishdex line below says when it's new
+          findLine({ ...profile, book: { ...profile.book, found: [...(profile.book?.found ?? []), fish.id] } }, got, userId, interaction.guildId),
           `Reeled in ${((reactionMs ?? 0) / 1000).toFixed(2)}s after the bite.`,
           bonus > 0 ? `Fresh-catch bonus **+${coins(bonus)}** (size + rod). It sells for ${coins(fishValue[fish.rarity])} more later.` : `Sells for ${coins(fishValue[fish.rarity])}.`,
-          isNew ? `**New fishdex entry!** (${speciesCaught}/${fishSpecies.length})` : null,
+          isNew ? `📖 **New in your book!** Fish ${speciesCaught}/${fishSpecies.length}` : null,
           ...rewards.map((r) => `${icon('success')} **Fishdex ${r.percent}% complete!** +${coins(r.coins)}`),
           equipped(after, 'rod').broken ? `${icon('warning')} **Your rod broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
@@ -103,7 +113,7 @@ export default defineCommand({
         components: [next.row],
       };
       // Rare and better catches get the fish's picture
-      const files = outcome === 'caught' && notableRarity(fish.rarity) ? withItemArt(payload.embeds[0]!, fish.id) : [];
+      const files = outcome === 'caught' && (notableRarity(fish.rarity) || shownShiny) ? withItemArt(payload.embeds[0]!, shownShiny ?? fish.id) : [];
       if (i) await i.update({ ...payload, files });
       else await interaction.editReply({ ...payload, files });
     };

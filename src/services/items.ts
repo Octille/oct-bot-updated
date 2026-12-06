@@ -1,3 +1,4 @@
+import { baseOfShiny } from '../content/collection';
 import { guardDogDays, maxGuardDogDays } from '../content/social';
 import { boosts, consumableUses } from '../content/consumables';
 import { economyConfig } from '../content/economy';
@@ -117,6 +118,8 @@ export const RARE_FROM: Rarity = 'epic';
 
 export function isRareItem(id: string): boolean {
   const item = getItem(id);
+  // Shinies (content/collection.ts) always count as rare, so bulk sales skip them unless asked
+  if (item && baseOfShiny(id)) return true;
   return !!item && rarities.indexOf(item.rarity) >= rarities.indexOf(RARE_FROM);
 }
 

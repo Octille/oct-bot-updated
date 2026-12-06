@@ -1,3 +1,5 @@
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { ButtonStyle, SlashCommandBuilder } from 'discord.js';
@@ -55,9 +57,11 @@ export default defineCommand({
         const usesTool = !!pickaxe.tool && !pickaxe.broken;
         const used = usesTool ? Math.min(result.durabilityUsed, pickaxe.durability) : 0;
 
+        // Gems are shiny 1 time in 256 (content/collection.ts)
+        const gemId = result.gemId ? rollShiny(result.gemId, profile) : null;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: result.coins,
-          items: result.gemId ? { [result.gemId]: 1 } : undefined,
+          items: gemId ? { [gemId]: 1 } : undefined,
           inc: {
             'stats.mined': 1,
             ...(result.caveIn ? { 'stats.caveIns': 1 } : {}),
@@ -71,7 +75,11 @@ export default defineCommand({
         const lines = result.caveIn
           ? [`${icon('warning')} **+${coins(result.coins)}** · cave-in!`, `The ${tunnel.name} collapses. You scramble out with a few scraps.`]
           : [`${icon('success')} **+${coins(result.coins)}** · ${result.ore.name} ${result.ore.emoji}`, pick(FLAVOUR[result.ore.id] ?? FLAVOUR.coal!)];
-        if (result.gemId) lines.push(`Also found: **${itemLabel(result.gemId)}**`);
+        if (gemId) {
+          lines.push(`Also found: **${itemLabel(gemId)}**`);
+          const note = findLine(profile, gemId, userId, interaction.guildId);
+          if (note) lines.push(note);
+        }
         if (usesTool && toolNow.broken) lines.push(`${icon('warning')} **Your pickaxe broke.** Repair it in /tools.`);
         const lvl = levelUpText(levelUp);
         if (lvl) lines.push(lvl);

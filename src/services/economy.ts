@@ -1,3 +1,4 @@
+import { baseOfShiny, FIND_EXCLUDED_SOURCES, isBookItem } from '../content/collection';
 import { dayNumber } from '../game/streaks';
 import mongoose, { type ClientSession, type FlattenMaps } from 'mongoose';
 import { User, type UserData } from '../models/User';
@@ -251,6 +252,21 @@ export async function apply(userId: string, change: Change, opts: ApplyOptions):
   if (change.set && Object.keys(change.set).length) update.$set = change.set;
   if (change.max && Object.keys(change.max).length) update.$max = change.max;
   const addToSet = Object.entries(change.addToSet ?? {}).filter(([, values]) => values.length);
+  // Collection book: items you got yourself count as found (content/collection.ts), in the same update
+  if (!opts.transfer && !FIND_EXCLUDED_SOURCES.has(opts.source)) {
+    const found = new Set<string>();
+    const shiny = new Set<string>();
+    for (const r of rows) {
+      if (r.kind !== 'item' || r.delta <= 0) continue;
+      const base = baseOfShiny(r.itemId!);
+      if (base) {
+        found.add(base);
+        shiny.add(base);
+      } else if (isBookItem(r.itemId!)) found.add(r.itemId!);
+    }
+    if (found.size) addToSet.push(['book.found', [...found]]);
+    if (shiny.size) addToSet.push(['book.shiny', [...shiny]]);
+  }
   if (addToSet.length) update.$addToSet = Object.fromEntries(addToSet.map(([path, values]) => [path, { $each: values }]));
 
   await ensureUser(userId, opts.session);

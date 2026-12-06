@@ -1,3 +1,6 @@
+import { itemLabel } from '../../content/items';
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { notableRarity, withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
@@ -32,7 +35,7 @@ export default defineCommand({
     if (!weapon.tool) throw new UserError('You need something to hunt with. Buy a Slingshot in `/tools`.');
     if (weapon.broken) throw new UserError(`Your ${weapon.tool.name} is broken. \`/tools\` to repair it.`);
 
-    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile), weapon.tool.valueMult ?? 1);
+    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile, 'hunt'), weapon.tool.valueMult ?? 1);
     const windowMs = huntWindow(hunt.animal.rarity, weapon.tool.windowBonusMs ?? 0);
     const footer = describeTool(weapon, 'weapon').replace(/\*\*/g, '');
     const bushes = (reveal: { animalAt?: number; picked?: number; disabled?: boolean } = {}) => rows([0, 1, 2].map((i) => {
@@ -59,18 +62,24 @@ export default defineCommand({
       const wear = { 'tools.weapon.durability': -1 };
       const where = { 'tools.weapon.durability': { $gte: 1 } };
       let text: string;
+      // A shiny catch shows the shiny picture
+      let shownShiny: string | null = null;
       let footerText = '';
 
       if (outcome === 'hit') {
         const bonus = trophyBonus(hunt);
+        // 1 in 256 is shiny (content/collection.ts)
+        const got = rollShiny(hunt.animal.id, profile);
+        if (got !== hunt.animal.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus || undefined,
-          items: { [hunt.animal.id]: 1 },
+          items: { [got]: 1 },
           inc: { ...wear, 'stats.hunted': 1 },
           where,
         }, { source: 'hunt', xp: 'hunt', guildId: interaction.guildId, profile, meta: { animal: hunt.animal.id } });
         text = [
-          `${icon('success')} Got a **${hunt.animal.emoji} ${hunt.animal.name}** in ${((reactionMs ?? 0) / 1000).toFixed(2)}s · ${icon(hunt.animal.rarity)} ${info.label}`,
+          `${icon('success')} Got a **${itemLabel(got)}** in ${((reactionMs ?? 0) / 1000).toFixed(2)}s · ${icon(hunt.animal.rarity)} ${info.label}`,
+          findLine(profile, got, userId, interaction.guildId),
           bonus > 0 ? `Trophy bonus **+${coins(bonus)}**. The trophy sells for ${coins(animalValue[hunt.animal.rarity])} more later.` : `The trophy sells for ${coins(animalValue[hunt.animal.rarity])}.`,
           equipped(after, 'weapon').broken ? `${icon('warning')} **Your weapon broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
@@ -92,7 +101,7 @@ export default defineCommand({
         components: [...bushes({ animalAt: outcome === 'early' ? undefined : hunt.bush, picked, disabled: true }), next.row],
       };
       // Rare and better animals get their picture
-      const files = outcome === 'hit' && notableRarity(hunt.animal.rarity) ? withItemArt(payload.embeds[0]!, hunt.animal.id) : [];
+      const files = outcome === 'hit' && (notableRarity(hunt.animal.rarity) || shownShiny) ? withItemArt(payload.embeds[0]!, shownShiny ?? hunt.animal.id) : [];
       if (i) await i.update({ ...payload, files });
       else await interaction.editReply({ ...payload, files });
     };

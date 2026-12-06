@@ -66,7 +66,8 @@ const gem = (x: number, y: number, r: number, fill: string, edge: string) =>
  * The icon on its rarity frame, as SVG markup sized `size`×`size`. Small sizes (emoji) keep the frame
  * style but drop details that would only be noise.
  */
-export function itemFrameSvg(icon: string, rarity: string, size: number, opts: { shiny?: boolean; pips?: number } = {}): string {
+export function itemFrameSvg(icon: string, rarity: string, size: number, opts: { shiny?: boolean; pips?: number; silhouette?: boolean } = {}): string {
+  if (opts.silhouette) return silhouetteSvg(icon, size);
   const s = icons();
   const def = CUSTOM_BODY[icon] ? { body: CUSTOM_BODY[icon]!, width: 512 } : s.icons[icon];
   if (!def) throw new Error(`No game-icons icon "${icon}"`);
@@ -138,4 +139,20 @@ export function itemFrameSvg(icon: string, rarity: string, size: number, opts: {
     for (let i = 0; i < n; i++) parts.push(`<circle cx="${size / 2 - ((n - 1) * gap) / 2 + i * gap}" cy="${cy}" r="${d}" fill="#ffffff"/>`);
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><defs>${defs.join('')}</defs>${parts.join('')}</svg>`;
+}
+
+/**
+ * A missing item in the collection book: a dark frame with the icon's shape a little lighter, so you can
+ * guess what's missing without seeing its colours or rarity.
+ */
+function silhouetteSvg(icon: string, size: number): string {
+  const def = CUSTOM_BODY[icon] ? { body: CUSTOM_BODY[icon]!, width: 512 } : icons().icons[icon];
+  if (!def) throw new Error(`No game-icons icon "${icon}"`);
+  const vb = def.width ?? 512;
+  const inset = size * 0.03;
+  const pad = size * 0.14;
+  const k = (size - pad * 2) / vb;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`
+    + `<rect x="${inset}" y="${inset}" width="${size - inset * 2}" height="${size - inset * 2}" rx="${size * 0.2}" fill="#1e1f22" stroke="#3f4147" stroke-width="${Math.max(1, size * 0.02)}"/>`
+    + `<g transform="translate(${pad} ${pad}) scale(${k})" fill="#4e5058" color="#4e5058">${def.body}</g></svg>`;
 }

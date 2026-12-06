@@ -1,3 +1,4 @@
+import { bookSets } from './collection';
 import { monthBadges } from './votes';
 
 /**
@@ -24,9 +25,10 @@ export interface Cosmetic {
    *   prestige    — bought with prestige tokens
    *   creator     — the bot's creator only (OWNER_ID); never sold, earned or given to anyone else
    *   vote        — top.gg vote rewards (vote streak, monthly badges; content/votes.ts)
+   *   collection  — completing a collection book set (content/collection.ts)
    *   event       — limited events (winter 2026, content/winter.ts): only in that event's shop, never again
    */
-  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event';
+  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event' | 'collection';
   /** Prestige needed before it shows up in the prestige shop. */
   minPrestige?: number;
 }
@@ -57,6 +59,8 @@ export const cosmetics: readonly Cosmetic[] = [
   { id: 'bg_ember', kind: 'background', name: 'Ember', value: '#c0392b,#2c0b0b', price: 100_000 },
   { id: 'bg_aurora', kind: 'background', name: 'Aurora', value: '#00c9a7,#1b1464', price: 150_000, rotationOnly: true },
 
+  // Collection book set titles (content/collection.ts)
+  ...bookSets.map((b): Cosmetic => ({ id: b.title, kind: 'title', name: b.titleName, value: b.titleName, price: 0, exclusive: 'collection' })),
   // Achievement rewards (see content/achievements.ts)
   { id: 'title_light_fingers', kind: 'title', name: 'Light Fingers', value: 'Light Fingers', price: 0, exclusive: 'achievement' },
   { id: 'title_master_hacker', kind: 'title', name: 'Master Hacker', value: 'Master Hacker', price: 0, exclusive: 'achievement' },

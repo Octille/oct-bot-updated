@@ -1,3 +1,4 @@
+import { bookLuck, type BookSource } from '../game/collection';
 import { accountXp, levelFromXp, prestigeIncomeBonus, type XpSource } from '../content/levels';
 import { perkEffect, type PerkId } from '../content/prestige';
 import { boostEffect } from '../content/consumables';
@@ -40,9 +41,10 @@ export function xpMultiplier(profile: PerkSource): number {
   return perk * pet * welcome * (isActive(profile.boosts, 'xp') ? boostEffect.xpMult : 1);
 }
 
-/** Extra luck points from an active luck potion and the Lucky Charm perk. */
-export function luckBonus(profile: PerkSource): number {
-  return (isActive(profile.boosts, 'luck') ? boostEffect.luckPoints : 0) + (hasPerk(profile, 'lucky_charm') ? perkEffect.luckPoints : 0) + petPerk(profile, 'cat');
+/** Extra luck points from an active luck potion, the Lucky Charm perk, the cat, and (per activity) a completed book page. */
+export function luckBonus(profile: PerkSource, activity?: 'fish' | 'hunt' | 'dig'): number {
+  return (isActive(profile.boosts, 'luck') ? boostEffect.luckPoints : 0) + (hasPerk(profile, 'lucky_charm') ? perkEffect.luckPoints : 0) + petPerk(profile, 'cat')
+    + (activity ? bookLuck(profile as BookSource, activity) : 0);
 }
 
 export function rollXp(source: XpSource, rng: Rng = defaultRng, mult = 1): number {

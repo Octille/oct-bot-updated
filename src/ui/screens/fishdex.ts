@@ -1,3 +1,4 @@
+import { makeId } from '../../lib/customId';
 import { icon, titleIcon } from '../../lib/icons';
 import { embed } from '../../lib/embeds';
 import { bar, coins, num } from '../../lib/format';
@@ -46,7 +47,7 @@ export const fishdex: ScreenModule = {
           { label: 'All rarities', value: 'all', description: 'Every species', default: filter === 'all' },
           ...rarities.map((r) => ({ label: rarityInfo[r].label, value: r, emoji: icon(r), description: `${fishSpecies.filter((f) => f.rarity === r).length} species`, default: filter === r })),
         ]),
-        row(back(ctx, null), btn(ids.go(ctx.owner, 'fish'), 'Go fishing', NAV)),
+        row(back(ctx, null), btn(ids.go(ctx.owner, 'fish'), 'Go fishing', NAV), btn(makeId('bk', ctx.owner, ctx.owner, 'fish', 0), 'Collection book', NAV)),
       ],
     };
   },

@@ -1,6 +1,6 @@
 import { maxBoostMinutes, type BoostKind } from '../content/consumables';
 
-type Boosts = Partial<Record<BoostKind, Date | null>> | null | undefined;
+export type Boosts = Partial<Record<BoostKind, Date | null>> | null | undefined;
 
 export function isActive(boosts: Boosts, kind: BoostKind, now = Date.now()): boolean {
   const until = boosts?.[kind];

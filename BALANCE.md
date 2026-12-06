@@ -227,3 +227,13 @@ One-offs, not in the daily income table (docs/ECONOMY-REWORK.md 13.3–13.4):
 - **Getting started** (new players, once): `/work` ₪1,000 → `/fish` ₪1,500 → `/daily` a Common Crate → a shop purchase ₪2,000. About ₪9,000 with the crate (Common Crate ≈ ₪4,452 opened).
 - **Welcome-back chests** (after 3+ days away, at most one every 14 days): 3–6 days ₪5,000 + Common Crate; 7–29 days ₪15,000 + Rare Crate + Streak Freeze; 30+ days ₪40,000 + Epic Crate. Converted veterans' first visit: ₪40,000 + Epic Crate + 3 days of +25% XP. About one day's income at each stage, so leaving on purpose doesn't pay.
 - Starter rewards and non-veteran chests are **locked from /give, /gift, /trade and duel bets** for 7 days or until 3 active days (`services/antiAlt.ts`); they can be spent at once. No chest for profiles or accounts the anti-alt rules block.
+
+## Collection book (phase 2 step 1, 2026-12-06)
+
+One-off rewards, not in the daily income table (docs/ECONOMY-REWORK.md 5; content/collection.ts). Only items a player got themselves count (not /give, gifts, trades or admin gives).
+- **Pages:** Fish 16 · Wildlife 13 · Gems 5 · Treasures 14 = 48 items. Bugs, Fossils and Harvest are defined but hidden until they have items.
+- **Page steps (25/50/75/100%):** Fish = the fishdex rewards (₪15k / 60k / 200k / 750k; claimed ones stay claimed). Wildlife ₪12k / 49k / 163k / 609k; Gems ₪5k / 19k / 63k / 234k; Treasures ₪13k / 53k / 175k / 656k (the fish steps scaled by page size). New coins for completing every page: ≈ ₪2.05M.
+- **Sets:** 11 sets, ₪15k–250k each plus a title; ₪960k in total.
+- **Whole page complete:** +1 luck in that page's activity (fish, hunt, dig), at most +3. The only lasting effect.
+- **Shinies:** 1 in 256 catches/finds of book items (1 in 200 with a Luck Potion); sell for 5×, so about +1.6% on the sale value of those items.
+- **Backfill (2026-12-06 dry run):** 14 of 451 profiles get finds from the fishdex, inventories and logged finds; nobody has a reward due yet (₪0). Rewards that become due pay out once, when the player next plays.

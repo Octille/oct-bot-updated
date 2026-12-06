@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from '@napi-rs/canvas';
 import { logError } from './logger';
+import { shinyId } from '../content/collection';
 
 /**
  * Rank, profile and level-up cards. Rendering is async (avatars are downloaded), so cards are
@@ -438,6 +439,86 @@ export async function levelUpCard(d: { person: Person; style: CardStyle; from: n
     ctx.fillText(from, left, 146);
     ctx.fillStyle = WHITE;
     ctx.fillText(`Lv ${d.to}`, left + ctx.measureText(from).width, 146);
+    return canvas.toBuffer('image/png');
+  });
+}
+
+/* ── Collection book page ───────────────────────────────────────────────────────────────── */
+
+export interface BookPageCardData {
+  title: string;
+  /** Item ids on this page (at most 20: 5 × 4). */
+  items: readonly string[];
+  found: ReadonlySet<string>;
+  shiny: ReadonlySet<string>;
+  /** Found on the whole page (it can have more than 20 items). */
+  foundCount: number;
+  total: number;
+  shinyCount: number;
+  accent: string;
+  /** "Page 2 of 3" when a page has more than 20 items. */
+  part?: string;
+}
+
+const artCache = new Map<string, Image | null>();
+async function itemArt(file: string): Promise<Image | null> {
+  if (!artCache.has(file)) {
+    try {
+      artCache.set(file, await loadImage(join(ASSETS, 'items', file)));
+    } catch {
+      artCache.set(file, null);
+    }
+  }
+  return artCache.get(file) ?? null;
+}
+
+/**
+ * A collection book page (docs/ECONOMY-REWORK.md 9.4): 1000×600, a 5 × 4 grid of item art, found items
+ * in their rarity frames (shiny ones with the shiny frame), missing ones as dark silhouettes, the
+ * page's count and a progress bar. Cached until the page's contents change.
+ */
+export async function bookPageCard(d: BookPageCardData): Promise<Buffer> {
+  const key = `book:${d.title}:${d.part ?? ''}:${d.items.map((id) => (d.shiny.has(id) ? 's' : d.found.has(id) ? 'f' : '-')).join('')}:${d.foundCount}/${d.total}:${d.accent}`;
+  return cached(key, async () => {
+    ensureFonts();
+    const W = 1000;
+    const H = 600;
+    const P = 40;
+    const canvas = createCanvas(W, H);
+    const ctx = canvas.getContext('2d');
+    background(ctx, W, H, null);
+
+    ctx.textAlign = 'left';
+    ctx.font = `bold 40px ${FONT}`;
+    ctx.fillStyle = WHITE;
+    ctx.fillText(d.part ? `${d.title} · ${d.part}` : d.title, P, 66);
+    ctx.textAlign = 'right';
+    ctx.font = `bold 34px ${FONT}`;
+    ctx.fillText(`${d.foundCount} / ${d.total}`, W - P, 66);
+    if (d.shinyCount) {
+      const w = ctx.measureText(`${d.foundCount} / ${d.total}`).width;
+      ctx.font = `600 26px ${FONT}`;
+      ctx.fillStyle = '#ffd866';
+      ctx.fillText(`${d.shinyCount} shiny  ·`, W - P - w - 14, 64);
+    }
+    ctx.textAlign = 'left';
+    bar(ctx, P, 88, W - P * 2, 16, d.total ? d.foundCount / d.total : 0, d.accent);
+
+    // 5 × 4 grid
+    const cols = 5;
+    const top = 126;
+    const cellW = (W - P * 2) / cols;
+    const cellH = (H - top - 18) / 4;
+    const size = Math.min(cellW, cellH) - 12;
+    for (let i = 0; i < Math.min(20, d.items.length); i++) {
+      const id = d.items[i]!;
+      const file = d.shiny.has(id) ? `${shinyId(id)}.card.png` : d.found.has(id) ? `${id}.card.png` : `${id}.silhouette.png`;
+      const img = await itemArt(file);
+      if (!img) continue;
+      const x = P + (i % cols) * cellW + (cellW - size) / 2;
+      const y = top + Math.floor(i / cols) * cellH + (cellH - size) / 2;
+      ctx.drawImage(img, x, y, size, size);
+    }
     return canvas.toBuffer('image/png');
   });
 }

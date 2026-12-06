@@ -1,3 +1,5 @@
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { withItemArt } from '../../lib/itemArt';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
@@ -47,7 +49,7 @@ export default defineCommand({
     if (shovel.broken) throw new UserError(`Your ${shovel.tool.name} is broken. \`/tools\` to repair it.`);
 
     const incomeMult = incomeMultiplier(profile);
-    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile), (shovel.tool.valueMult ?? 1) * incomeMult);
+    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile, 'dig'), (shovel.tool.valueMult ?? 1) * incomeMult);
     const maxDigs = shovel.tool.digs ?? 2;
     const dug: number[] = [];
     const hints: string[] = [];
@@ -82,6 +84,7 @@ export default defineCommand({
       const items: Record<string, number> = {};
       const lines: string[] = [];
       let foundTreasure = false;
+      let treasureGot: string | null = null;
       for (const index of dug) {
         const sq = plot.squares[index]!;
         if (sq.kind === 'coins') wallet += sq.coins;
@@ -90,9 +93,13 @@ export default defineCommand({
           foundTreasure = true;
           const bonus = appraisalBonus(sq);
           wallet += bonus;
-          items[sq.treasure.id] = (items[sq.treasure.id] ?? 0) + 1;
+          // 1 in 256 is shiny (content/collection.ts)
+          treasureGot = rollShiny(sq.treasure.id, profile);
+          items[treasureGot] = (items[treasureGot] ?? 0) + 1;
           const info = rarityInfo[sq.treasure.rarity];
-          lines.push(`${icon(sq.treasure.rarity)} **Treasure! ${sq.treasure.emoji} ${sq.treasure.name}** (${info.label}) · sells for ${coins(treasureValue[sq.treasure.rarity])}${bonus ? `, plus **+${coins(bonus)}** appraisal bonus` : ''}`);
+          lines.push(`${icon(sq.treasure.rarity)} **Treasure! ${itemLabel(treasureGot)}** (${info.label}) · sells for ${coins(getItem(treasureGot)?.sellPrice ?? treasureValue[sq.treasure.rarity])}${bonus ? `, plus **+${coins(bonus)}** appraisal bonus` : ''}`);
+          const note = findLine(profile, treasureGot, userId, interaction.guildId);
+          if (note) lines.push(note);
         }
       }
       if (wallet) lines.unshift(`${icon('success')} **+${coins(wallet)}** total`);
@@ -114,7 +121,7 @@ export default defineCommand({
       if (next.note) lines.push(next.note);
       const result = status(lines.join('\n')).setColor(palette[foundTreasure || wallet ? 'success' : 'warning']).setTitle(`${titleIcon('dig')} Dig › ${foundTreasure ? 'Treasure!' : 'Done'}`).setFooter({ text: `+${xp} XP` });
       // A found treasure gets its picture
-      const payload = { embeds: [result], components: [...grid(true), next.row], files: foundTreasure ? withItemArt(result, hidden.treasure.id) : [] };
+      const payload = { embeds: [result], components: [...grid(true), next.row], files: foundTreasure ? withItemArt(result, treasureGot ?? hidden.treasure.id) : [] };
       if (i) await i.update(payload);
       else await interaction.editReply(payload);
     };

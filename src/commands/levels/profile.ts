@@ -1,3 +1,4 @@
+import { bookTotals } from '../../game/collection';
 import { AttachmentBuilder, SlashCommandBuilder } from 'discord.js';
 import { defineCommand } from '../../framework/types';
 import { profileCard } from '../../lib/cards';
@@ -5,7 +6,6 @@ import { person } from '../../lib/people';
 import { cardStyle, prestigeTag } from '../../lib/theme';
 import { coins, num } from '../../lib/format';
 import { achievements } from '../../content/achievements';
-import { fishSpecies } from '../../content/fishing';
 import { levelFromXp } from '../../content/levels';
 import { veteranInfo, type VeteranTier } from '../../content/veteran';
 import { getProfile } from '../../services/economy';
@@ -58,7 +58,8 @@ export default defineCommand({
         ['Net worth', coins(p.wallet + p.bank + inventoryValue(inventoryOf(p)))],
         ['Server rank', server?.rank ? `#${num(server.rank)} of ${num(server.members)}` : '—'],
         ['Achievements', `${achievements.filter((a) => unlockedAt(p, a.id)).length} / ${achievements.length}`],
-        ['Fishdex', `${Object.keys(p.fishdex ?? {}).length} / ${fishSpecies.length}`],
+        // The collection book (the fishdex is its Fish page)
+        ['Collection', (({ found, total }) => `${num(found)} / ${num(total)}`)(bookTotals(p))],
         ['Daily streak', `${num(p.streak?.count ?? 0)} day${p.streak?.count === 1 ? '' : 's'}`],
         ['Shifts worked', num(p.stats?.worked ?? 0)],
       ],

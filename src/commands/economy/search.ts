@@ -1,3 +1,5 @@
+import { rollShiny } from '../../game/collection';
+import { findLine } from '../../services/collection';
 import { icon, titleIcon } from '../../lib/icons';
 import { afterAction } from '../../ui/next';
 import { ButtonStyle, SlashCommandBuilder } from 'discord.js';
@@ -38,12 +40,16 @@ export default defineCommand({
         const result = rollSearch(incomeMultiplier(profile));
         let text: string;
         let change = {};
+        let bookNote: string | null = null;
         if (result.kind === 'coins') {
           change = { wallet: result.coins };
           text = `${icon('success')} **+${coins(result.coins)}** from the ${spot.name}.`;
         } else if (result.kind === 'item') {
-          change = { items: { [result.itemId]: 1 } };
-          text = `${icon('success')} You searched the ${spot.name} and found a **${itemLabel(result.itemId)}**!`;
+          // 1 in 256 is shiny (content/collection.ts)
+          const found = rollShiny(result.itemId, profile);
+          change = { items: { [found]: 1 } };
+          text = `${icon('success')} You searched the ${spot.name} and found a **${itemLabel(found)}**!`;
+          bookNote = findLine(profile, found, userId, interaction.guildId);
         } else if (result.kind === 'mishap') {
           // Can't lose more than you're carrying
           const wallet = (await getProfile(userId)).wallet;
@@ -58,7 +64,7 @@ export default defineCommand({
         const next = await afterAction(userId, 'search');
         await i.update({
           embeds: [embed(result.kind === 'mishap' ? 'warning' : 'success').setTitle(`${titleIcon('search')} Search › ${spot.name}`)
-            .setDescription([text, levelUpText(levelUp), next.note].filter(Boolean).join('\n')).setFooter({ text: `+${xp} XP` })],
+            .setDescription([text, bookNote, levelUpText(levelUp), next.note].filter(Boolean).join('\n')).setFooter({ text: `+${xp} XP` })],
           components: [...rows(spots.map((s, n) => button('~search', userId, [n], s.name, s === spot ? ButtonStyle.Primary : ButtonStyle.Secondary, undefined, true))), next.row],
         });
       })().catch((err) => logError('search', err));

@@ -1,3 +1,4 @@
+import { claimBookRewards } from '../services/collection';
 import { getProfile } from '../services/economy';
 import { buttonIcon } from '../lib/icons';
 import type { IconKey } from '../content/icons';
@@ -15,8 +16,14 @@ export interface AfterAction {
 
 /** The next-step row shown under every activity result. */
 export async function afterAction(userId: string, current: ActivityId): Promise<AfterAction> {
-  const profile = await getProfile(userId);
+  let profile = await getProfile(userId);
   let note: string | null = null;
+  // Collection book sets and page steps (including ones from the backfill), paid once
+  const book = await claimBookRewards(userId, profile);
+  if (book.length) {
+    note = book.join('\n');
+    profile = await getProfile(userId);
+  }
   const unlocked = achievementText(await checkAchievements(userId, profile));
   if (unlocked) note = [note, unlocked].filter(Boolean).join('\n');
 

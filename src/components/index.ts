@@ -1,3 +1,4 @@
+import { bookHandler } from './book';
 import type { ComponentHandler } from '../framework/types';
 import { uiHandlers } from '../ui/handlers';
 import { catchHandler } from './rob';
@@ -16,4 +17,4 @@ import { ttsPanelHandler } from './tts';
 import { hintOffHandler, serverWelcomeHandler, starterHandler, welcomeChestHandler } from './welcome';
 
 /** Persistent component handlers (menus, hub, next-step buttons; role panels, drops). */
-export const components: ComponentHandler[] = [...uiHandlers, catchHandler, remindersHandler, dropHandler, musicPanelHandler, ttsPanelHandler, rolePanelHandler, settingsHandler, voteHandler, feedbackHandler, winterHandler, musicPickHandler, lyricsHandler, karaokeHandler, starterHandler, welcomeChestHandler, serverWelcomeHandler, hintOffHandler];
+export const components: ComponentHandler[] = [...uiHandlers, catchHandler, remindersHandler, dropHandler, musicPanelHandler, ttsPanelHandler, rolePanelHandler, settingsHandler, voteHandler, feedbackHandler, winterHandler, musicPickHandler, lyricsHandler, karaokeHandler, starterHandler, welcomeChestHandler, serverWelcomeHandler, hintOffHandler, bookHandler];

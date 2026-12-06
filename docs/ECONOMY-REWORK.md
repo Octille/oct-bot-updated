@@ -410,7 +410,7 @@ Same renderer as the rank card (`src/lib/cards.ts`, @napi-rs/canvas, Poppins).
 |---|---|---|
 | **1** | **Get players in** (section 13) | Usage counter, first-run flow, welcome-back chest, economy hints where people already are |
 | **A** | **Item art, in parallel** (section 13.6) | game-icons.net on rarity frames for the existing ~90 items, unique per fish; emoji + cards |
-| 2 | Collection book | as section 5 |
+| 2 | Collection book | as section 5; **step 1 built 2026-12-06**: `/collection` (pages Fish, Wildlife, Gems, Treasures; 11 sets; shinies), backfill, book tile on the profile card (BALANCE.md "Collection book") |
 | 3 | Garden and pet expeditions | as section 3 |
 | 4 | Skills and areas | as section 2.1; veteran skill seeding capped at level 25 |
 | 5 | Materials and crafting | as section 2.2 |
