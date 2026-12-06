@@ -39,13 +39,13 @@ async function oldIcon(key: string, v: 'grey' | 'brand') {
 }
 
 // ---- a tiny embed layout
-type Part = string | { b: string } | { item: string } | { icon: string } | { muted: string };
+type Part = string | { b: string } | { item: string } | { icon: string } | { muted: string } | { bar: string };
 interface Screen {
   title: { icon: string; text: string };
   lines: Part[][];
   thumb?: string;                 // item id
   image?: { old: Image | Canvas; new: Image | Canvas };
-  buttons: [string, 'grey' | 'green'][];
+  buttons: ([string, 'grey' | 'green'] | [string, 'grey' | 'green', string])[];
 }
 const W = 560;
 async function drawEmbed(x: SKRSContext2D, ox: number, oy: number, s: Screen, art: 'old' | 'new'): Promise<number> {
@@ -57,7 +57,7 @@ async function drawEmbed(x: SKRSContext2D, ox: number, oy: number, s: Screen, ar
   x.fillStyle = BRAND; x.beginPath(); x.roundRect(ox, oy, 4, h, [6, 0, 0, 6]); x.fill();
   let y = oy + pad;
   // title with its icon
-  const ti = art === 'old' ? await oldIcon(s.title.icon, 'brand') : newIcon(s.title.icon, T.brand);
+  const ti = await oldIcon(s.title.icon, 'brand');   // interface icons stay line icons (docs/ART.md 0)
   x.imageSmoothingEnabled = true; x.drawImage(ti, ox + 16, y, 22, 22);
   x.fillStyle = T.head; x.font = 'bold 16px UI'; x.textBaseline = 'middle'; x.fillText(s.title.text, ox + 44, y + 11);
   y += 30;
@@ -70,7 +70,8 @@ async function drawEmbed(x: SKRSContext2D, ox: number, oy: number, s: Screen, ar
         x.fillStyle = typeof p !== 'string' && 'muted' in p ? T.muted : T.text;
         x.fillText(t, cx, y + 10); cx += x.measureText(t).width;
       } else {
-        const e = 'item' in p ? (art === 'old' ? await oldItem(p.item) : newItem(p.item)) : (art === 'old' ? await oldIcon(p.icon, 'grey') : newIcon(p.icon, T.icon));
+        if ('bar' in p) { x.imageSmoothingEnabled = true; x.drawImage(await oldIcon(p.bar, 'grey'), cx, y, 22, 22); cx += 22; continue; }
+        const e = 'item' in p ? (art === 'old' ? await oldItem(p.item) : newItem(p.item)) : await oldIcon(p.icon, 'grey');
         x.imageSmoothingEnabled = true; x.drawImage(e, cx + 1, y, 22, 22); cx += 25;
       }
     }
@@ -87,10 +88,11 @@ async function drawEmbed(x: SKRSContext2D, ox: number, oy: number, s: Screen, ar
   }
   // buttons under the embed
   let bx = ox; const by = oy + h + 8;
-  for (const [label, style] of s.buttons) {
-    x.font = '500 14px UI'; const w = x.measureText(label).width + 32;
+  for (const [label, style, icon] of s.buttons) {
+    x.font = '500 14px UI'; const lw = label ? x.measureText(label).width : 0; const w = lw + 32 + (icon ? 24 : 0) - (icon && !label ? 8 : 0);
     x.fillStyle = style === 'green' ? GREEN : T.grey; x.beginPath(); x.roundRect(bx, by, w, 32, 6); x.fill();
-    x.fillStyle = '#ffffff'; x.fillText(label, bx + 16, by + 16); bx += w + 8;
+    if (icon) { x.imageSmoothingEnabled = true; x.drawImage(await img(join(ROOT, 'assets', 'icons', `${icon}.white.png`)), bx + 12, by + 7, 18, 18); }
+    x.fillStyle = '#ffffff'; x.fillText(label, bx + 16 + (icon ? 22 : 0), by + 16); bx += w + 8;
   }
   return h + 48;
 }
@@ -174,6 +176,18 @@ function pixelBook(items: string[], found: Set<string>, total: number): Canvas {
     ['A collection book page', { title: { icon: 'fishdex', text: 'Your collection › Fish' }, image: { old: oldBook, new: newBook }, buttons: [['Fish', 'green'], ['Animals', 'grey'], ['Gems', 'grey'], ['Sets', 'grey']], lines: [
       ['Found ', { b: `${found.size}/36` }, ' · next: ', { b: '50%' }, ' pays ₪ 5,000'],
     ] }],
+    ['The music player', { title: { icon: 'music', text: 'Now playing' }, buttons: [['', 'grey', 'mp_back'], ['', 'green', 'mp_pause'], ['', 'grey', 'mp_next'], ['', 'grey', 'mp_loop'], ['', 'grey', 'mp_queue']], lines: [
+      [{ b: 'Ocean Eyes' }, { muted: ' · Billie Eilish' }],
+      [{ muted: '1:24 ' }, { bar: 'bar_lf' }, { bar: 'bar_f' }, { bar: 'bar_f' }, { bar: 'bar_f' }, { bar: 'bar_k' }, { bar: 'bar_e' }, { bar: 'bar_e' }, { bar: 'bar_e' }, { bar: 'bar_e' }, { bar: 'bar_re' }, { muted: ' 3:20' }],
+      [{ icon: 'tts' }, { muted: ' 4 up next · volume 80% · requested by Oct' }],
+    ] }],
+    ['/settings', { title: { icon: 'settings', text: 'Settings' }, buttons: [['Back', 'grey'], ['Edit', 'green', 'settings']], lines: [
+      [{ icon: 'music' }, ' ', { b: 'Music' }, { muted: ' · DJ role: none · 24/7: off' }],
+      [{ icon: 'tts' }, ' ', { b: 'TTS' }, { muted: ' · on in #general' }],
+      [{ icon: 'moderation' }, ' ', { b: 'Mod log' }, { muted: ' · #mod-log' }],
+      [{ icon: 'roles' }, ' ', { b: 'Level roles' }, { muted: ' · 3 set' }],
+      [{ icon: 'success' }, ' Saved. ', { icon: 'warning' }, ' 1 channel missing a permission'],
+    ] }],
   ];
 
   // Lay out: OLD | NEW, one screen per row
@@ -188,8 +202,8 @@ function pixelBook(items: string[], found: Set<string>, total: number): Canvas {
   x.scale(SCALE, SCALE);
   x.fillStyle = T.bg; x.fillRect(0, 0, colW * 2 + 40, H);
   x.fillStyle = T.head; x.font = 'bold 22px UI'; x.textBaseline = 'middle';
-  x.fillText(`Before (live art)`, 20, 34); x.fillText(`After (pixel art)`, 20 + colW, 34);
-  x.font = '14px UI'; x.fillStyle = T.muted; x.fillText(`Discord ${theme} theme · emoji at 22 px · same text, only the art changes`, 20 + colW * 2 - 420, 36);
+  x.fillText(`Before (live)`, 20, 34); x.fillText(`After (line icons + pixel game art)`, 20 + colW, 34);
+  x.font = '13px UI'; x.fillStyle = T.muted; x.fillText(`Discord ${theme} theme · emoji at 22 px · interface icons unchanged`, 20 + colW, 58);
   let y = top;
   for (const [name, s] of screens) {
     x.fillStyle = T.muted; x.font = 'bold 12px UI'; x.fillText(name.toUpperCase(), 20, y + 8);

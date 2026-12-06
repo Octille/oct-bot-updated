@@ -4,6 +4,12 @@ OctBot's art is hand-placed pixel art: every sprite is a text pixel grid in the 
 
 Status: **draft**. Nothing here is built; the pilot (Oct, 6 items, `/garden`) comes after this is approved.
 
+## 0. Where pixel art goes (owner's rule, 2026-12-06)
+
+- **Bot interface = crisp line icons** (our Tabler set, `src/content/icons.ts`): the music player, TTS, settings, moderation, help, menus, buttons, status icons (success, error, warning, info), rarity gems, badges, medals, and everything in titles, headers and buttons.
+- **Game world = pixel art**: items, fish, animals, gems, crops, materials, seeds, tools, pets, crates, garden stages, and the game cards (garden, collection book; later the map and town).
+- The 89 pixel UI icons in `assets/sprites/icons/` stay in the repo, unused.
+
 ## 1. Palette: "Oct 26"
 
 Our own 26 colours, built around OctBot purple `#6066AE`. Every sprite uses only these. Each colour has a fixed one-character key, used in every sprite file (section 5), so a sprite can't use an off-palette colour.
