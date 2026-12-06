@@ -135,7 +135,11 @@ export default defineCommand({
       const { xp, levelUp } = await grant(userId, {
         wallet: wallet || undefined,
         items,
-        inc: { 'tools.shovel.durability': -used, 'stats.digs': 1, ...(foundTreasure ? { 'stats.treasures': 1 } : {}), 'skills.dig': gained },
+        inc: {
+          'tools.shovel.durability': -used, 'stats.digs': 1, ...(foundTreasure ? { 'stats.treasures': 1 } : {}), 'skills.dig': gained, [`stats.areaUses.dig_${area}`]: 1,
+          // Old Grit's last step (content/townsfolk.ts): fossils by area
+          ...(foundTreasure && hidden.treasure.page === 'fossils' ? { [`stats.fossilsAt.${area}`]: 1 } : {}),
+        },
         where: { 'tools.shovel.durability': { $gte: used } },
       }, { source: 'dig', xp: 'dig', guildId: interaction.guildId, profile, meta: { digs: dug.length, treasure: foundTreasure } });
       const lvl = levelUpText(levelUp);

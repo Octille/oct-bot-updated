@@ -95,7 +95,7 @@ function crawl(start: string, p: Profile, origin: Origin): Seen[] {
   return [...seen].map(([path, payload]) => ({ path, payload }));
 }
 
-const ENTRY = ['hub', 'shop', 'shop.tools', 'inv.all.0', 'inv.sell.all.0.all', 'inv.sell.r-legendary.1.all', 'wardrobe', 'bal', 'job', 'dex.all', 'help', 'jail', 'ach', 'prestige', 'prestige.confirm', 'casino', 'quests.daily', 'quests.weekly', 'pet', 'biz', 'progress', 'garden', 'craft.tools'];
+const ENTRY = ['hub', 'shop', 'shop.tools', 'inv.all.0', 'inv.sell.all.0.all', 'inv.sell.r-legendary.1.all', 'wardrobe', 'bal', 'job', 'dex.all', 'help', 'jail', 'ach', 'prestige', 'prestige.confirm', 'casino', 'quests.daily', 'quests.weekly', 'pet', 'biz', 'progress', 'garden', 'craft.tools', 'adv', 'adv.marlo', 'adv.oct', 'map'];
 
 describe('every menu screen', () => {
   for (const [who, p] of Object.entries(players)) {
@@ -234,11 +234,11 @@ describe('hub', () => {
     const newbie = hubOf(players.newbie!);
     const json = newbie.embeds[0]!.toJSON();
     expect(json.fields?.some((f) => f.name === 'Activities') ?? false).toBe(false);
-    expect(json.description).toMatch(/\*\*Level 0\*\* [▰▱]{10} 0% → Level \d+ unlocks /);
+    expect(json.description).toMatch(/\*\*Adventurer level 0\*\* [▰▱]{10} 0% → Level \d+ unlocks /);
     expect(json.description).toMatch(/Daily streak/);
     const moreOptions = (p: Profile) => hubOf(p).components.flatMap((r) => r.toJSON().components)
       .flatMap((c) => (c.type === ComponentType.StringSelect ? c.options.map((o) => o.label) : []));
-    expect(moreOptions(players.newbie!)).toEqual(['Quests', 'Shop', 'Inventory', 'Balance', 'Business', 'Pet', 'Casino', 'Wardrobe', 'Progress', 'Help']);
+    expect(moreOptions(players.newbie!)).toEqual(['Quests & townsfolk', 'Shop', 'Inventory', 'Balance', 'Business', 'Pet', 'Casino', 'Wardrobe', 'Progress', 'Help']);
     // Hidden where gambling is off (and in DMs)
     const off = render('hub', { owner: OWNER, origin: 'h', profile: players.newbie!, userName: 'Oct', gambling: false }).components
       .flatMap((r) => r.toJSON().components).flatMap((c) => (c.type === ComponentType.StringSelect ? c.options.map((o) => o.label) : []));
@@ -263,7 +263,7 @@ describe('hub', () => {
     const labels = ready.components.flatMap((r) => r.toJSON().components).map((c) => ('label' in c ? c.label : ''));
     expect(labels).toContain('Prestige');
     const mid = json(players.mid!).embeds[0]!.toJSON().description!;
-    expect(mid).toMatch(/\*\*Level 8\*\* [▰▱]{10} \d+% → Level \d+ unlocks /);
+    expect(mid).toMatch(/\*\*Adventurer level 8\*\* [▰▱]{10} \d+% → Level \d+ unlocks /);
   });
 
   it('formats time left in whole units, rounded up', async () => {
@@ -340,7 +340,7 @@ describe('with real application emojis loaded', () => {
         }
       }
       const hub = render('hub', { owner: OWNER, origin: 'h', profile: players.newbie!, userName: 'Oct' });
-      expect(hub.embeds[0]!.toJSON().title).toMatch(/^<:oi_menu_b_abc123:\d+> Menu$/);
+      expect(hub.embeds[0]!.toJSON().title).toMatch(/^<:oi_menu_b_abc123:\d+> Journal$/);
       const ready = hub.components.flatMap((r) => r.toJSON().components).find((c) => c.type === ComponentType.Button && c.style === ButtonStyle.Success);
       expect(ready && 'emoji' in ready ? ready.emoji?.name : undefined).toMatch(/^oi_[a-z]+_w_abc123$/);
     } finally {

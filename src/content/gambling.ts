@@ -9,7 +9,7 @@ export const MIN_BET = 100;
 /** No single round pays more than this. Each game's max bet is set so it can't. */
 export const MAX_PAYOUT = 2_500_000;
 
-/** Max bet by account level (best-ever level, so prestiging doesn't lower it). */
+/** Max bet by adventurer level (best-ever level, so prestiging doesn't lower it). */
 export function levelMaxBet(level: number): number {
   return Math.min(250_000, 10_000 + 5_000 * level);
 }

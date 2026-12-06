@@ -83,7 +83,7 @@ export function getCrate(itemId: string): Crate | undefined {
   return crates.find((c) => c.itemId === itemId);
 }
 
-/** Crates granted at account levels (every 5th level) and daily streak milestones. */
+/** Crates granted at adventurer levels (every 5th level) and daily streak milestones. */
 export function levelCrate(level: number): string | null {
   if (level % 25 === 0) return 'crate_legendary';
   if (level % 10 === 0) return 'crate_epic';

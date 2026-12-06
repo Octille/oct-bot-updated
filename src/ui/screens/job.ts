@@ -54,7 +54,7 @@ export const job: ScreenModule = {
         `Pay at your rank (${rank.title}): **~${coins(Math.round(j.basePay * rank.mult * incomeMultiplier(p)))}** per shift`,
         `Shifts worked here: ${num(shifts)}`,
         `Minigames: ${GAMES.join(', ')} · difficulty ${'★'.repeat(j.difficulty)}${'☆'.repeat(5 - j.difficulty)}`,
-        locked ? `${icon('locked')} Unlocks at account level **${j.level}** (you're ${level}).` : null,
+        locked ? `${icon('locked')} Unlocks at adventurer level **${j.level}** (you're ${level}).` : null,
       ].filter(Boolean).join('\n'))],
       components: [picker, row(
         back(ctx, 'job'),

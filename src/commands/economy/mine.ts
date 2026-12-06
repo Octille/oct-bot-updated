@@ -80,6 +80,7 @@ export default defineCommand({
           items: { ...(gemId ? { [gemId]: 1 } : {}), ...mats },
           inc: {
             'stats.mined': 1,
+            [`stats.areaUses.mine_${area}`]: 1,
             ...(result.caveIn ? { 'stats.caveIns': 1 } : {}),
             ...(result.gemId ? { 'stats.gemsFound': 1 } : {}),
             ...(used ? { 'tools.pickaxe.durability': -used } : {}),

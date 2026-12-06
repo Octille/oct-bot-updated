@@ -17,7 +17,7 @@ import { board, metrics, PER_PAGE, rankOf, type Metric, type Row } from '../../s
 import { row, select } from '../../ui/kit';
 
 const LABEL: Record<Metric, string> = {
-  coins: 'Net worth', server: 'Server level', level: 'Account level', fish: 'Fish caught', gambling: 'Gambling winnings',
+  coins: 'Net worth', server: 'Server level', level: 'Adventurer level', fish: 'Fish caught', gambling: 'Gambling winnings',
   streak: 'Daily streak', season: 'This season', fishdex: 'Fishdex', achievements: 'Achievements', giant: 'Biggest giant',
 };
 

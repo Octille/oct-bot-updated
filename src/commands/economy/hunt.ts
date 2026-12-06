@@ -91,7 +91,8 @@ export default defineCommand({
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus || undefined,
           items: { [got]: 1, ...mats },
-          inc: { ...wear, 'stats.hunted': 1, 'skills.hunt': gained },
+          // Townsfolk steps (content/townsfolk.ts): fast hits, uncommon-or-better animals, hunts per area
+          inc: { ...wear, 'stats.hunted': 1, 'skills.hunt': gained, [`stats.areaUses.hunt_${area}`]: 1, ...((reactionMs ?? Infinity) < 1000 ? { 'stats.fastHunts': 1 } : {}), ...(hunt.animal.rarity !== 'common' ? { 'stats.goodHunts': 1 } : {}) },
           where,
         }, { source: 'hunt', xp: 'hunt', guildId: interaction.guildId, profile, meta: { animal: hunt.animal.id } });
         text = [

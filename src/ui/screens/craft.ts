@@ -1,3 +1,4 @@
+import { chainDone } from '../../services/townsfolk';
 import { recipes, getRecipe, type Recipe, type RecipeKind } from '../../content/crafting';
 import { nextTool, type ToolSlot } from '../../content/tools';
 import { getItem } from '../../content/items';
@@ -20,7 +21,8 @@ const TABS: { id: string; kind: RecipeKind; label: string }[] = [
 const SLOTS: ToolSlot[] = ['pickaxe', 'rod', 'weapon', 'shovel'];
 
 function tabRecipes(ctx: ScreenCtx, kind: RecipeKind): Recipe[] {
-  if (kind !== 'tool') return recipes.filter((r) => r.kind === kind);
+  // Recipes the townsfolk teach stay hidden until you've learned them
+  if (kind !== 'tool') return recipes.filter((r) => r.kind === kind && (!r.learnedFrom || chainDone(ctx.profile, r.learnedFrom)));
   // Tools: each slot's next tier (that's the only one you can craft)
   return SLOTS.map((slot) => nextTool(slot, ctx.profile.tools?.[slot]?.id ?? null)).flatMap((t) => (t ? recipes.filter((r) => r.id === t.id) : []));
 }

@@ -85,7 +85,7 @@ const shopPrice = (id: string) => basics.find((b) => b.id === id)?.price;
 const buyback = (id: string, fallback: number) => Math.round((shopPrice(id) ?? fallback) * buybackRate);
 
 const consumableItems: Item[] = [
-  { id: 'xp_boost', name: 'XP Boost', emoji: '⚡', rarity: 'rare', type: 'consumable', sellPrice: buyback('xp_boost', 8_000), tradable: true, description: '2× account XP for 30 minutes.' },
+  { id: 'xp_boost', name: 'XP Boost', emoji: '⚡', rarity: 'rare', type: 'consumable', sellPrice: buyback('xp_boost', 8_000), tradable: true, description: '2× adventurer XP for 30 minutes.' },
   { id: 'coin_boost', name: 'Coin Boost', emoji: '💰', rarity: 'rare', type: 'consumable', sellPrice: buyback('coin_boost', 20_000), tradable: true, description: '+50% coins from every earning command for 30 minutes.' },
   { id: 'luck_potion', name: 'Luck Potion', emoji: '🍀', rarity: 'rare', type: 'consumable', sellPrice: buyback('luck_potion', 12_000), tradable: true, description: 'Rarer fish, animals and treasure, and double gem chance, for 30 minutes.' },
   { id: 'bank_note', name: 'Bank Note', emoji: '🏦', rarity: 'uncommon', type: 'consumable', sellPrice: buyback('bank_note', 18_000), tradable: true, description: 'Permanently raises your bank capacity by ₪ 10,000.' },

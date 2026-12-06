@@ -4,6 +4,12 @@ Oct's Island is a cosy seaside RPG frame around what OctBot already has. Every s
 
 Map mockup: `~/Desktop/octbot-map-mockup.png` (Minimal garden style, game-icons.net only).
 
+**Built 2026-12-06 (non-visual parts, owner's decision):** quest chains (approved dialogue), prologue, story voice, lore, journal, wishlist, adventurer-level rename, usage events. Not built yet: the map card and any new art (waiting for the pixel art, docs/ART.md); the command folds (re-proposed after 30 days of usage data). Differences from the plan:
+- `/map` is text for now (the four regions, locks, and a "Go to…" menu per region that starts the activity in that area). No raid marker on it yet: the raid is a journal goal.
+- `/adventure`, `/map` and the journal use the existing menu screens (embed text, private), not Components V2: a Components V2 message can't switch back to the embed screens the journal links to.
+- Wishlist: marked with `/collection wish:`; results say when a wishlist item can turn up in your area, and the journal shows where each one lives. **No wishlist DMs yet**: a ping when one turns up in the shop or a drop needs a privacy policy line first.
+- Oct's last step (open `/map`) is open to everyone who's past getting started, veterans included.
+
 ## 1. What gets built
 
 | Piece | What it is |

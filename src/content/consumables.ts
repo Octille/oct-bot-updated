@@ -3,7 +3,7 @@
 export type BoostKind = 'xp' | 'coin' | 'luck';
 
 export const boosts: Record<BoostKind, { label: string; emoji: string; minutes: number; effect: string }> = {
-  xp: { label: 'XP Boost', emoji: '⚡', minutes: 30, effect: '2× account XP' },
+  xp: { label: 'XP Boost', emoji: '⚡', minutes: 30, effect: '2× adventurer XP' },
   coin: { label: 'Coin Boost', emoji: '💰', minutes: 30, effect: '+50% coins from every earning command' },
   luck: { label: 'Luck Potion', emoji: '🍀', minutes: 30, effect: '+2 luck on fish, hunt and dig; double gem chance' },
 };

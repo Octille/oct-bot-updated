@@ -24,7 +24,7 @@ export async function existingPlayer(userId: string): Promise<Profile> {
 /** Level, account age and profile age checks for anyone sending or receiving. */
 export function assertCanTransfer(p: Profile, who: 'You' | 'They'): void {
   assertNotAlt(p._id, p, who);
-  if (unlockLevel(p) < transferMinLevel) throw new UserError(`${who} need account level ${transferMinLevel} to send or trade coins and items.`);
+  if (unlockLevel(p) < transferMinLevel) throw new UserError(`${who} need adventurer level ${transferMinLevel} to send or trade coins and items.`);
 }
 
 /** Finds an item by id or name. */

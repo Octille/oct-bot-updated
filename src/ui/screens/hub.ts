@@ -16,6 +16,7 @@ import { questDone, questSet } from '../../services/quests';
 import { unlockLevel, unlocksBetween } from '../../services/progression';
 import type { ScreenModule } from './types';
 import { voteButton } from '../vote';
+import { journalGoals } from '../journal';
 import { levelFromXp, prestigeIncomeBonus } from '../../content/levels';
 
 /** Seconds since epoch in base 36, stamped on hub activity buttons to detect stale hubs. */
@@ -71,13 +72,13 @@ export const hub: ScreenModule = {
     const canPrestigeNow = canPrestige(p).ok;
 
     const e = embed('economy')
-      .setTitle(`${titleIcon('menu')} Menu`)
+      .setTitle(`${titleIcon('menu')} Journal`)
       .setDescription([
         ctx.note,
         `${icon('currency')} **${coins(p.wallet)}** wallet · ${coins(p.bank)} / ${coins(capacityOf(p)).replace('₪ ', '')} bank`,
         canPrestigeNow
           ? `✨ **You can prestige now:** +${Math.round(prestigeIncomeBonus * 100)}% coins forever`
-          : `**Level ${level}** ${bar(into, needed)} ${Math.floor((into / needed) * 100)}%${next ? ` → ${next}` : ` → Level ${level + 1}`}`,
+          : `**Adventurer level ${level}** ${bar(into, needed)} ${Math.floor((into / needed) * 100)}%${next ? ` → ${next}` : ` → Level ${level + 1}`}`,
         `Daily streak: **${streak} day${streak === 1 ? '' : 's'}**${dailyReady ? ' · daily ready' : ''}`,
         questLine(p),
         jailed ? `${icon('jail')} **You're in jail** until ${relative(p.jailUntil!)}. Pay bail below to get out now.` : null,
@@ -94,6 +95,11 @@ export const hub: ScreenModule = {
           `\nEach step pays: ${starterRewardLine()}.`,
       });
     }
+
+    // The journal (ui/journal.ts): today's goals, each one tap away
+    const goals = journalGoals(ctx, now);
+    const goalLines = goals.filter((g) => g.line).map((g) => g.line);
+    if (goalLines.length) e.addFields({ name: 'Today', value: goalLines.slice(0, 8).join('\n') + (goalLines.length > 8 ? `\n-# …and ${goalLines.length - 8} more` : '') });
 
     const statuses = activities.map((a) => ({ a, s: statusOf(a.id, p, now) }));
     const ready = statuses.filter((x) => x.s.state === 'ready').map((x) => x.a.id);
@@ -130,7 +136,7 @@ export const hub: ScreenModule = {
 
     // At most 10 (Discord's limit): achievements, leaderboards, season and prestige live under Progress
     const more = [
-      { label: 'Quests', value: 'quests.daily', description: 'Daily and weekly goals for coins and crates' },
+      { label: 'Quests & townsfolk', value: 'quests.daily', description: 'Daily and weekly quests, and the townsfolk' },
       { label: 'Shop', value: 'shop', description: 'Tools, consumables, crates and cosmetics' },
       { label: 'Inventory', value: 'inv.all.0', description: 'Your items: use, sell or lock them' },
       { label: 'Balance', value: 'bal', description: 'Wallet, bank, deposits and withdrawals' },
@@ -141,6 +147,9 @@ export const hub: ScreenModule = {
       { label: 'Progress', value: 'progress', description: 'Achievements, leaderboards, season, prestige' },
       { label: 'Help', value: 'help', description: 'Every command, by category' },
     ];
+    // One row of goal buttons (Discord allows 5 rows; the activities take at most 3)
+    const goalButtons = goals.flatMap((g) => (g.button ? [g.button] : [])).slice(0, 5);
+    if (goalButtons.length && rows.length <= 3) rows.push(row(...goalButtons));
     rows.push(select(ids.pick(ctx.owner, 'h', MORE), 'More…', more));
     return { embeds: [e], components: rows };
   },

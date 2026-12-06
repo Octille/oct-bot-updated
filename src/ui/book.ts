@@ -10,6 +10,7 @@ import { icon, titleIcon } from '../lib/icons';
 import { makeId } from '../lib/customId';
 import type { Profile } from '../services/economy';
 import { btn, MAIN, NAV, row, type Row } from './kit';
+import { MAX_WISH, whereText, wishlistOf } from '../services/wishlist';
 
 /** Items per image (5 × 4). Longer pages get Prev/Next. */
 const PER_PART = 20;
@@ -69,6 +70,9 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
     missing.length && missing.length <= 5 ? `Still missing: ${missing.map((id) => (isHybrid(id) ? '???' : getItem(id)?.name ?? id)).join(', ')}` : null,
     page.id === 'harvest' ? '-# Some crops cross into secret hybrids when they grow side by side in /garden.' : null,
     sets.length ? `Sets: ${sets.map((s) => `${s.name} ${s.items.filter((id) => found.has(id)).length}/${s.items.length}`).join(' · ')}` : null,
+    // Wishlist (services/wishlist.ts): your own book only
+    own && wishlistOf(p).length ? `⭐ Wishlist: ${wishlistOf(p).map((id) => `**${getItem(id)?.name ?? id}** (${whereText(id)})`).join(' · ')}` : null,
+    own && !wishlistOf(p).length ? `-# Mark up to ${MAX_WISH} missing items with \`/collection wish:\`.` : null,
     '-# Found means caught or found yourself: gifts and trades don\'t count. 1 in 256 finds is shiny.',
   ].filter((l) => l !== null).join('\n')).setImage('attachment://book.png');
 

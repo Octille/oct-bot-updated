@@ -30,7 +30,7 @@ export default defineCommand({
   cooldown: { key: 'crime', seconds: moreCooldowns.crime },
   async execute({ interaction, profile }) {
     const userId = interaction.user.id;
-    if (unlockLevel(profile) < crimeUnlockLevel) throw new UserError(`Crime unlocks at account level **${crimeUnlockLevel}**. Keep grinding honestly for now.`);
+    if (unlockLevel(profile) < crimeUnlockLevel) throw new UserError(`Crime unlocks at adventurer level **${crimeUnlockLevel}**. Keep grinding honestly for now.`);
 
     const message = await interaction.editReply({
       embeds: [embed('economy').setTitle(`${titleIcon('crime')} Crime › Pick your crime`).setDescription(crimes.map((c) =>

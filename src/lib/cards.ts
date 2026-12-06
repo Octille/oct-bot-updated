@@ -326,10 +326,10 @@ export async function rankCard(d: RankCardData): Promise<Buffer> {
     ctx.textAlign = 'left';
     bar(ctx, left, 198, W - P - 8 - left, 28, d.needed ? d.into / d.needed : 0, accent);
 
-    // Bottom corner: the global account level, clearly labelled
+    // Bottom corner: the global adventurer level, clearly labelled
     ctx.font = `600 16px ${FONT}`;
     ctx.fillStyle = MUTED;
-    const foot = `Account level ${d.accountLevel}`;
+    const foot = `Adventurer level ${d.accountLevel}`;
     ctx.fillText(foot, left, 252);
     if (d.prestige) {
       ctx.fillStyle = d.prestige.color;
@@ -394,7 +394,7 @@ export async function profileCard(d: ProfileCardData): Promise<Buffer> {
 
     ctx.font = `600 18px ${FONT}`;
     ctx.fillStyle = WHITE;
-    ctx.fillText(`Account level ${d.accountLevel}`, left, 182);
+    ctx.fillText(`Adventurer level ${d.accountLevel}`, left, 182);
     ctx.textAlign = 'right';
     ctx.fillStyle = d.readyToPrestige ? accent : MUTED;
     ctx.fillText(d.readyToPrestige ? 'Ready to prestige' : `${fmt(d.into)} / ${fmt(d.needed)} XP`, W - P - 8, 182);

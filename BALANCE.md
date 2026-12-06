@@ -290,3 +290,9 @@ Included in the daily table above (the `garden` row). Garden + expeditions: 4.6%
 - **Hybrids:** 8 pairs (neighbours on the 3-wide grid). A ready crop next to its partner becomes the hybrid 5% of the time, instead of the crop. Hybrids sell for the lower partner's price, so they add nothing to income. They're secret in the book until found; set *Crossbreeds* ₪100k + title.
 - **Giants:** 1 in 200 garden crops (rolled at planting), 3–10× normal weight, pay 2× the crop. The best one is the "Biggest giant" board (its size multiple). About +0.1% of daily income.
 - **Tide pool** (Fishing 10, 2 beds; modelled from level 15 with Coral harvested twice a day): Kelp 2 h ₪100→140, Sea Grapes 6 h ₪300→390, Coral 12 h ₪600→680, Pearl Oyster 24 h ₪1,200→1,500. Each harvest also gives 1 common + 1 fine Shells/Scales; the Pearl Oyster also gives a Flawless one and can be shiny. Set *Tide Pool* ₪60k + title. Tuned to keep the guard (planned: 2 fine materials, flawless from 12 h).
+
+## Townsfolk (RPG Phase 1, 2026-12-06)
+
+- **No coins.** Each townsperson's step pays skill XP (Marlo, Old Grit, Wren: 150/300/450/600/800 over the 5 steps, 2,300 in all, about 4 hours of that activity) and 50 adventurer XP; Sable pays 100/150/200/300/500 adventurer XP. One-time per player, so daily income and the late-game guards don't move; the area gates (skill level and tool tier) still apply.
+- The prologue (Oct) keeps getting started's rewards exactly (₪1,000 · ₪1,500 · Common Crate · ₪2,000) and adds only the *Islander* title.
+- Each chain teaches one craft-only cosmetic: ₪60,000 + materials each (Tidewater, Lantern-lit, Feathered, Velvet). Coin sinks, like the four crafted cosmetics above.

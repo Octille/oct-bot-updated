@@ -77,7 +77,7 @@ export interface GrantResult {
 }
 
 /**
- * Pays out an action: coins/items/stats and account XP in one atomic update,
+ * Pays out an action: coins/items/stats and adventurer XP in one atomic update,
  * then records any level-up.
  */
 export async function grant(

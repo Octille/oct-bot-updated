@@ -1,3 +1,4 @@
+import { loreOf } from '../content/lore';
 import { baseOfShiny, isBookItem, livePages } from '../content/collection';
 import { getItem } from '../content/items';
 import { pageProgress, pendingRewards, type BookSource } from '../game/collection';
@@ -64,6 +65,8 @@ export function findLine(before: BookSource, itemId: string, userId: string, gui
   const parts = [
     shiny ? `✨ **Shiny!** A ${getItem(itemId)?.name ?? 'shiny'}: about 1 in 256 are, and it sells for 5×.` : null,
     isNew ? `📖 **New in your book!** ${page.title} ${found}/${total}` : null,
+    // Lore (content/lore.ts) for rare-or-better finds, the first time
+    isNew && loreOf(base) ? `-# *${loreOf(base)}*` : null,
   ].filter(Boolean);
   return parts.length ? parts.join('\n') : null;
 }

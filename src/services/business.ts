@@ -35,7 +35,7 @@ export async function buyTier(userId: string, tier: BusinessTier): Promise<void>
   const current = businessTiers.findIndex((x) => x.id === p.business?.tier);
   const target = businessTiers.findIndex((x) => x.id === tier);
   if (target !== current + 1) throw new UserError(current < 0 ? `Start with the ${businessTiers[0]!.name}.` : 'Upgrade one step at a time.');
-  if (unlockLevel(p) < t.level) throw new UserError(`The ${t.name} needs account level ${t.level}.`);
+  if (unlockLevel(p) < t.level) throw new UserError(`The ${t.name} needs adventurer level ${t.level}.`);
   // Upgrading pays out what's pending first (at the old rate), then switches
   const pending = pendingIncome(p);
   const price = upgradeCost((p.business?.tier as BusinessTier | null) ?? null, tier, p.business?.workers ?? 0);

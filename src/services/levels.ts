@@ -6,7 +6,7 @@ import { User } from '../models/User';
 import { getGuildSettings } from '../models/GuildSettings';
 import { defaultRng, randInt, type Rng } from '../lib/rng';
 
-/** Per-server chat and voice XP. Separate from account XP, which only comes from game actions. */
+/** Per-server chat and voice XP. Separate from adventurer XP, which only comes from game actions. */
 
 export interface LevelSettings {
   announce: 'same' | 'channel' | 'dm' | 'off';

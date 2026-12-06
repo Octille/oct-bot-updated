@@ -6,6 +6,8 @@ import { EconomyError, UserError } from '../lib/errors';
 import { apply, getProfile, type Profile } from './economy';
 import { noteUse } from './commandStats';
 import { unlockLevel } from './progression';
+import { chainDone } from './townsfolk';
+import { getNpc } from '../content/townsfolk';
 
 /**
  * /craft (content/crafting.ts): coins plus materials for a tool (the next tier, like the shop), a
@@ -32,8 +34,9 @@ export function craftBlock(p: Profile, r: Recipe): string | null {
     const next = nextTool(r.slot!, current);
     if (current === r.output || (!next && current)) return 'You have this one or better.';
     if (next?.id !== r.output) return `Craft or buy the ${next?.name ?? 'tier below'} first.`;
-    if (unlockLevel(p) < next.level) return `Needs account level ${next.level}.`;
+    if (unlockLevel(p) < next.level) return `Needs adventurer level ${next.level}.`;
   }
+  if (r.learnedFrom && !chainDone(p, r.learnedFrom)) return `Learn it from ${getNpc(r.learnedFrom)?.name ?? 'the townsfolk'} first (/adventure).`;
   if (r.kind === 'cosmetic' && ((p.cosmetics?.owned ?? []) as string[]).includes(r.output)) return 'You already have it.';
   return null;
 }

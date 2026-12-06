@@ -2,7 +2,7 @@
 
 /** Tax destroyed on coins sent to another player (give, coins in trades, the duel pot). */
 export const giveTax = 0.05;
-/** Giving, gifting and trading need this account level (slows down alt accounts). */
+/** Giving, gifting and trading need this adventurer level (slows down alt accounts). */
 export const transferMinLevel = 3;
 
 export const robRules = {
@@ -17,7 +17,7 @@ export const robRules = {
   /** After any attempt, the target can't be robbed again for this long. */
   victimProtectionMinutes: 60,
   baseChance: 0.4,
-  /** Per account level the robber is above (or below) the target. */
+  /** Per adventurer level the robber is above (or below) the target. */
   perLevel: 0.015,
   minChance: 0.15,
   maxChance: 0.6,
@@ -85,7 +85,7 @@ export const antiAlt = {
 
 /** What a player can send to others per UTC day (give, gift, and their side of trades). */
 export const dailyGiveLimit = {
-  /** Coins: this × account level, capped. */
+  /** Coins: this × adventurer level, capped. */
   coinsPerLevel: 10_000,
   maxCoins: 500_000,
   /** Items (total quantity). */

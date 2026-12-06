@@ -44,7 +44,7 @@ export function parseBet(input: string, profile: Profile, game: GameId, roulette
   if (!parsed.ok) throw new UserError(parsed.reason);
   const bet = parsed.value;
   if (bet < MIN_BET) throw new UserError(`The minimum bet is **${coins(MIN_BET)}**.`);
-  if (bet > max) throw new UserError(`Your max bet on ${gameInfo[game].name} is **${coins(max)}** (it grows with your account level).`);
+  if (bet > max) throw new UserError(`Your max bet on ${gameInfo[game].name} is **${coins(max)}** (it grows with your adventurer level).`);
   if (bet > profile.wallet) throw new UserError(`You only have **${coins(profile.wallet)}** in your wallet.`);
   return bet;
 }

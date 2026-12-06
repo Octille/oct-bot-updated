@@ -42,7 +42,7 @@ export async function upgrade(userId: string, slot: ToolSlot): Promise<{ tool: T
   const next = nextTool(slot, current);
   if (!next) throw new UserError('You already have the best one.');
   const level = unlockLevel(profile);
-  if (level < next.level) throw new UserError(`The ${next.emoji} **${next.name}** needs account level **${next.level}** (you're ${level}).`);
+  if (level < next.level) throw new UserError(`The ${next.emoji} **${next.name}** needs adventurer level **${next.level}** (you're ${level}).`);
 
   const updated = await apply(
     userId,

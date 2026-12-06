@@ -48,7 +48,7 @@ function main(ctx: ScreenCtx): Payload {
       '',
       current >= MAX_PRESTIGE
         ? "You've reached the top. Nothing left but bragging rights."
-        : `**Next prestige** needs account level **${prestigeLevel}** (you're ${level}).`,
+        : `**Next prestige** needs adventurer level **${prestigeLevel}** (you're ${level}).`,
       current < MAX_PRESTIGE ? `You get: **+${Math.round(prestigeIncomeBonus * 100)}%** coins for good, **${tokensFor(current + 1)}** prestige token${tokensFor(current + 1) === 1 ? '' : 's'} and the Prestige ${numeral(current + 1)} marker on your cards.` : null,
       current < MAX_PRESTIGE ? `You lose: ${LOSE}.` : null,
       current < MAX_PRESTIGE ? `You keep: ${KEEP}.` : null,
@@ -73,7 +73,7 @@ function confirm(ctx: ScreenCtx): Payload {
       `${icon('warning')} This resets your progress. It can't be undone.`,
       '',
       '**You will lose:**',
-      `· Account level **${p.account?.level ?? 0}** → **0** (and its XP)`,
+      `· Adventurer level **${p.account?.level ?? 0}** → **0** (and its XP)`,
       `· Wallet **${coins(p.wallet)}** → **${coins(1_000)}**`,
       `· Bank **${coins(p.bank)}** → **${coins(0)}**`,
       `· Loot: ${lootSummary(p)}`,

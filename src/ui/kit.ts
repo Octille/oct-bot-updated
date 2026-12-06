@@ -42,6 +42,8 @@ export interface ScreenCtx {
   permissions?: string | null;
   /** Whether gambling is allowed here (false in DMs and where a server switched it off). Unknown = shown. */
   gambling?: boolean;
+  /** This week's raid in this server (the journal's goal), when known. */
+  raid?: { name: string; emoji: string; hp: number; maxHp: number } | null;
 }
 
 /** Labels stay short so they aren't cut off on mobile; details go in the embed. */

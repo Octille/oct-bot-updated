@@ -11,7 +11,7 @@ export type PrestigeCheck = { ok: true } | { ok: false; reason: string };
 export function canPrestige(p: Profile): PrestigeCheck {
   const current = p.account?.prestige ?? 0;
   if (current >= MAX_PRESTIGE) return { ok: false, reason: `You're at the maximum prestige (${MAX_PRESTIGE}).` };
-  if ((p.account?.level ?? 0) < prestigeLevel) return { ok: false, reason: `Reach account level ${prestigeLevel} to prestige (you're ${p.account?.level ?? 0}).` };
+  if ((p.account?.level ?? 0) < prestigeLevel) return { ok: false, reason: `Reach adventurer level ${prestigeLevel} to prestige (you're ${p.account?.level ?? 0}).` };
   return { ok: true };
 }
 

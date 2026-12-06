@@ -25,7 +25,7 @@ export function petPerk(p: PetSource, species: PetSpecies, now = Date.now()): nu
 export async function adoptPet(userId: string, species: PetSpecies, name: string): Promise<Profile> {
   const p = await getProfile(userId);
   if (p.pet?.species) throw new UserError('You already have a pet.');
-  if (unlockLevel(p) < petRules.minLevel) throw new UserError(`Pets unlock at account level ${petRules.minLevel}.`);
+  if (unlockLevel(p) < petRules.minLevel) throw new UserError(`Pets unlock at adventurer level ${petRules.minLevel}.`);
   const info = pets[species];
   const clean = name.trim().slice(0, 20) || info.name;
   try {

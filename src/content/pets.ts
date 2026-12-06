@@ -6,7 +6,7 @@ export const pets: Record<PetSpecies, { name: string; emoji: string; price: numb
   dog: { name: 'Dog', emoji: '🐕', price: 40_000, perk: 'Robbers have a lower chance against you', perkAtMax: 0.1 },
   cat: { name: 'Cat', emoji: '🐈', price: 40_000, perk: 'Extra luck on fish, hunt, mine and dig', perkAtMax: 1 },
   parrot: { name: 'Parrot', emoji: '🦜', price: 40_000, perk: 'More coins from every activity', perkAtMax: 0.05 },
-  octopus: { name: 'Octopus', emoji: '🐙', price: 60_000, perk: 'More account XP', perkAtMax: 0.1 },
+  octopus: { name: 'Octopus', emoji: '🐙', price: 60_000, perk: 'More adventurer XP', perkAtMax: 0.1 },
 };
 
 export const petRules = {

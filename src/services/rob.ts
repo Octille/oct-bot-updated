@@ -56,7 +56,7 @@ export async function attemptRob(robberId: string, victimId: string, rng: Rng = 
   const victim = victimDoc as unknown as Profile;
   const now = Date.now();
 
-  if (unlockLevel(robber) < robRules.minLevel) throw new UserError(`Robbing unlocks at account level **${robRules.minLevel}**.`);
+  if (unlockLevel(robber) < robRules.minLevel) throw new UserError(`Robbing unlocks at adventurer level **${robRules.minLevel}**.`);
   if (robber.wallet < robRules.robberMinWallet) throw new UserError(`You need at least **${coins(robRules.robberMinWallet)}** in your wallet to rob (it covers the fine if you're caught).`);
   // Starter and welcome-back rewards still locked can't be robbed either (no passing them on through a rob)
   const robbable = Math.max(0, victim.wallet - lockedRewards(victim, new Date()).coins);

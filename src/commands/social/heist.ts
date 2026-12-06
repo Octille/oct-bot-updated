@@ -36,7 +36,7 @@ export default defineCommand({
         '',
         `**Crew (${crew.size}/${heistRules.maxCrew}):** ${[...crew].map((id) => `<@${id}>`).join(', ')}`,
         `Chance now: **${pct(heistRules.chance(crew.size))}** · Leaves <t:${Math.floor(closesAt / 1000)}:R>`,
-      ].join('\n')).setFooter({ text: `Needs account level ${heistRules.minLevel}. ${heistRules.cooldownHours}h cooldown after a heist.` })],
+      ].join('\n')).setFooter({ text: `Needs adventurer level ${heistRules.minLevel}. ${heistRules.cooldownHours}h cooldown after a heist.` })],
       components: rows([
         button('~heist', ANYONE, ['join'], `Join · ${coins(heistRules.stake)}`, ButtonStyle.Success, undefined, crew.size >= heistRules.maxCrew),
         button('~heist', hostId, ['go'], crew.size >= heistRules.minCrew ? 'Start now' : `Need ${heistRules.minCrew - crew.size} more`, ButtonStyle.Primary, undefined, crew.size < heistRules.minCrew),

@@ -1,5 +1,8 @@
 import { MessageFlags, type ButtonInteraction, type User } from 'discord.js';
 import { gamblingEnabled } from '../services/gambling';
+import { noteUse } from '../services/commandStats';
+import { currentRaid } from '../services/raids';
+import { bosses } from '../content/events';
 import { defineComponent, type ComponentHandler } from '../framework/types';
 import { getProfile, type Profile } from '../services/economy';
 import { icon } from '../lib/icons';
@@ -19,7 +22,26 @@ async function gamblingHere(guildId: string | null): Promise<boolean> {
 }
 
 async function hubPayload(user: User, profile: Profile, guildId: string | null, note?: string): Promise<Payload> {
-  return render('hub', { ...ctxFor(user, 'h', profile, note), gambling: await gamblingHere(guildId) });
+  noteUse('journal.open', { userId: user.id, guildId });
+  return render('hub', { ...ctxFor(user, 'h', profile, note), gambling: await gamblingHere(guildId), raid: await raidHere(guildId) });
+}
+
+/** This week's raid here, for the journal (null outside servers, or when there's none or it's over). */
+async function raidHere(guildId: string | null): Promise<ScreenCtx['raid']> {
+  if (!guildId) return null;
+  try {
+    const r = await currentRaid(guildId);
+    const boss = r && r.status === 'active' ? bosses.find((b) => b.id === r.bossId) : null;
+    return r && boss ? { name: boss.name, emoji: boss.emoji, hp: r.hp, maxHp: r.maxHp } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Journal goal buttons carry `j.<goal>` as their last part: count the tap (ui/journal.ts). */
+function noteJournalTap(args: string[], userId: string, guildId: string | null): void {
+  const tag = args.find((a) => a.startsWith('j.'));
+  if (tag) noteUse(`journal.tap.${tag.slice(2)}`, { userId, guildId });
 }
 
 /** The private welcome shown after a brand-new player's first command. */
@@ -37,6 +59,7 @@ const navigate = defineComponent({
   async execute({ interaction, id, profile }) {
     if (interaction.isModalSubmit()) return;
     const [origin = 'c', base = 'hub'] = id.args;
+    noteJournalTap(id.args, interaction.user.id, interaction.guildId);
     // The hub's More… menu carries whole paths; other selects append the value to the base path
     const path = interaction.isStringSelectMenu() ? (base === MORE ? interaction.values[0]! : `${base}.${interaction.values[0]}`) : base;
     // More… entries that are commands rather than screens (e.g. the leaderboard)
@@ -80,6 +103,7 @@ const go = defineComponent({
   async execute({ interaction, id }) {
     if (!interaction.isButton()) return;
     const [target = 'menu', stamp] = id.args;
+    noteJournalTap(id.args, interaction.user.id, interaction.guildId);
     if (target === 'menu') {
       await interaction.reply({ ...(await openHub(interaction.user, interaction.guildId)), flags: MessageFlags.Ephemeral });
       return;

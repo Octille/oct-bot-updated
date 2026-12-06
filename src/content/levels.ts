@@ -1,4 +1,4 @@
-/** Account level (global, from game actions). Separate from per-server chat levels. */
+/** Adventurer level (global, from game actions). Separate from per-server chat levels. */
 
 /** XP needed to go from `level` to `level + 1`. */
 export function xpToNext(level: number): number {
@@ -23,7 +23,7 @@ export function levelFromXp(totalXp: number): { level: number; into: number; nee
   return { level, into: rest, needed: xpToNext(level) };
 }
 
-/** Account XP per action, [min, max]. */
+/** Adventurer XP per action, [min, max]. */
 export const accountXp = {
   beg: [2, 5],
   search: [4, 8],

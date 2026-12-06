@@ -6,7 +6,7 @@ import { makeId } from './customId';
 export function levelUpText(levelUp: LevelUp | null): string | null {
   if (!levelUp) return null;
   const unlocks = levelUp.unlocks.length ? ` Unlocked: ${levelUp.unlocks.join(', ')}.` : '';
-  return `**Level ${levelUp.to}!**${unlocks}`;
+  return `**Adventurer level ${levelUp.to}!**${unlocks}`;
 }
 
 export function button(prefix: string, ownerId: string, args: (string | number)[], label: string, style: ButtonStyle, emoji?: string, disabled = false): ButtonBuilder {

@@ -13,7 +13,7 @@ export function heistBlocker(p: Profile | null, now = Date.now()): string | null
   if (!p) return "You haven't played yet. Try `/daily` first.";
   const alt = altBlocker(p._id, p, 'You', now);
   if (alt) return alt;
-  if (unlockLevel(p) < heistRules.minLevel) return `Heists unlock at account level ${heistRules.minLevel}.`;
+  if (unlockLevel(p) < heistRules.minLevel) return `Heists unlock at adventurer level ${heistRules.minLevel}.`;
   if (isJailed(p.jailUntil, now)) return "You're in jail.";
   if (p.wallet < heistRules.stake) return `You need ${heistRules.stake.toLocaleString('en-US')} coins in your wallet for your stake.`;
   const cd = ((p.cooldowns ?? {}) as Record<string, Date>).heist;

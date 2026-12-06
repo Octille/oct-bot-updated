@@ -28,7 +28,7 @@ export function balanceCard(profile: Profile, name: string, avatar: string | nul
       { name: 'Wallet', value: `${icon('currency')} ${coins(profile.wallet)}`, inline: true },
       { name: 'Bank', value: `${coins(profile.bank)} / ${num(cap)}`, inline: true },
       { name: 'Net worth', value: `${icon('currency')} ${coins(profile.wallet + profile.bank + items)}\n-# incl. ${coins(items)} of items`, inline: true },
-      { name: `Account level ${level}`, value: `${bar(into, needed)} ${num(into)} / ${num(needed)} XP` },
+      { name: `Adventurer level ${level}`, value: `${bar(into, needed)} ${num(into)} / ${num(needed)} XP` },
     )
     .setFooter({ text: [testNotice(), 'Wallet coins can be robbed. Bank coins are safe.'].filter(Boolean).join('\n') });
   if (avatar) e.setThumbnail(avatar);

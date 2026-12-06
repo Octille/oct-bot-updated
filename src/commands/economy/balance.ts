@@ -7,7 +7,7 @@ import { replyWithScreen } from '../../ui/open';
 export default defineCommand({
   data: new SlashCommandBuilder()
     .setName('balance')
-    .setDescription('Your wallet, bank and account level')
+    .setDescription('Your wallet, bank and adventurer level')
     .addUserOption((o) => o.setName('user').setDescription('Someone else to check')),
   category: 'economy',
   async execute({ interaction, profile }) {

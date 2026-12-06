@@ -4,7 +4,7 @@ import { pickaxes, rods, shovels, weapons, type Tool, type ToolSlot } from './to
 /**
  * /craft recipes (docs/ECONOMY-REWORK.md 2.2; approved 2026-12-06). Tools cost 80% of their shop price
  * plus materials (shop buying stays as it is); consumables about 70% plus materials; four cosmetics are
- * craft-only. Crafting a tool follows the shop's rules: the next tier only, at the account level it needs.
+ * craft-only. Crafting a tool follows the shop's rules: the next tier only, at the adventurer level it needs.
  */
 export type RecipeKind = 'tool' | 'consumable' | 'cosmetic';
 
@@ -17,6 +17,8 @@ export interface Recipe {
   /** Material item id → quantity. */
   needs: Record<string, number>;
   slot?: ToolSlot;
+  /** Learned by finishing this townsperson's errands (content/townsfolk.ts); hidden until then. */
+  learnedFrom?: 'marlo' | 'grit' | 'wren' | 'sable';
 }
 
 export const TOOL_COIN_SHARE = 0.8;
@@ -70,6 +72,11 @@ const cosmeticRecipes: Recipe[] = [
   { id: 'bg_abyssal', kind: 'cosmetic', output: 'bg_abyssal', coins: 80_000, needs: { [m('scales', 'flawless')]: 15, [m('shells', 'flawless')]: 15 } },
   { id: 'frame_crystal', kind: 'cosmetic', output: 'frame_crystal', coins: 80_000, needs: { [m('crystal', 'flawless')]: 20 } },
   { id: 'title_master_crafter', kind: 'cosmetic', output: 'title_master_crafter', coins: 100_000, needs: { [m('ore', 'flawless')]: 10, [m('scales', 'flawless')]: 10, [m('hide', 'flawless')]: 10, [m('wood', 'flawless')]: 10 } },
+  // Taught by the townsfolk (RPG Phase 1): coin sinks, like the four above
+  { id: 'bg_tidewater', kind: 'cosmetic', output: 'bg_tidewater', coins: 60_000, needs: { [m('scales', 'fine')]: 15, [m('shells', 'fine')]: 15 }, learnedFrom: 'marlo' },
+  { id: 'frame_lantern', kind: 'cosmetic', output: 'frame_lantern', coins: 60_000, needs: { [m('ore', 'fine')]: 20, [m('crystal', 'fine')]: 10 }, learnedFrom: 'grit' },
+  { id: 'frame_feathered', kind: 'cosmetic', output: 'frame_feathered', coins: 60_000, needs: { [m('hide', 'fine')]: 15, [m('bone', 'fine')]: 15 }, learnedFrom: 'wren' },
+  { id: 'theme_velvet', kind: 'cosmetic', output: 'theme_velvet', coins: 60_000, needs: { [m('crystal', 'flawless')]: 10 }, learnedFrom: 'sable' },
 ];
 
 export const recipes: readonly Recipe[] = [...toolRecipes, ...consumableRecipes, ...cosmeticRecipes];

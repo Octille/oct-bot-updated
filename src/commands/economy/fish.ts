@@ -96,7 +96,7 @@ export default defineCommand({
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus + rewardCoins || undefined,
           items: { [got]: 1, ...mats },
-          inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1, 'skills.fish': gained },
+          inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1, 'skills.fish': gained, [`stats.areaUses.fish_${area}`]: 1 },
           max: { [`fishdex.${fish.id}.biggest`]: catchRoll.kg },
           addToSet: { fishdexRewards: rewards.map((r) => r.percent) },
           // The rod must still have durability, and the rewards must not have been claimed meanwhile

@@ -2,7 +2,7 @@ export interface Job {
   id: string;
   name: string;
   emoji: string;
-  /** Account level needed to take the job. */
+  /** Adventurer level needed to take the job. */
   level: number;
   /** Pay for an average shift before rank and performance multipliers. */
   basePay: number;

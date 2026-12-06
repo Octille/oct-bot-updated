@@ -34,7 +34,7 @@ export default defineCommand({
     if (target.bot || a === b) throw new UserError('Pick another player.');
     const other = (await User.findById(b, null, { lean: true })) as unknown as Profile | null;
     if (!other) throw new UserError("They haven't played OctBot yet.");
-    if (unlockLevel(profile) < duelRules.minLevel) throw new UserError(`Duels unlock at account level ${duelRules.minLevel}.`);
+    if (unlockLevel(profile) < duelRules.minLevel) throw new UserError(`Duels unlock at adventurer level ${duelRules.minLevel}.`);
     assertNotAlt(a, profile, 'You');
     assertNotAlt(b, other, 'They');
     const max = Math.min(levelMaxBet(unlockLevel(profile)), levelMaxBet(unlockLevel(other)));

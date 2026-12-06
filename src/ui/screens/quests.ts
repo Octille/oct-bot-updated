@@ -57,6 +57,7 @@ function view(ctx: ScreenCtx, scope: QuestScope): Payload {
   components.push(row(
     back(ctx, null),
     btn(ids.nav(ctx.owner, ctx.origin, `quests.${scope === 'daily' ? 'weekly' : 'daily'}`), scope === 'daily' ? 'Weekly quests' : 'Daily quests', NAV),
+    btn(ids.nav(ctx.owner, ctx.origin, 'adv'), 'Townsfolk', NAV),
     btn(ids.act(ctx.owner, ctx.origin, `quests.${scope}`, 'remind'), p.settings?.dmReminders ? 'Turn off reminders' : 'DM me reminders', NAV),
     ...(p.settings?.dmReminders ? [btn(ids.nav(ctx.owner, ctx.origin, `quests.${scope}.tz.${p.settings?.tzOffset ?? 0}`), 'Change my time', NAV)] : []),
   ));

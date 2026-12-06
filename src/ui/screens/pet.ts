@@ -22,7 +22,7 @@ function adoptView(ctx: ScreenCtx): Payload {
     "You don't have a pet yet. Keep it happy (feed and play) and it helps you out; its perk grows as it levels up.",
     '',
     ...SPECIES.map((s) => `${pets[s].emoji} **${pets[s].name}** · ${coins(pets[s].price)}\n-# ${pets[s].perk}`),
-    level < petRules.minLevel ? `\n${icon('locked')} Pets unlock at account level ${petRules.minLevel}.` : null,
+    level < petRules.minLevel ? `\n${icon('locked')} Pets unlock at adventurer level ${petRules.minLevel}.` : null,
   ].filter((l) => l !== null && l !== undefined).join('\n'));
   const components = [];
   if (level >= petRules.minLevel) {

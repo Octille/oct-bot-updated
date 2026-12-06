@@ -16,7 +16,7 @@ import type { ScreenModule } from './types';
 function view(ctx: ScreenCtx, tier?: number | 'tide'): Payload {
   const p = ctx.profile;
   if (unlockLevel(p) < gardenRules.level) {
-    return { embeds: [embed('economy').setTitle(`${titleIcon('shop')} Garden`).setDescription(`${icon('locked')} The garden opens at account level ${gardenRules.level}.`)], components: [row(back(ctx, null))] };
+    return { embeds: [embed('economy').setTitle(`${titleIcon('shop')} Garden`).setDescription(`${icon('locked')} The garden opens at adventurer level ${gardenRules.level}.`)], components: [row(back(ctx, null))] };
   }
   const now = Date.now();
   const plots = plotsOf(p, now);

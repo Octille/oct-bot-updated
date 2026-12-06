@@ -28,8 +28,9 @@ export interface Cosmetic {
    *   collection  — completing a collection book set (content/collection.ts)
    *   crafted     — made in /craft only (content/crafting.ts)
    *   event       — limited events (winter 2026, content/winter.ts): only in that event's shop, never again
+   *   townsfolk   — finishing a townsperson's errands (content/townsfolk.ts)
    */
-  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event' | 'collection' | 'crafted';
+  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event' | 'collection' | 'crafted' | 'townsfolk';
   /** Prestige needed before it shows up in the prestige shop. */
   minPrestige?: number;
 }
@@ -65,6 +66,16 @@ export const cosmetics: readonly Cosmetic[] = [
   { id: 'bg_abyssal', kind: 'background', name: 'Abyssal', value: '#0b3a4a,#02080f', price: 0, exclusive: 'crafted' },
   { id: 'frame_crystal', kind: 'frame', name: 'Crystal Ring', value: '#b9f2ff,#7b5cff', price: 0, exclusive: 'crafted' },
   { id: 'title_master_crafter', kind: 'title', name: 'Master Crafter', value: 'Master Crafter', price: 0, exclusive: 'crafted' },
+  // Townsfolk (content/townsfolk.ts): a title for finishing each chain, and a recipe you learn (made in /craft)
+  { id: 'title_islander', kind: 'title', name: 'Islander', value: 'Islander', price: 0, exclusive: 'townsfolk' },
+  { id: 'title_marlo', kind: 'title', name: "Marlo's Apprentice", value: "Marlo's Apprentice", price: 0, exclusive: 'townsfolk' },
+  { id: 'title_rockhound', kind: 'title', name: 'Rockhound', value: 'Rockhound', price: 0, exclusive: 'townsfolk' },
+  { id: 'title_trailwise', kind: 'title', name: 'Trailwise', value: 'Trailwise', price: 0, exclusive: 'townsfolk' },
+  { id: 'title_contact', kind: 'title', name: "Sable's Contact", value: "Sable's Contact", price: 0, exclusive: 'townsfolk' },
+  { id: 'bg_tidewater', kind: 'background', name: 'Tidewater', value: '#1f7480,#163f52', price: 0, exclusive: 'crafted' },
+  { id: 'frame_lantern', kind: 'frame', name: 'Lantern-lit', value: '#ffd95e,#c98a26', price: 0, exclusive: 'crafted' },
+  { id: 'frame_feathered', kind: 'frame', name: 'Feathered', value: '#c6e78c,#3c7f42', price: 0, exclusive: 'crafted' },
+  { id: 'theme_velvet', kind: 'theme', name: 'Velvet', value: 0x8e2f4f, price: 0, exclusive: 'crafted' },
   // Collection book set titles (content/collection.ts)
   ...bookSets.map((b): Cosmetic => ({ id: b.title, kind: 'title', name: b.titleName, value: b.titleName, price: 0, exclusive: 'collection' })),
   // Achievement rewards (see content/achievements.ts)

@@ -276,6 +276,21 @@ const userSchema = new Schema(
       sets: { type: [String], default: [] },
       /** Page steps paid, as `<page>:<percent>` (the fish page uses fishdexRewards). */
       steps: { type: [String], default: [] },
+      /** Wishlist: up to 5 book items you haven't found yet (services/wishlist.ts). */
+      wish: { type: [String], default: [] },
+    },
+
+    /**
+     * The townsfolk (content/townsfolk.ts, services/townsfolk.ts): each chain's current step (0 not met,
+     * 1–5 working on it, 6 finished) and the counter's value when that step started. Oct's steps 1–4 are
+     * getting started (onboarding.step), so only its last step is stored.
+     */
+    town: {
+      oct: { step: { type: Number, default: 0 } },
+      marlo: { step: { type: Number, default: 0 }, base: { type: Number, default: 0 } },
+      grit: { step: { type: Number, default: 0 }, base: { type: Number, default: 0 } },
+      wren: { step: { type: Number, default: 0 }, base: { type: Number, default: 0 } },
+      sable: { step: { type: Number, default: 0 }, base: { type: Number, default: 0 } },
     },
 
     /** The UTC day an economy hint was last shown (one a day, across all servers). */
@@ -290,7 +305,7 @@ const userSchema = new Schema(
       /** The chest offered today and not claimed yet: common, rare, epic or veteran. */
       pending: { type: String, default: null },
       offeredDay: { type: Number, default: null },
-      /** +25% account XP until then (the veteran chest). */
+      /** +25% adventurer XP until then (the veteran chest). */
       xpUntil: { type: Date, default: null },
     },
 
@@ -366,6 +381,14 @@ const userSchema = new Schema(
       cratesOpened: { type: Number, default: 0 },
       itemsSold: { type: Number, default: 0 },
       streakFreezesUsed: { type: Number, default: 0 },
+      /** Townsfolk steps (content/townsfolk.ts): hunts hit in under a second, uncommon-or-better animals, /map opens. */
+      fastHunts: { type: Number, default: 0 },
+      goodHunts: { type: Number, default: 0 },
+      mapOpened: { type: Number, default: 0 },
+      /** `<skill>_<tier>` → successful actions in that area (fish caught, mined, animals bagged, digs). */
+      areaUses: { type: Map, of: Number, default: () => new Map() },
+      /** Digging area tier → fossils dug up there. */
+      fossilsAt: { type: Map, of: Number, default: () => new Map() },
     },
 
     /** top.gg votes (content/votes.ts, services/votes.ts). */

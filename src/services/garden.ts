@@ -49,7 +49,7 @@ function gardenChange(p: GardenSource, change: { land?: SlotDoc[]; tide?: SlotDo
 }
 
 function checkLevel(p: Profile): void {
-  if (unlockLevel(p) < gardenRules.level) throw new UserError(`The garden opens at account level ${gardenRules.level}.`);
+  if (unlockLevel(p) < gardenRules.level) throw new UserError(`The garden opens at adventurer level ${gardenRules.level}.`);
 }
 
 const conflict = (err: unknown): never => {

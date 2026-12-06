@@ -1,3 +1,4 @@
+import { loreOf } from '../../content/lore';
 import { isHybrid } from '../../content/garden';
 import { getProfile } from '../../services/economy';
 import { withItemArt } from '../../lib/itemArt';
@@ -34,7 +35,7 @@ export default defineCommand({
     const crate = getCrate(id);
     const e = embed('economy')
       .setTitle(`${item.emoji} ${item.name}`)
-      .setDescription(item.description)
+      .setDescription([item.description, (profile.book?.found ?? []).includes(id.replace(/_s$/, '')) && loreOf(id) ? `\n*${loreOf(id)}*` : null].filter(Boolean).join('\n'))
       .addFields(
         { name: 'Rarity', value: `${info.emoji} ${info.label}`, inline: true },
         { name: 'Type', value: item.type, inline: true },

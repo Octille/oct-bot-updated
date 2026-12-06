@@ -2,7 +2,7 @@ import type { ToolSlot } from './tools';
 
 /**
  * Skills and areas (docs/ECONOMY-REWORK.md 2.1; approved 2026-12-06).
- * One skill per gathering activity, levels 1–50, separate from the account level. Skill levels unlock
+ * One skill per gathering activity, levels 1–50, separate from the adventurer level. Skill levels unlock
  * areas: each has its own finds (on top of the first area's), a little more rarity luck and better
  * shiny odds, and wears tools faster. Areas never multiply coins; the income guard test keeps hourly
  * income within +5% of BALANCE.md.

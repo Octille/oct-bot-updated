@@ -108,7 +108,7 @@ export const cropOfSeed = (id: string): Crop | undefined => crops.find((c) => !c
 export const getCrop = (id: string): Crop | undefined => crops.find((c) => c.id === id);
 
 export const gardenRules = {
-  /** Account level to garden. */
+  /** Adventurer level to garden. */
   level: 3,
   startPlots: 2,
   /** Prices of plots 3–6. */
