@@ -225,16 +225,13 @@ def bug_scarab():
 
 @bug
 def bug_longhorn():
-    s = Sprite()
-    # A slim beetle with very long antennae sweeping back past its tail
-    s.stroke('ant', [(14, 7), (8, 4), (4, 12), (3, 24), (5, 31)], 0.7).stroke('ant', [(18, 7), (24, 4), (28, 12), (29, 24), (27, 31)], 0.7)
-    legs(s, cy=19, spread=7, w=0.7)
-    s.ell('shell', 16, 20, 5.5, 9).ell('thorax', 16, 10, 3.6, 2.8).circ('head', 16, 7, 2.4)
-    s.ramp('ant', 'N', 'N', 'Q').ramp('shell', 'K', 'n', 'N').ramp('thorax', 'K', 'n', 'N').ramp('head', 'K', 'n', 'N').render()
-    s.on('ant', 'K', [(x, y) for x, y in s.where('ant') if (x + y) % 4 == 0])
-    s.on('shell', 'k', [(16, y) for y in range(12, 29)])
-    s.on('shell', 'Q', [(13, 15), (19, 18), (13, 23), (18, 25)])
-    return s.outline()
+    # Option A, approved 2026-12-06 (scripts/sprites/longhorn.py)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('longhorn_art', os.path.join(os.path.dirname(__file__), 'longhorn.py'))
+    src = open(spec.origin).read().split("opt, out = sys.argv")[0]
+    ns = {'__file__': spec.origin}
+    exec(compile(src, spec.origin, 'exec'), ns)
+    return ns['build']('A')
 
 @bug
 def bug_tarantula():

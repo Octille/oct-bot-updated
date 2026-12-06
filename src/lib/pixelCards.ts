@@ -107,7 +107,8 @@ export function pixelGardenCard(d: GardenData): Buffer {
       else if ((ready || b.state === 'wilted') && crop) centred(x, b.state === 'wilted' ? remap(crop, WILTED) : crop, mid, y + BH / 2);
       // Badges: ready check, the crop's corner icon from 60% grown, water drop, ping bell
       if (ready) drawSprite(x, need('ui/check'), bx + 4, y + 4);
-      if (b.state === 'leafy' && b.crop) { const m = sprite(`mini/${b.crop}`); if (m) drawSprite(x, m, bx + 4, y + 4); }
+      // The crop's small icon at every growth stage, so beds that look alike still say what's growing
+      if ((b.state === 'seed' || b.state === 'sprout' || b.state === 'leafy') && b.crop) { const m = sprite(`mini/${b.crop}`); if (m) drawSprite(x, m, bx + 4, y + 4); }
       let badgeX = bx + BW - 13;
       if (b.watered && !ready) { drawSprite(x, need('ui/drop'), badgeX, y + 4); badgeX -= 10; }
       if (b.ping && !ready) drawSprite(x, BELL, badgeX, y + 4);

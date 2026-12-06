@@ -58,6 +58,7 @@ export const iconDefs = {
   menu: { tabler: 'layout-grid', fallback: '🏠' },
   shop: { tabler: 'building-store', fallback: '🛒' },
   garden: { tabler: 'seedling', fallback: '🌱' },
+  craft: { tabler: 'hammer', fallback: '🔨' },
   inventory: { tabler: 'backpack', fallback: '🎒' },
   jobs: { tabler: 'briefcase', fallback: '💼' },
   wardrobe: { tabler: 'shirt', fallback: '🎨' },

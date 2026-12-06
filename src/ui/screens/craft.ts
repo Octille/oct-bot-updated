@@ -47,17 +47,23 @@ function outputEmoji(r: Recipe): string {
 function list(ctx: ScreenCtx, tabId: string): Payload {
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0]!;
   const list = tabRecipes(ctx, tab.kind);
+  // Two lines per recipe; "count emoji name" uses non-breaking spaces so it never splits across lines
+  const nb = (t: string) => t.replace(/ /g, '\u00A0');
   const lines = list.map((r) => {
     const missing = needsOf(ctx.profile, r).filter((n) => n.have < n.need);
     const block = craftBlock(ctx.profile, r);
-    const status = block ? block : missing.length ? `missing ${missing.map((n) => `${num(n.need - n.have)} ${getItem(n.id)?.emoji ?? ''} ${n.name}`).join(', ')}` : ctx.profile.wallet < r.coins ? 'not enough coins' : '**ready**';
-    return `${ready(ctx, r) ? icon('success') : '▫️'} ${outputEmoji(r)} **${outputName(r)}** · ${coins(r.coins)} · ${status}`;
+    const second = block
+      ? `-# ${block}`
+      : missing.length
+        ? `Missing: ${missing.map((n) => nb(`${num(n.need - n.have)} ${getItem(n.id)?.emoji ?? ''} ${n.name}`)).join(' · ')}`
+        : ctx.profile.wallet < r.coins ? 'Not enough coins' : `${icon('success')} **Ready to craft**`;
+    return `${outputEmoji(r)} **${outputName(r)}** · ${coins(r.coins)}\n${second}`;
   });
-  const e = embed('economy').setTitle(`${titleIcon('shop')} Craft › ${tab.label}`).setDescription([
+  const e = embed('economy').setTitle(`${titleIcon('craft')} Craft › ${tab.label}`).setDescription([
     ctx.note, ctx.note ? '' : null,
     tab.kind === 'tool' ? 'Crafting costs 80% of the shop price, plus materials. You can craft each tool\'s next tier.' : tab.kind === 'consumable' ? 'About 70% of the shop price, plus materials.' : 'Only made here.',
     '',
-    ...(lines.length ? lines : ['Nothing to craft here: you have the best tools.']),
+    ...(lines.length ? [lines.join('\n\n')] : ['Nothing to craft here: you have the best tools.']),
     '',
     '-# Materials drop from /fish, /mine, /hunt and /dig; higher areas drop finer grades. See them in /inventory → Crafting materials.',
   ].filter((l) => l !== null).join('\n')).setFooter({ text: `Wallet ${coins(ctx.profile.wallet)}` });
@@ -87,7 +93,7 @@ function recipeScreen(ctx: ScreenCtx, id: string, tabId: string): Payload {
     buttons.push(btn(ids.act(ctx.owner, ctx.origin, path, 'make', id, 5), 'Craft 5', NAV, { disabled: !five }));
   }
   return {
-    embeds: [embed('economy').setTitle(`${titleIcon('shop')} Craft › ${outputName(r)}`).setDescription(lines.join('\n'))],
+    embeds: [embed('economy').setTitle(`${titleIcon('craft')} Craft › ${outputName(r)}`).setDescription(lines.join('\n'))],
     components: [row(...buttons)],
   };
 }
