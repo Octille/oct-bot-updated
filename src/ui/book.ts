@@ -20,7 +20,7 @@ export interface BookPayload { embeds: EmbedBuilder[]; components: Row[]; files:
 
 /**
  * The collection book (/collection): a page as an image with the page buttons, or the Sets list.
- * `view` is a page id or 'sets'. Buttons are `bk:<viewer>:<owner of the book>:<view>:<part>`.
+ * `view` is a page id or 'sets'. Buttons are `bk:<viewer>:<owner of the book>:<view>:<part>[:prev|next]`.
  */
 export async function bookView(viewer: string, p: Profile, ownerName: string, view: string, part = 0, notes: string[] = []): Promise<BookPayload> {
   const pages = livePages();
@@ -79,8 +79,9 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
   const components = [...nav];
   if (parts > 1) {
     components.push(row(
-      btn(makeId('bk', viewer, p._id, page.id, at - 1), 'Prev', NAV, { disabled: at === 0 }),
-      btn(makeId('bk', viewer, p._id, page.id, at + 1), 'Next', NAV, { disabled: at >= parts - 1 }),
+      // A trailing tag keeps these apart from the page buttons (Discord rejects duplicate custom ids)
+      btn(makeId('bk', viewer, p._id, page.id, at - 1, 'prev'), 'Prev', NAV, { disabled: at === 0 }),
+      btn(makeId('bk', viewer, p._id, page.id, at + 1, 'next'), 'Next', NAV, { disabled: at >= parts - 1 }),
     ));
   }
   return { embeds: [e], components, files: [new AttachmentBuilder(png, { name: 'book.png' })], attachments: [] };

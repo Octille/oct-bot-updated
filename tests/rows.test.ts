@@ -6,9 +6,11 @@ import { bookView } from '../src/ui/book';
 import { btn, NAV, ROW_MAX, rows, type Row } from '../src/ui/kit';
 import type { Profile } from '../src/services/economy';
 
-/** Every action row Discord accepts: 1–5 buttons, or exactly one select menu. */
+/** Every action row Discord accepts: 1–5 buttons, or exactly one select menu; custom ids unique in the message. */
 function expectValidRows(components: Row[], where: string): void {
   expect(components.length, where).toBeLessThanOrEqual(5);
+  const ids = components.flatMap((r) => r.components.map((c) => (c.toJSON() as { custom_id?: string }).custom_id).filter(Boolean));
+  expect(new Set(ids).size, `${where}: duplicate custom ids ${ids.join(' ')}`).toBe(ids.length);
   for (const [i, r] of components.entries()) {
     const n = r.components.length;
     expect(n, `${where} row ${i}`).toBeGreaterThanOrEqual(1);

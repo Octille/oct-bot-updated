@@ -3,7 +3,7 @@ import { getProfile } from '../services/economy';
 import { noteUse } from '../services/commandStats';
 import { bookView } from '../ui/book';
 
-/** Collection book buttons: `bk:<viewer>:<book owner>:<page id | sets>:<part>` (ui/book.ts). */
+/** Collection book buttons: `bk:<viewer>:<book owner>:<page id | sets>:<part>[:prev|next]` (ui/book.ts). */
 export const bookHandler = defineComponent({
   prefix: 'bk',
   async execute({ interaction, id }) {
