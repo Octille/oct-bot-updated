@@ -8,7 +8,7 @@ import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { timeLeft } from '../lib/format';
 import { icon, titleIcon } from '../lib/icons';
-import { btn, MAIN, NAV, row } from './kit';
+import { btn, MAIN, NAV, row, rows } from './kit';
 
 /** The vote link button: "Vote · 5-day streak" when a vote is open, a countdown (disabled) after voting. */
 export function voteButton(vote: { lastAt?: Date | null; streak?: number | null } | null | undefined, now = new Date()): ButtonBuilder {
@@ -63,7 +63,7 @@ export function voteScreen(v: VoteView, now = new Date()): BaseMessageOptions {
   buttons.push(btn(makeId('vt', v.userId, 'remind'), v.remindersOn ? 'Reminders: On' : 'Reminders: Off', v.remindersOn ? MAIN : NAV));
   return {
     embeds: [embed('economy').setTitle(`${titleIcon('badge_vote')} Vote for OctBot`).setDescription(lines.filter((l) => l !== null).join('\n'))],
-    components: [row(...buttons)],
+    components: rows(...buttons),
     allowedMentions: { parse: [] },
   };
 }

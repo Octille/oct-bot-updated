@@ -9,7 +9,7 @@ import { apply } from '../../services/economy';
 import { unlockLevel } from '../../services/progression';
 import { bonusName, claimBonus, claimQuest, nextReset, questDone, questLabel, questProgress, questSet, rerollQuest } from '../../services/quests';
 import { ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js';
-import { back, btn, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
+import { back, btn, ids, MAIN, NAV, row, rows, select, type Payload, type ScreenCtx } from '../kit';
 import { DAILY_LOCAL_HOUR, guessOffset, remindHour, utcHourForLocal } from '../../services/reminders';
 import { noteUse } from '../../services/commandStats';
 import type { ScreenModule } from './types';
@@ -133,17 +133,15 @@ function timeView(ctx: ScreenCtx, scope: QuestScope, arg: string): Payload {
     ? Array.from({ length: 24 }, (_, i) => (i - 10) * 60).sort((a, b) => localSort(a) - localSort(b))
     : [-2, -1, 0, 1, 2, 3].map((k) => guess + k * 60).filter((o) => o >= -600 && o <= 840);
   const buttons = offsets.map((o) => btn(ids.act(ctx.owner, ctx.origin, here, 'tzset', o), localNow(o), NAV));
-  const rows = [];
-  for (let i = 0; i < buttons.length; i += 5) rows.push(row(...buttons.slice(i, i + 5)));
   const nav = [back(ctx, here), ...(all ? [] : [btn(ids.nav(ctx.owner, ctx.origin, `${here}.tz.all`), 'Other time', NAV)])];
-  if (all) rows[rows.length - 1]!.components.length < 5 ? rows[rows.length - 1]!.addComponents(...nav) : rows.push(row(...nav));
-  else rows.push(row(...nav));
+  // "All": the nav fills the last row of times (split at 5); otherwise it gets its own row
+  const rowList = all ? rows(...buttons, ...nav) : [...rows(...buttons), ...rows(...nav)];
   return {
     embeds: [embed('economy').setTitle(`${titleIcon('reminder')} Daily reminder`).setDescription([
       '**What time is it for you right now?**',
       `I'll DM you at 6 PM your time if your daily isn't claimed. That's the only reminder that repeats; at most 3 reminder DMs a day in total.`,
     ].join('\n'))],
-    components: rows.slice(0, 5),
+    components: rowList.slice(0, 5),
   };
 }
 

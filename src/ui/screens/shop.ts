@@ -14,7 +14,7 @@ import { boughtToday, buy, displayName, getRotation } from '../../services/shop'
 import { equipped, repair, upgrade } from '../../services/tools';
 import { inventoryOf, useItem } from '../../services/items';
 import { apply } from '../../services/economy';
-import { back, btn, ids, MAIN, NAV, row, select, type Row, type ScreenCtx } from '../kit';
+import { back, btn, ids, MAIN, NAV, row, rows, select, type Row, type ScreenCtx } from '../kit';
 import { describeUse } from './useResult';
 import type { ScreenModule } from './types';
 
@@ -149,7 +149,7 @@ function toolScreen(ctx: ScreenCtx, slot: ToolSlot) {
 
   return {
     embeds: [embed('economy').setTitle(title('Tools', meta.label)).setDescription(lines.join('\n')).setFooter({ text: `Wallet ${coins(p.wallet)}` })],
-    components: [row(...buttons)],
+    components: rows(...buttons),
   };
 }
 
@@ -233,7 +233,7 @@ function itemScreen(ctx: ScreenCtx, id: string, section: SectionId) {
   const name = item?.name ?? cosmetic?.name ?? id;
   const e = embed('economy').setTitle(title(sectionLabel, name)).setDescription(lines.join('\n'));
   // Items and tools get their picture (cosmetics have none)
-  return { embeds: [e], components: [row(...buttons)], files: withItemArt(e, id) };
+  return { embeds: [e], components: rows(...buttons), files: withItemArt(e, id) };
 }
 
 export const shop: ScreenModule = {

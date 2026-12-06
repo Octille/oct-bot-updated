@@ -9,7 +9,7 @@ import { coins } from '../lib/format';
 import { icon, titleIcon } from '../lib/icons';
 import { makeId } from '../lib/customId';
 import type { Profile } from '../services/economy';
-import { btn, MAIN, NAV, row, type Row } from './kit';
+import { btn, MAIN, NAV, row, rows, type Row } from './kit';
 import { MAX_WISH, whereText, wishlistOf } from '../services/wishlist';
 
 /** Items per image (5 × 4). Longer pages get Prev/Next. */
@@ -26,7 +26,7 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
   const pages = livePages();
   const own = viewer === p._id;
   const whose = own ? 'Your' : `${ownerName}'s`;
-  const nav = row(
+  const nav = rows(
     ...pages.map((pg) => btn(makeId('bk', viewer, p._id, pg.id, 0), pg.title, pg.id === view ? MAIN : NAV, { emoji: pg.emoji })),
     btn(makeId('bk', viewer, p._id, 'sets', 0), 'Sets', view === 'sets' ? MAIN : NAV),
   );
@@ -43,7 +43,7 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
     });
     const e = embed('economy').setTitle(`${titleIcon('fishdex')} ${whose} collection › Sets`)
       .setDescription([...notes, notes.length ? '' : null, ...lines, '-# Each set pays once. Titles go to /wardrobe.'].filter((l) => l !== null).join('\n'));
-    return { embeds: [e], components: [nav], files: [], attachments: [] };
+    return { embeds: [e], components: nav, files: [], attachments: [] };
   }
 
   const page: BookPage = pageById(view) && pageById(view)!.items.length ? pageById(view)! : pages[0]!;
@@ -76,7 +76,7 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
     '-# Found means caught or found yourself: gifts and trades don\'t count. 1 in 256 finds is shiny.',
   ].filter((l) => l !== null).join('\n')).setImage('attachment://book.png');
 
-  const components = [nav];
+  const components = [...nav];
   if (parts > 1) {
     components.push(row(
       btn(makeId('bk', viewer, p._id, page.id, at - 1), 'Prev', NAV, { disabled: at === 0 }),

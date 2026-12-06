@@ -3,7 +3,7 @@ import { embed } from '../../lib/embeds';
 import { bar, num } from '../../lib/format';
 import { achievements, categoryLabel, type AchievementCategory } from '../../content/achievements';
 import { rewardText, unlockedAt } from '../../services/achievements';
-import { back, btn, ids, NAV, row, select, type Payload } from '../kit';
+import { back, btn, ids, NAV, rows, select, type Payload } from '../kit';
 import type { ScreenModule } from './types';
 
 const PER_PAGE = 8;
@@ -47,7 +47,7 @@ export const achievementsScreen: ScreenModule = {
           const list = achievements.filter((a) => a.category === c);
           return { label: categoryLabel[c], value: c, description: `${list.filter((a) => unlockedAt(p, a.id)).length} / ${list.length} unlocked`, default: c === category };
         })),
-        row(...nav),
+        ...rows(...nav),
       ],
     };
   },

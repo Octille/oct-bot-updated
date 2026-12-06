@@ -8,7 +8,7 @@ import { enqueue, NotOriginalError } from '../music/play';
 import { escapeTitle } from '../music/panel';
 import { leaveTtsFor, musicPreflight, placePanel, playerFor, rememberChoices, takeChoice } from '../music/preflight';
 import type { MatchSource } from '../music/resolve';
-import { row } from '../ui/kit';
+import { rows } from '../ui/kit';
 
 const SOURCE: Record<MatchSource, string> = { isrc: 'YouTube Music', ytmusic: 'YouTube Music', youtube: 'YouTube', soundcloud: 'SoundCloud' };
 
@@ -24,7 +24,7 @@ export function pickView(err: NotOriginalError, owner: string, guildId: string, 
   const key = rememberChoices({ owner, guildId, songLabel: err.songLabel, choices, next });
   return {
     embeds: [embed('music').setTitle(`${titleIcon('music')} Play`).setDescription(`${icon('warning')} ${err.message}\n-# Nothing plays until you pick. These choices last 10 minutes.`)],
-    components: [row(...choices.map((c, i) => new ButtonBuilder().setCustomId(makeId('mo', owner, key, i)).setLabel(c.label).setStyle(ButtonStyle.Secondary)))],
+    components: rows(...choices.map((c, i) => new ButtonBuilder().setCustomId(makeId('mo', owner, key, i)).setLabel(c.label).setStyle(ButtonStyle.Secondary))),
   };
 }
 

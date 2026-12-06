@@ -10,7 +10,7 @@ import { UserError } from '../../lib/errors';
 import { petRules, pets, type PetSpecies } from '../../content/pets';
 import { adoptPet, carePet, petHappiness, petPerk, releasePet, renamePet } from '../../services/pets';
 import { unlockLevel } from '../../services/progression';
-import { back, btn, DANGER, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
+import { back, btn, DANGER, ids, MAIN, NAV, row, rows, select, type Payload, type ScreenCtx } from '../kit';
 import type { ScreenModule } from './types';
 
 const SPECIES = Object.keys(pets) as PetSpecies[];
@@ -77,7 +77,7 @@ function petView(ctx: ScreenCtx): Payload {
     : btn(ids.act(ctx.owner, ctx.origin, 'pet', 'ping'), 'Ping me when back', NAV, { emoji: '🔔' }));
   return {
     embeds: [e],
-    components: [...extra, row(...row2), row(
+    components: [...extra, ...rows(...row2), row(
       back(ctx, null),
       btn(ids.act(ctx.owner, ctx.origin, 'pet', 'rename'), 'Rename', NAV),
       btn(ids.nav(ctx.owner, ctx.origin, 'pet.release'), 'Release', NAV),

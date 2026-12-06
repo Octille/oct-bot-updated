@@ -3,7 +3,7 @@ import { isWinter, winterRules, winterShop } from '../content/winter';
 import { makeId } from '../lib/customId';
 import { embed } from '../lib/embeds';
 import { icon, titleIcon } from '../lib/icons';
-import { btn, MAIN, NAV, row } from './kit';
+import { btn, MAIN, NAV, rows } from './kit';
 
 export interface WinterView { userId: string; snowflakes: number; owned: string[]; note?: string }
 
@@ -33,7 +33,7 @@ export function winterScreen(v: WinterView, now = new Date()): BaseMessageOption
   }) : [];
   return {
     embeds: [embed('events').setTitle(`${titleIcon('badge_winter')} Winter 2026`).setDescription(lines.filter((l) => l !== null).join('\n'))],
-    components: buttons.length ? [row(...buttons)] : [],
+    components: rows(...buttons),
     allowedMentions: { parse: [] },
   };
 }

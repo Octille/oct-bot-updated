@@ -9,7 +9,7 @@ import { bar, num } from '../../lib/format';
 import { icon } from '../../lib/icons';
 import { chainOf, claimStep, meet, skillLevelText, titleName, type ChainView, type Claimed } from '../../services/townsfolk';
 import { rewardText } from '../starter';
-import { back, btn, fit, ids, MAIN, NAV, select, row, type Payload, type ScreenCtx } from '../kit';
+import { back, btn, fit, ids, MAIN, NAV, select, row, rows, type Payload, type ScreenCtx } from '../kit';
 import type { ScreenModule } from './types';
 
 /**
@@ -83,7 +83,7 @@ function talk(ctx: ScreenCtx, id: NpcId): Payload {
     if (id === 'oct' && c.step < CHAIN_LENGTH && STARTER_STEPS[c.step - 1]?.command === 'shop') buttons.push(btn(ids.nav(ctx.owner, ctx.origin, 'shop'), 'Shop', NAV));
   }
   const e = embed('economy').setTitle(`${n.emoji} ${n.name}, the ${n.role.toLowerCase()}`).setDescription(lines.filter((l) => l !== null && l !== undefined).join('\n'));
-  return { embeds: [e], components: [row(...buttons)] };
+  return { embeds: [e], components: rows(...buttons) };
 }
 
 /** What a claim says: their line, the rewards, then the next errand. */

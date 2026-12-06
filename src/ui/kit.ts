@@ -86,6 +86,25 @@ export function row(...components: MessageActionRowComponentBuilder[]): Row {
   return new ActionRowBuilder<MessageActionRowComponentBuilder>().addComponents(components);
 }
 
+/** Discord's limit: an action row holds 1–5 buttons (a select menu fills a whole row). */
+export const ROW_MAX = 5;
+/**
+ * Any number of buttons as action rows: split at 5, never an empty row (0 buttons → no rows).
+ * Use this whenever a row's length depends on data; a select menu always gets a row of its own.
+ */
+export function rows(...components: MessageActionRowComponentBuilder[]): Row[] {
+  const out: Row[] = [];
+  let cur: MessageActionRowComponentBuilder[] = [];
+  const flush = () => { if (cur.length) out.push(row(...cur)); cur = []; };
+  for (const c of components) {
+    if (c instanceof StringSelectMenuBuilder) { flush(); out.push(row(c)); continue; }
+    cur.push(c);
+    if (cur.length === ROW_MAX) flush();
+  }
+  flush();
+  return out;
+}
+
 export interface Option {
   label: string;
   value: string;

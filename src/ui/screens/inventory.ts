@@ -10,7 +10,7 @@ import {
   bulkTypes, inventoryOf, inventoryValue, isRareItem, RARE_FROM, saleTotal, selectForSale, sell, setLocked, useItem,
   type BulkFilter, type Inventory,
 } from '../../services/items';
-import { back, btn, ids, MAIN, MAX_OPTIONS, NAV, row, select, type Row, type ScreenCtx } from '../kit';
+import { back, btn, ids, MAIN, MAX_OPTIONS, NAV, row, rows, select, type Row, type ScreenCtx } from '../kit';
 import { describeUse } from './useResult';
 import type { ScreenModule } from './types';
 
@@ -92,7 +92,7 @@ function list(ctx: ScreenCtx, code: string, pageArg: number) {
     const total = saleTotal(sel.items);
     buttons.push(btn(ids.nav(ctx.owner, ctx.origin, `inv.sell.${f.code}.0.${f.code}`), total ? `Sell all · ${coins(total)}` : 'Nothing to sell', MAIN, { disabled: total === 0 && !Object.keys(sel.skippedRare).length }));
   }
-  components.push(row(...buttons));
+  components.push(...rows(...buttons));
   return { embeds: [e], components };
 }
 
@@ -128,7 +128,7 @@ function itemScreen(ctx: ScreenCtx, id: string, code: string, page: string) {
     }
     buttons.push(btn(ids.act(ctx.owner, ctx.origin, path, isLocked ? 'unlock' : 'lock', id), isLocked ? 'Unlock' : 'Lock', NAV));
   }
-  return { embeds: [e], components: [row(...buttons)], files: withItemArt(e, id) };
+  return { embeds: [e], components: rows(...buttons), files: withItemArt(e, id) };
 }
 
 function describeStacks(items: Inventory, limit = 12): string {

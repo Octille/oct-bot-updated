@@ -13,7 +13,7 @@ import { escapeTitle } from '../music/panel';
 import { leaveTtsFor, musicPreflight, placePanel, playerFor } from '../music/preflight';
 import type { SongInfo } from '../music/sources';
 import { parseSuggestion, resolveChoice, suggest } from '../music/suggest';
-import { btn, row } from '../ui/kit';
+import { btn, row, rows } from '../ui/kit';
 
 /**
  * Karaoke buttons: the panel's (`ko:*:<action>`, anyone) and each singer's private sign-up steps
@@ -74,7 +74,7 @@ function confirmView(userId: string, song: SongInfo, prep: Prepared, lyricsOff: 
     btn(makeId('ko', userId, 'again'), 'Pick another', ButtonStyle.Secondary),
     btn(makeId('ko', userId, 'cancel'), 'Cancel', ButtonStyle.Secondary),
   ];
-  return karaokeNote(lines.join('\n'), [row(...buttons)]);
+  return karaokeNote(lines.join('\n'), rows(...buttons));
 }
 
 export const karaokeHandler = defineComponent({

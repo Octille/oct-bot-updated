@@ -7,7 +7,7 @@ import { embed } from '../../lib/embeds';
 import { coins, num } from '../../lib/format';
 import { icon, titleIcon } from '../../lib/icons';
 import { craft, craftBlock, needsOf, outputName } from '../../services/crafting';
-import { back, btn, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
+import { back, btn, ids, MAIN, NAV, row, rows, select, type Payload, type ScreenCtx } from '../kit';
 import type { ScreenModule } from './types';
 
 /**
@@ -94,7 +94,7 @@ function recipeScreen(ctx: ScreenCtx, id: string, tabId: string): Payload {
   }
   return {
     embeds: [embed('economy').setTitle(`${titleIcon('craft')} Craft › ${outputName(r)}`).setDescription(lines.join('\n'))],
-    components: [row(...buttons)],
+    components: rows(...buttons),
   };
 }
 

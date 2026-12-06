@@ -10,7 +10,7 @@ import { capacityOf } from '../../services/economy';
 import { firstSteps, onboardingVisible } from '../../services/onboarding';
 import { starterRewardLine } from '../starter';
 import { activities, statusOf, statusText } from '../activities';
-import { btn, ids, MAIN, MORE, NAV, row, select, SUGGESTED, type ScreenCtx } from '../kit';
+import { btn, ids, MAIN, MORE, NAV, rows, select, SUGGESTED, type ScreenCtx } from '../kit';
 import { suggestedActivity } from '../suggest';
 import { questDone, questSet } from '../../services/quests';
 import { unlockLevel, unlocksBetween } from '../../services/progression';
@@ -134,8 +134,7 @@ export const hub: ScreenModule = {
     }
     // top.gg vote (a link; a countdown after voting), then Refresh at the end of the last row
     buttons.push(voteButton(p.vote, now), btn(ids.nav(ctx.owner, 'h', 'hub'), 'Refresh', NAV));
-    const rows = [];
-    for (let k = 0; k < buttons.length; k += 5) rows.push(row(...buttons.slice(k, k + 5)));
+    const rowList = rows(...buttons);
 
     // At most 10 (Discord's limit): achievements, leaderboards, season and prestige live under Progress
     const more = [
@@ -152,9 +151,9 @@ export const hub: ScreenModule = {
     ];
     // One row of goal buttons (Discord allows 5 rows; the activities take at most 3)
     const goalButtons = goals.flatMap((g) => (g.button ? [g.button] : [])).slice(0, 5);
-    if (goalButtons.length && rows.length <= 3) rows.push(row(...goalButtons));
-    rows.push(select(ids.pick(ctx.owner, 'h', MORE), 'More…', more));
-    return { embeds: [e], components: rows };
+    if (goalButtons.length && rowList.length <= 3) rowList.push(...rows(...goalButtons));
+    rowList.push(select(ids.pick(ctx.owner, 'h', MORE), 'More…', more));
+    return { embeds: [e], components: rowList };
   },
 
   async act(_path, action, _args, _i, ctx) {
