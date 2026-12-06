@@ -13,5 +13,5 @@ export const ITEM_EMOJI_PREFIX = 'it_';
  * website session to re-sync (HANDOFF.md).
  */
 export const ART_CREDITS = [
-  'Item art: icons from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Recoloured and framed for OctBot; the swordfish and coelacanth are our own.',
+  'Item art: icons from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Recoloured and framed for OctBot; the swordfish, coelacanth, pike, sturgeon, lionfish and hammerhead are our own.',
 ];
