@@ -149,22 +149,35 @@ def hunt_stag():
 @animal
 def hunt_moose():
     s = Sprite()
-    for sgn in (-1, 1):   # broad palmate antlers
-        s.ell('ant', 16 + sgn * 9.5, 6, 6, 3.2, sgn * 15)
-        for k in range(3): s.circ('ant', 16 + sgn * (6 + k * 3), 2.6, 1.3)
-    s.ell('ear', 6, 13, 3, 1.5, -20).ell('ear', 26, 13, 3, 1.5, 20)
-    s.ell('head', 16, 16, 6.5, 6.5).ell('snout', 16, 24, 5.5, 5.5)
-    s.ramp('ant', 'w', 'W', 's').ramp('ear', 'w', 'W', 'W').ramp('head', 'w', 'W', 's').ramp('snout', 'w', 'W', 'W').render()
-    s.put('k', [(12, 15), (20, 15), (12, 16), (20, 16), (13, 26), (19, 26)]); s.put('e', [(12, 14), (20, 14)])
+    # Wide flat palmate antlers spreading sideways, short points along the outer edge; long face, big droopy nose
+    for sgn in (-1, 1):
+        s.ell('ant', 16 + sgn * 10, 7, 6.5, 2.8, sgn * -12)
+        for k in range(4): s.circ('ant', 16 + sgn * (6.5 + k * 2.6), 3.6 - (k % 2) * 0.6, 1.0)
+        s.circ('ant', 16 + sgn * 15.5, 8.5, 1.1)
+    s.ell('ear', 7, 13, 2.8, 1.4, -20).ell('ear', 25, 13, 2.8, 1.4, 20)
+    s.poly('head', [(10, 10), (22, 10), (21, 20), (11, 20)])
+    s.ell('nose', 16, 23.5, 6.5, 5)
+    s.poly('bell', [(14, 28), (18, 28), (16, 31.5)])
+    s.ramp('ant', 'W', 's', 'S').ramp('ear', 'w', 'W', 'W').ramp('head', 'w', 'W', 's').ramp('nose', 'w', 'W', 'W').ramp('bell', 'w', 'w', 'W').render()
+    s.put('k', [(12, 14), (20, 14)]); s.put('e', [(12, 13), (20, 13)])
+    s.put('k', [(13, 25), (14, 25), (18, 25), (19, 25)])
     return s.outline()
 
 @animal
 def hunt_boar():
-    s = head(('w', 'W', 'W'), 'point', muzzle=('W', 's', 's'), rx=10, ry=8.5, ear_ramp=('w', 'w', 'W'))
-    s.ell('snout', 16, 24, 4, 2.8).ramp('snout', 's', 'c', 'c').render()
-    s.put('k', [(14, 24), (18, 24)])
+    s = Sprite()
+    # Bristly dark head, small swept-back ears, a big flat pig snout that dominates, tusks curving up
+    s.poly('ear', [(5, 12), (6, 4), (11, 9)]).poly('ear', [(27, 12), (26, 4), (21, 9)])
+    s.ell('head', 16, 14, 11, 9.5)
+    s.ell('snout', 16, 22.5, 7, 5.5)
+    s.ramp('ear', 'w', 'w', 'W').ramp('head', 'w', 'W', 'W').ramp('snout', 'R', 'c', 'S').render()
+    s.on('head', 'k', [(x, y) for x, y in s.where('head') if (x * 7 + y * 3) % 5 == 0 and y < 15])   # bristles
+    s.on('snout', 'S', [(x, y) for x, y in s.where('snout') if y < 21 and abs(x - 16) < 5])
+    s.put('k', [(13, 23), (13, 24), (19, 23), (19, 24)])                     # nostrils
+    s.put('k', [(11, 14), (21, 14)]); s.put('R', [(11, 13), (21, 13)])      # small eyes
     s.outline()
-    s.put('S', [(9, 23), (8, 22), (8, 21), (23, 23), (24, 22), (24, 21)])  # tusks
+    for x in range(8, 25, 3): s.put('k', [(x, 4 + (x % 2))])                 # spiky mane
+    s.put('e', [(8, 23), (7, 22), (7, 21), (6, 20), (24, 23), (25, 22), (25, 21), (26, 20)])   # tusks curving up
     return s
 
 @animal
@@ -271,12 +284,15 @@ def hunt_tiger():
 @animal
 def hunt_gorilla():
     s = Sprite()
-    s.ell('head', 16, 15, 10, 11).circ('ear', 6, 16, 2.6).circ('ear', 26, 16, 2.6)
-    s.ell('face', 16, 18, 7, 7).ell('brow', 16, 12, 7, 2.2)
-    s.ramp('head', 'k', 'K', 'n').ramp('ear', 'K', 'K', 'n').ramp('face', 'n', 'N', 'N').ramp('brow', 'K', 'n', 'n').render()
-    s.on('head', 'N', [(x, y) for x, y in s.where('head') if y < 7])   # the silver
-    s.put('k', [(12, 15), (20, 15), (14, 20), (18, 20)]); s.put('e', [(12, 14), (20, 14)])
-    s.put('k', [(13, 23), (14, 24), (15, 24), (16, 24), (17, 24), (18, 23)])
+    # Black head with a crest, a heavy brow ridge, a dark face, a flat wide nose
+    s.ell('head', 16, 15, 10.5, 11).poly('head', [(11, 6), (16, 1), (21, 6)])
+    s.circ('ear', 5.5, 16, 2.4).circ('ear', 26.5, 16, 2.4)
+    s.ell('face', 16, 19, 7.5, 7.5)
+    s.ell('brow', 16, 13, 8.5, 2.2)
+    s.ramp('head', 'k', 'K', 'n').ramp('ear', 'k', 'K', 'K').ramp('face', 'K', 'n', 'n').ramp('brow', 'k', 'K', 'N').render()
+    s.put('W', [(12, 16), (20, 16)]); s.put('k', [(13, 16), (19, 16)])                 # deep-set eyes
+    s.put('k', [(13, 20), (14, 20), (18, 20), (19, 20)]); s.on('face', 'N', [(14, 19), (15, 19), (16, 19), (17, 19), (18, 19)])  # wide flat nose
+    s.put('k', [(12, 24), (13, 25), (14, 25), (15, 25), (16, 25), (17, 25), (18, 25), (19, 25), (20, 24)])
     return s.outline()
 
 @animal
@@ -369,15 +385,18 @@ def dig_worm():
 @animal
 def dig_cap():
     s = Sprite()
-    for i in range(16):
-        a = math.radians(i * 22.5)
-        s.circ('rim', 16 + 11 * math.cos(a), 16 + 10 * math.sin(a), 2.0)
-    s.ell('rim', 16, 16, 10.5, 9.5)
-    s.ell('top', 16, 15.5, 7, 6.5)
-    s.ramp('rim', 'r', 'R', 'c').ramp('top', 'R', 'c', 'S').render()
-    s.on('top', 'e', [(12, 12), (13, 11), (14, 11)])
-    s.on('top', 'S', [(x, 16) for x in range(13, 20)])
-    return s.outline()
+    # Tilted bottle cap: crimped skirt with folds, flat top, a little logo
+    s.ell('skirt', 16, 18, 13, 9, -12)
+    s.ell('top', 15.5, 15.5, 11, 6.5, -12)
+    s.ramp('skirt', 'r', 'R', 'R').ramp('top', 'R', 'c', 'S').render()
+    for x, y in s.where('skirt'):
+        if s.own[y][x] == 'skirt' and x % 3 == 0: s.g[y][x] = 'r'            # crimp folds
+    s.on('top', 'e', [(9, 13), (10, 12), (11, 12)])
+    s.on('top', 'Y', [(14, 15), (15, 15), (16, 15), (17, 15), (15, 16), (16, 16)])
+    s.outline()
+    for x, y in s.where('skirt'):                                             # crinkled edge: notches
+        if x % 3 == 1 and y + 1 < 32 and s.g[y + 1][x] == 'k': s.g[y + 1][x] = '.'
+    return s
 
 if __name__ == '__main__':
     for name, fn in A.items():
