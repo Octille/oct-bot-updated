@@ -17,16 +17,26 @@ const outDir = join(root, 'assets', 'icons');
 mkdirSync(outDir, { recursive: true });
 for (const f of readdirSync(outDir)) if (f.endsWith('.png')) rmSync(join(outDir, f));
 
-function render(tabler: string, color: string, custom?: string): Buffer {
-  const svg = custom ?? readFileSync(join(tablerDir, `${tabler}.svg`), 'utf8')
+/** A Tabler icon's outline shape: its longest path (the circle of circle-check, the triangle of alert-triangle, the gem). */
+const outlineOf = (svg: string) => [...svg.matchAll(/<path d="([^"]+)"/g)].map((m) => m[1]!).filter((d) => d !== 'M0 0h24v24H0z').sort((a, b) => b.length - a.length)[0];
+
+function render(tabler: string, color: string, custom?: string, fill?: boolean): Buffer {
+  let svg = custom ?? readFileSync(join(tablerDir, `${tabler}.svg`), 'utf8')
     .replace(/stroke="currentColor"/g, `stroke="${color}"`)
     .replace(/stroke-width="[\d.]+"/g, `stroke-width="${ICON_STROKE}"`);
+  // Fill (rarity gems, status icons): the same colour at 50% inside the outline shape, drawn under the lines
+  if (fill && !custom) {
+    const d = outlineOf(svg);
+    if (!d) throw new Error(`${tabler}: no outline path to fill`);
+    svg = svg.replace(/(<path stroke="none" d="M0 0h24v24H0z" fill="none"\s*\/>)/, `$1<path d="${d}" fill="${color}" fill-opacity="0.5" stroke="none"/>`);
+    if (!svg.includes('fill-opacity="0.5"')) throw new Error(`${tabler}: fill not applied`);
+  }
   return Buffer.from(new Resvg(svg, { fitTo: { mode: 'width', value: SIZE }, background: 'rgba(0,0,0,0)' }).render().asPng());
 }
 
 const manifest: Record<string, string> = {};
 for (const { key, variant, color } of iconImages()) {
-  const png = render(iconDefs[key].tabler, color, (iconDefs[key] as IconDef).svg);
+  const png = render(iconDefs[key].tabler, color, (iconDefs[key] as IconDef).svg, (iconDefs[key] as IconDef).fill);
   writeFileSync(join(outDir, `${key}.${variant}.png`), png);
   manifest[`${key}.${variant}`] = createHash('sha256').update(png).digest('hex').slice(0, 6);
 }

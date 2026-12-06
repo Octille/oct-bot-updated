@@ -30,6 +30,8 @@ export interface IconDef {
   color?: string;
   /** Drawn by us instead of Tabler (the music progress bar pieces): a full 64×64 SVG. */
   svg?: string;
+  /** Outline plus the same colour at 50% inside its shape (rarity gems and status icons only; everything else stays outline). */
+  fill?: boolean;
 }
 
 const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
@@ -47,7 +49,7 @@ const seg = (x: number, w: number, color: string, rounded = false) =>
 const knob = `<circle cx="32" cy="32" r="22" fill="${BAR_COLORS.knob}"/><circle cx="32" cy="32" r="8" fill="#ffffff" fill-opacity="0.9"/>`;
 const bar = (fallback: string, body: string): IconDef => ({ tabler: '', fallback, color: 'custom', svg: barSvg(body) });
 
-const rarity = (r: Rarity, tabler: string, fallback: string): IconDef => ({ tabler, fallback, color: hex(rarityInfo[r].color) });
+const rarity = (r: Rarity, tabler: string, fallback: string): IconDef => ({ tabler, fallback, color: hex(rarityInfo[r].color), fill: true });
 
 export const iconDefs = {
   // Money
@@ -78,7 +80,7 @@ export const iconDefs = {
   crime: { tabler: 'spy', fallback: '🦹' },
   // Rarity (tinted; shapes also differ so they work without colour)
   // Common's grey is darkened a little so it stays visible on light mode
-  common: { tabler: 'circle', fallback: '⚪', color: '#7f8c8d' },
+  common: { tabler: 'circle', fallback: '⚪', color: '#7f8c8d', fill: true },
   uncommon: rarity('uncommon', 'triangle', '🟢'),
   rare: rarity('rare', 'square', '🔵'),
   epic: rarity('epic', 'pentagon', '🟣'),
@@ -146,7 +148,7 @@ export const iconDefs = {
   welcome: { tabler: 'confetti', fallback: '🎉' },
   settings: { tabler: 'settings', fallback: '⚙️' },
   afk: { tabler: 'zzz', fallback: '💤' },
-  info: { tabler: 'info-circle', fallback: 'ℹ️' },
+  info: { tabler: 'info-circle', fallback: 'ℹ️', fill: true },
   avatar: { tabler: 'photo', fallback: '🖼️' },
   // Veteran badges (exclusive, see content/veteran.ts)
   badge_veteran: { tabler: 'shield', fallback: '🛡️', color: '#7f83be' },
@@ -156,9 +158,9 @@ export const iconDefs = {
   // The creator's badge, brand blue: 4.11:1 on light mode, 3.08:1 on dark mode
   badge_creator: { tabler: 'code', fallback: '💻', color: '#7076c8' },
   // Status
-  success: { tabler: 'circle-check', fallback: '✅' },
-  warning: { tabler: 'alert-triangle', fallback: '⚠️' },
-  error: { tabler: 'circle-x', fallback: '❌' },
+  success: { tabler: 'circle-check', fallback: '✅', fill: true },
+  warning: { tabler: 'alert-triangle', fallback: '⚠️', fill: true },
+  error: { tabler: 'circle-x', fallback: '❌', fill: true },
   locked: { tabler: 'lock', fallback: '🔒' },
   cooldown: { tabler: 'hourglass', fallback: '⏳' },
 } satisfies Record<string, IconDef>;
