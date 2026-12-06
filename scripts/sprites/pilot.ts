@@ -12,8 +12,32 @@ const fonts = join(__dirname, '..', '..', 'assets', 'fonts');
 GlobalFonts.registerFromPath(join(fonts, 'PixelifySans.ttf'), 'Pixelify');
 GlobalFonts.registerFromPath(join(fonts, 'Silkscreen-Regular.ttf'), 'Silk');
 
-/** Text drawn at 1× and snapped: every pixel fully on (palette colour) or off. */
+/**
+ * Silkscreen draws 0 and O the same, so "10" can read as "IO": labels use a hand-drawn dotted zero
+ * (5×5, same cap height and advance as Silkscreen's capitals).
+ */
+const ZERO = ['.###.', '#...#', '#.#.#', '#...#', '.###.'];
+
+/** Text drawn at 1× and snapped: every pixel fully on (palette colour) or off. Silkscreen goes char by char. */
 function text(ctx: SKRSContext2D, s: string, x: number, y: number, font: string, colour: string, align: 'left' | 'center' | 'right' = 'left', shadow?: string): void {
+  if (!font.includes('Silk') || !s.includes('0')) return textRun(ctx, s, x, y, font, colour, align, shadow);
+  const m = createCanvas(10, 10).getContext('2d');
+  m.font = font;
+  const adv = (ch: string) => (ch === '0' ? 6 : Math.round(m.measureText(ch).width));
+  const total = [...s].reduce((n, ch) => n + adv(ch), 0);
+  let cx = align === 'center' ? x - Math.round(total / 2) : align === 'right' ? x - total : x;
+  for (const ch of s) {
+    if (ch === '0') {
+      for (const [dy, col] of (shadow ? [[1, shadow], [0, colour]] : [[0, colour]]) as [number, string][]) {
+        ctx.fillStyle = PALETTE[col] ?? col;
+        ZERO.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] === '#') ctx.fillRect(cx + i + 1, y + j + 2 + dy, 1, 1); });
+      }
+    } else textRun(ctx, ch, cx, y, font, colour, 'left', shadow);
+    cx += adv(ch);
+  }
+}
+
+function textRun(ctx: SKRSContext2D, s: string, x: number, y: number, font: string, colour: string, align: 'left' | 'center' | 'right' = 'left', shadow?: string): void {
   const c = createCanvas(400, 40);
   const t = c.getContext('2d');
   t.font = font;
@@ -52,10 +76,13 @@ function nine(ctx: SKRSContext2D, sp: Sprite, x: number, y: number, w: number, h
 
 const centred = (ctx: SKRSContext2D, sp: Sprite, cx: number, cy: number) => drawSprite(ctx, sp, Math.round(cx - sp.w / 2), Math.round(cy - sp.h / 2));
 
-/** The /garden card at 1×: the same data the live card shows (a small garden, tide pool locked). */
+/** The /garden card at 1×: the same data the live card shows (a small garden, tide pool locked), in one row. */
 function gardenCard(): Canvas {
-  const W = 262;
-  const H = 182;
+  const BW = 54;
+  const BH = 50;
+  const col = (i: number) => 8 + i * (BW + 8);
+  const W = col(5);
+  const H = 136;
   const c = createCanvas(W, H);
   const x = c.getContext('2d');
   // Grass with sparse tufts (a flat colour and a 2-colour pattern, no gradient)
@@ -72,52 +99,42 @@ function gardenCard(): Canvas {
   text(x, 'NEXT IN 12M', W - 47, 13, '8px Silk', 'Q', 'center');
 
   const bed = S('ui/bed');
-  const BW = 54;
-  const BH = 46;
-  const col = (i: number) => 10 + i * (BW + 8);
-  const label = (cx: number, y: number, name: string, sub: string, subCol: string) => {
-    text(x, name.toUpperCase(), cx, y, '8px Silk', 'e', 'center', 'k');
-    text(x, sub, cx, y + 9, '8px Silk', subCol, 'center', 'k');
-  };
+  const y1 = 38;
+  const label = (cx: number, lines: [string, string][]) => lines.forEach(([t, colour], i) => text(x, t, cx, y1 + BH + 4 + i * 9, '8px Silk', colour, 'center', 'k'));
   const bar = (bx: number, by: number, w: number, p: number) => {
     x.fillStyle = PALETTE.k!; x.fillRect(bx, by, w, 4);
     x.fillStyle = PALETTE.K!; x.fillRect(bx + 1, by + 1, w - 2, 2);
     x.fillStyle = PALETTE.q!; x.fillRect(bx + 1, by + 1, Math.round((w - 2) * p), 2);
     x.fillStyle = PALETTE.Q!; x.fillRect(bx + 1, by + 1, Math.round((w - 2) * p), 1);
   };
-  const y1 = 38;
-  // Bed 1: ready (gold rim = glow, check badge, the crop's own sprite)
+  const mid = (i: number) => col(i) + BW / 2;
+  // 1. Ready: gold rim (the glow), check badge, the crop's own sprite
   x.fillStyle = PALETTE.Y!; x.fillRect(col(0) - 2, y1 - 2, BW + 4, BH + 4);
   x.fillStyle = PALETTE.y!; x.fillRect(col(0) - 1, y1 - 1, BW + 2, BH + 2);
   nine(x, bed, col(0), y1, BW, BH);
-  centred(x, S('items/carrot'), col(0) + BW / 2, y1 + BH / 2);
-  drawSprite(x, S('ui/check'), col(0) + 3, y1 + 3);
-  label(col(0) + BW / 2, y1 + BH + 4, 'Carrot', 'READY', 'L');
-  // Bed 2: leafy (past 60%): the crop's mini icon in the corner, water badge, progress bar
+  centred(x, S('items/carrot'), mid(0), y1 + BH / 2);
+  drawSprite(x, S('ui/check'), col(0) + 4, y1 + 4);
+  label(mid(0), [['CARROT', 'e'], ['READY', 'L']]);
+  // 2. Leafy (past 60%): the crop's 12×12 icon in the corner, water badge, progress bar
   nine(x, bed, col(1), y1, BW, BH);
-  centred(x, S('garden/leafy'), col(1) + BW / 2, y1 + BH / 2 - 2);
-  drawSprite(x, S('garden/carrot_mini'), col(1) + 4, y1 + 4);
+  drawSprite(x, S('garden/leafy'), mid(1) - 16, y1 + 4);
+  drawSprite(x, S('mini/carrot'), col(1) + 4, y1 + 4);
   drawSprite(x, S('ui/drop'), col(1) + BW - 13, y1 + 4);
-  bar(col(1) + 7, y1 + BH - 10, BW - 14, 0.78);
-  label(col(1) + BW / 2, y1 + BH + 4, 'Carrot', '7M', 'N');
-  // Bed 3: just planted
+  bar(col(1) + 7, y1 + BH - 9, BW - 14, 0.78);
+  label(mid(1), [['CARROT', 'e'], ['7M', 'N']]);
+  // 3. Just planted
   nine(x, bed, col(2), y1, BW, BH);
-  centred(x, S('garden/seed'), col(2) + BW / 2, y1 + BH / 2 - 2);
-  bar(col(2) + 7, y1 + BH - 10, BW - 14, 0.1);
-  label(col(2) + BW / 2, y1 + BH + 4, 'Garlic', '54M', 'N');
-  // Row 2: only the next bed to unlock, then "+2 more beds later"
-  const y2 = y1 + BH + 30;
-  nine(x, S('ui/locked'), col(0), y2, BW, BH - 8);
-  centred(x, S('ui/lock'), col(0) + BW / 2, y2 + (BH - 8) / 2);
-  label(col(0) + BW / 2, y2 + BH - 4, 'Next bed', '25,000', 'q');
-  text(x, '+2 MORE BEDS LATER', col(1) + 2, y2 + 14, '8px Silk', 'L', 'left', 'k');
-  // Tide pool, locked: one tile
-  const tx = col(3);
-  nine(x, S('ui/sea'), tx - 4, y1 - 6, BW + 8, BH + 32);
-  text(x, 'TIDE POOL', tx + BW / 2, y1 - 2, '8px Silk', 'A', 'center', 't');
-  nine(x, S('ui/locked'), tx, y1 + 8, BW, BH - 8);
-  centred(x, S('ui/lock'), tx + BW / 2, y1 + 8 + (BH - 8) / 2);
-  text(x, 'FISHING 10', tx + BW / 2, y1 + BH + 6, '8px Silk', 'A', 'center', 't');
+  drawSprite(x, S('garden/seed'), mid(2) - 16, y1 + 4);
+  bar(col(2) + 7, y1 + BH - 9, BW - 14, 0.1);
+  label(mid(2), [['GARLIC', 'e'], ['54M', 'N']]);
+  // 4. Only the next bed to unlock, with "+2 more later" right under it
+  nine(x, S('ui/locked'), col(3), y1, BW, BH);
+  centred(x, S('ui/lock'), mid(3), y1 + BH / 2);
+  label(mid(3), [['NEXT BED', 'e'], ['25,000', 'q'], ['+2 MORE', 'N'], ['LATER', 'N']]);
+  // 5. Tide pool, locked: one tile
+  nine(x, S('ui/sea'), col(4), y1, BW, BH);
+  centred(x, S('ui/lock'), mid(4), y1 + BH / 2);
+  label(mid(4), [['TIDE POOL', 'A'], ['FISHING 10', 'A']]);
   return c;
 }
 
@@ -167,4 +184,6 @@ items.forEach((id, i) => {
 y += row1H;
 x.drawImage(card, 24, y);
 writeFileSync(out, c.toBuffer('image/png'));
+// The card alone (for testing in Discord)
+if (process.env.CARD_OUT) writeFileSync(process.env.CARD_OUT, card.toBuffer('image/png'));
 console.log('ok', W, H);

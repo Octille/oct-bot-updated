@@ -15,8 +15,8 @@ export function dropView(d: Prize & { _id: unknown; expiresAt: Date }): Payload 
   };
 }
 
-export function droppedView(d: Prize, userId: string): Payload {
-  return { embeds: [embed('success').setTitle(`${titleIcon('drop')} Grabbed`).setDescription(`${icon('success')} <@${userId}> grabbed ${prize(d)}.`)], components: [] };
+export function droppedView(d: Prize, userId: string, wish = false): Payload {
+  return { embeds: [embed('success').setTitle(`${titleIcon('drop')} Grabbed`).setDescription(`${icon('success')} <@${userId}> grabbed ${prize(d)}.${wish ? '\n⭐ **On their wishlist!**' : ''}`)], components: [] };
 }
 
 export function expiredDropView(d: Prize): Payload {
