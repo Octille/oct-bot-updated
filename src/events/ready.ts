@@ -1,5 +1,3 @@
-import { loadGardenArt } from '../lib/cards';
-import { crops } from '../content/garden';
 import { altThresholds } from '../services/antiAlt';
 import { antiAlt } from '../content/social';
 import { isTestBot } from '../config/env';
@@ -21,7 +19,6 @@ import { logError } from '../lib/logger';
 export async function onReady(client: Client<true>): Promise<void> {
   await loadIcons(client);
   // Garden card pictures (src/lib/cards.ts), so /garden draws instantly
-  await loadGardenArt(crops.map((c) => c.id));
   // Item emoji: uploads new/changed ones in the background (the first run takes a few minutes); standard emoji until then
   void syncItemArt(client);
   await initLavalink(client);

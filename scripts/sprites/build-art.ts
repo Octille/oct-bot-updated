@@ -1,6 +1,7 @@
 /**
  * The pixel art swap (docs/ART.md 6): renders every item, tool and pet from its sprite (assets/sprites/items)
  * to the same files the bot already uses, so nothing else changes:
+ *   assets/items/<id>.png              32×32, the sprite at 1× (the website scales it 2×/3× with image-rendering: pixelated)
  *   assets/items/<id>.emoji.png        128×128 (the 32 px sprite at 4×): uploaded as application emoji
  *   assets/items/<id>.card.png         256×256 (8×): the picture on catches, crates and /iteminfo
  *   assets/items/<id>.silhouette.png   256×256, book items: "not found yet"
@@ -38,6 +39,7 @@ for (const id of ids) {
   const base = baseOfShiny(id);
   const s = base ? shiny(need(base)) : need(id);
   const emoji = png(s, 4);
+  writeFileSync(join(outDir, `${id}.png`), png(s, 1));
   writeFileSync(join(outDir, `${id}.emoji.png`), emoji);
   writeFileSync(join(outDir, `${id}.card.png`), png(s, 8));
   if (isBookItem(id)) writeFileSync(join(outDir, `${id}.silhouette.png`), png(silhouette(s), 8));

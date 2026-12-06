@@ -6,7 +6,7 @@ import { useTestDatabase } from './helpers/db';
 import * as eco from '../src/services/economy';
 import { User } from '../src/models/User';
 import { crops, crops as all, gardenRules, getCrop, hybridOf, neighbours, seedId } from '../src/content/garden';
-import { gardenCard, loadGardenArt } from '../src/lib/cards';
+import { gardenCard } from '../src/lib/cards';
 import { bugs } from '../src/content/bugs';
 import { getItem } from '../src/content/items';
 import { livePages } from '../src/content/collection';
@@ -170,7 +170,6 @@ describe('garden card, hybrids, giants and the tide pool', () => {
   });
 
   it('the card renders every bed state, fast and under 1 MB', async () => {
-    await loadGardenArt(all.map((c) => c.id));
     const t = Date.now();
     const png = gardenCard({
       title: 'Your garden', status: '2 ready · next in 35m',

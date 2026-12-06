@@ -16,7 +16,7 @@ const DIR = join(__dirname, '..', 'assets', 'items');
 const tools = [...pickaxes, ...rods, ...weapons, ...shovels];
 
 describe('item art', () => {
-  it('every item and tool has its emoji, card picture and manifest entry (run scripts/icons/build-items.ts)', () => {
+  it('every item and tool has its emoji, card picture and manifest entry (run scripts/sprites/build-art.ts)', () => {
     const manifest = JSON.parse(readFileSync(join(DIR, 'manifest.json'), 'utf8')) as Record<string, string>;
     for (const { id } of [...items, ...tools]) {
       expect(manifest[id], id).toMatch(/^[0-9a-f]{6}$/);
@@ -63,7 +63,7 @@ describe('item art', () => {
     expect(list.files).toEqual([]);
     expect(list.attachments).toEqual([]);
     const about = render('help.about', ctx).embeds[0]!.toJSON().description!;
-    expect(about).toMatch(/game-icons\.net/);
+    expect(about).toMatch(/pixel art/);
     expect(about.length).toBeLessThan(4096);
   });
 });
