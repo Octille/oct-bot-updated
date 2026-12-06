@@ -1,6 +1,6 @@
 # OctBot Privacy Policy
 
-_Last updated: 5 December 2026_
+_Last updated: 6 December 2026_
 
 OctBot is a Discord bot run by Octille, one person, as a hobby project. This page explains what it stores and why. Its website, [octbot.xyz](https://octbot.xyz), has no ads or tracking; its only cookies keep you signed in to the dashboard. OctBot never sells your data. It only shares what a feature needs to work, as described below (for example, song searches go to music services, and text read aloud goes to an outside text-to-speech service).
 
@@ -10,6 +10,7 @@ OctBot only stores what it needs to run its features. All of it is tied to Disco
 
 **About you, once you use OctBot:**
 - Your **game profile**: coins, bank, items, levels and XP, quests, achievements, pets, businesses, cosmetics, cooldowns, stats, and when you were last active.
+- Your **reminder choices**: which reminder DMs you asked for, and the time zone you picked so they never come at night.
 - **Votes on top.gg:** when you vote for OctBot, top.gg tells OctBot your Discord ID (and nothing else). OctBot saves when you last voted, your vote streak, how many days you voted this month and your total votes, to give the vote rewards.
 - A **log of coin and item changes** (for example "+500 coins from /work"). It's used to fix bugs, undo exploits and keep the economy fair.
 - Your **level in each server** you chat in.
