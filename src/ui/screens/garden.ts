@@ -17,7 +17,7 @@ import type { ScreenModule } from './types';
 function view(ctx: ScreenCtx, tier?: number | 'tide'): Payload {
   const p = ctx.profile;
   if (unlockLevel(p) < gardenRules.level) {
-    return { embeds: [embed('economy').setTitle(`${titleIcon('shop')} Garden`).setDescription(`${icon('locked')} The garden opens at adventurer level ${gardenRules.level}.`)], components: [row(back(ctx, null))] };
+    return { embeds: [embed('economy').setTitle(`${titleIcon('garden')} Garden`).setDescription(`${icon('locked')} The garden opens at adventurer level ${gardenRules.level}.`)], components: [row(back(ctx, null))] };
   }
   const now = Date.now();
   const plots = plotsOf(p, now);
@@ -26,7 +26,7 @@ function view(ctx: ScreenCtx, tier?: number | 'tide'): Payload {
   const price = nextPlotPrice(p);
   // The garden card (src/lib/cards.ts): the picture is the garden
   const png = gardenCard(cardData(p, plots, tide, price, now));
-  const e = embed('economy').setTitle(`${titleIcon('shop')} Garden`).setDescription([
+  const e = embed('economy').setTitle(`${titleIcon('garden')} Garden`).setDescription([
     ctx.note,
     '-# Plant below (your seeds first; otherwise one is bought). Water once: −20% time. Crops next to the right partner can cross into secret hybrids; 1 in 200 grows giant.',
   ].filter((l) => l).join('\n')).setImage('attachment://garden.png').setFooter({ text: `Wallet ${coins(p.wallet)}` });
@@ -144,7 +144,7 @@ function cardData(p: ScreenCtx['profile'], plots: Plot[], tide: Plot[], price: n
   // Beds you don't have yet: the next one with its price, the rest just locked
   // Only the next bed to unlock (with its price); the rest are one "+N more beds later" line
   const remaining = gardenRules.startPlots + gardenRules.plotPrices.length - land.length;
-  if (remaining > 0 && price !== null) land.push({ state: 'locked', name: 'Next bed', sub: `₪${price.toLocaleString('en-US')}` });
+  if (remaining > 0 && price !== null) land.push({ state: 'locked', name: 'Next bed', sub: `${price.toLocaleString('en-US')} coins` });
   const readyN = [...plots, ...tide].filter((x) => x.state === 'ready').length;
   const next = [...plots, ...tide].filter((x) => x.state === 'growing').map((x) => x.readyAt!.getTime() - now).sort((a, b) => a - b)[0];
   const status = [readyN ? `${readyN} ready` : null, next !== undefined ? `next in ${timeLeft(next)}` : null].filter(Boolean).join(' · ') || 'Nothing growing';
@@ -154,6 +154,5 @@ function cardData(p: ScreenCtx['profile'], plots: Plot[], tide: Plot[], price: n
     land,
     tide: tide.length ? tide.map(bedOf) : null,
     tideLocked: `Unlocks at Fishing ${tideRules.fishingLevel}`,
-    moreLater: Math.max(0, remaining - 1),
   };
 }

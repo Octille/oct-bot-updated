@@ -1,3 +1,4 @@
+import { findTool } from '../../content/tools';
 import { chainDone } from '../../services/townsfolk';
 import { recipes, getRecipe, type Recipe, type RecipeKind } from '../../content/crafting';
 import { nextTool, type ToolSlot } from '../../content/tools';
@@ -36,14 +37,21 @@ const tabRow = (ctx: ScreenCtx, current: string) => row(
   ...TABS.map((t) => btn(ids.nav(ctx.owner, ctx.origin, `craft.${t.id}`), t.label, t.id === current ? MAIN : NAV)),
 );
 
+/** The recipe's result as its pixel emoji (tools and items; cosmetics have none). */
+function outputEmoji(r: Recipe): string {
+  if (r.kind === 'tool') return findTool(r.slot!, r.output)?.emoji ?? '';
+  if (r.kind === 'consumable') return getItem(r.output)?.emoji ?? '';
+  return '';
+}
+
 function list(ctx: ScreenCtx, tabId: string): Payload {
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0]!;
   const list = tabRecipes(ctx, tab.kind);
   const lines = list.map((r) => {
     const missing = needsOf(ctx.profile, r).filter((n) => n.have < n.need);
     const block = craftBlock(ctx.profile, r);
-    const status = block ? block : missing.length ? `missing ${missing.map((n) => `${num(n.need - n.have)} ${n.name}`).join(', ')}` : ctx.profile.wallet < r.coins ? 'not enough coins' : '**ready**';
-    return `${ready(ctx, r) ? icon('success') : '▫️'} **${outputName(r)}** · ${coins(r.coins)} · ${status}`;
+    const status = block ? block : missing.length ? `missing ${missing.map((n) => `${num(n.need - n.have)} ${getItem(n.id)?.emoji ?? ''} ${n.name}`).join(', ')}` : ctx.profile.wallet < r.coins ? 'not enough coins' : '**ready**';
+    return `${ready(ctx, r) ? icon('success') : '▫️'} ${outputEmoji(r)} **${outputName(r)}** · ${coins(r.coins)} · ${status}`;
   });
   const e = embed('economy').setTitle(`${titleIcon('shop')} Craft › ${tab.label}`).setDescription([
     ctx.note, ctx.note ? '' : null,
@@ -54,7 +62,7 @@ function list(ctx: ScreenCtx, tabId: string): Payload {
     '-# Materials drop from /fish, /mine, /hunt and /dig; higher areas drop finer grades. See them in /inventory → Crafting materials.',
   ].filter((l) => l !== null).join('\n')).setFooter({ text: `Wallet ${coins(ctx.profile.wallet)}` });
   const components = [tabRow(ctx, tab.id)];
-  if (list.length) components.push(select(ids.pick(ctx.owner, ctx.origin, `craft.r`), 'Pick a recipe to see it', list.map((r) => ({ label: outputName(r), value: `${r.id}.${tab.id}`, description: `${coins(r.coins).replace(/\*/g, '')} + materials`, emoji: r.kind === 'consumable' ? getItem(r.output)?.emoji : undefined }))));
+  if (list.length) components.push(select(ids.pick(ctx.owner, ctx.origin, `craft.r`), 'Pick a recipe to see it', list.map((r) => ({ label: outputName(r), value: `${r.id}.${tab.id}`, description: `${coins(r.coins).replace(/\*/g, '')} + materials`, emoji: outputEmoji(r) || undefined }))));
   return { embeds: [e], components };
 }
 
@@ -66,7 +74,7 @@ function recipeScreen(ctx: ScreenCtx, id: string, tabId: string): Payload {
   const path = `craft.r.${id}.${tabId}`;
   const lines = [
     ctx.note, ctx.note ? '' : null,
-    `**${outputName(r)}**`,
+    `${outputEmoji(r)} **${outputName(r)}**`,
     '',
     ...needs.map((n) => `${n.have >= n.need ? icon('success') : '✗'} ${getItem(n.id)?.emoji ?? ''} ${n.name} **${num(n.have)}/${num(n.need)}**`),
     `${ctx.profile.wallet >= r.coins ? icon('success') : '✗'} Coins **${coins(r.coins)}** (wallet ${coins(ctx.profile.wallet)})`,
