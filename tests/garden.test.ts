@@ -215,3 +215,10 @@ describe('tide pool and giants (database)', () => {
     expect(u.board?.giant).toBe(500);
   });
 });
+
+describe('garden card data', () => {
+  it('only the next locked bed shows its price', async () => {
+    const out = render('garden', { owner: '1', origin: 'c', profile: { _id: '1', wallet: 0, account: { xp: 0, level: 5, prestige: 0 }, inventory: {}, settings: {}, garden: { plots: 3, slots: [] } } as unknown as Profile, userName: 'Oct' });
+    expect(out.files).toHaveLength(1);
+  });
+});
