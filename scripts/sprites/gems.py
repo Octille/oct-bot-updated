@@ -130,14 +130,14 @@ def gem_azurite():
     for x, y, r in ((15, 18, 9.5), (22, 15, 5.5), (9, 22, 5), (19, 25, 5.5)): s.circ('c', x, y, r)
     # sharp crystal points growing out of the top of the chunk
     for i, (x, base, h) in enumerate(((12, 12, 7), (18, 11, 8.5), (23, 13, 5))):
-        s.poly(f'xl{i}', [(x - 3.4, base + 2), (x, base - h), (x, base + 2)]).ramp(f'xl{i}', 'a', 'a', 'a')
-        s.poly(f'xr{i}', [(x, base - h), (x + 3.4, base + 2), (x, base + 2)]).ramp(f'xr{i}', 'T', 'T', 'T')
-    s.ramp('c', 't', 'T', 'a').render()
-    for i, (x, base, h) in enumerate(((12, 12, 7), (18, 11, 8.5), (23, 13, 5))): s.put('A', [(x - 1, int(base - h + 2))])
-    s.on('c', 'A', [(9, 12), (10, 11), (11, 11), (20, 9), (21, 8), (8, 18), (14, 13)])
+        s.poly(f'xl{i}', [(x - 3.4, base + 2), (x, base - h), (x, base + 2)]).ramp(f'xl{i}', 'q', 'q', 'q')
+        s.poly(f'xr{i}', [(x, base - h), (x + 3.4, base + 2), (x, base + 2)]).ramp(f'xr{i}', 'P', 'P', 'P')
+    s.ramp('c', 'p', 'P', 'q').render()
+    for i, (x, base, h) in enumerate(((12, 12, 7), (18, 11, 8.5), (23, 13, 5))): s.put('Q', [(x - 1, int(base - h + 2))])
+    s.on('c', 'Q', [(9, 13), (10, 12), (8, 18)])
     for cx, cy in ((11, 15), (18, 20), (21, 12), (14, 24)):   # flat lit facets on each lump
-        s.on('c', 'a', [(cx, cy), (cx + 1, cy), (cx, cy + 1), (cx - 1, cy + 1)])
-        s.on('c', 't', [(cx + 2, cy + 2), (cx + 1, cy + 3)])
+        s.on('c', 'q', [(cx, cy), (cx + 1, cy), (cx, cy + 1), (cx - 1, cy + 1)])
+        s.on('c', 'p', [(cx + 2, cy + 2), (cx + 1, cy + 3)])
     return s.outline()
 
 @gem

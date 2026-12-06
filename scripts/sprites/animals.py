@@ -385,6 +385,22 @@ def dig_worm():
 @animal
 def dig_cap():
     s = Sprite()
+    # Top-down: 21 crimp teeth all round, a flat face, a ring, a little star logo
+    for i in range(21):
+        a = math.radians(i * 360 / 21)
+        s.circ('rim', 16 + 12.2 * math.cos(a), 16 + 12.2 * math.sin(a), 1.7)
+    s.circ('rim', 16, 16, 12).circ('face', 16, 16, 9)
+    s.ramp('rim', 'r', 'R', 'c').ramp('face', 'R', 'c', 'S').render()
+    for i in range(21):
+        a = math.radians(i * 360 / 21 + 8.5)
+        s.on('rim', 'r', [(int(16 + 11 * math.cos(a)), int(16 + 11 * math.sin(a)))])
+    s.on('face', 'r', [(x, y) for x, y in s.where('face') if 7.6 < math.dist((x + .5, y + .5), (16, 16)) <= 9])
+    s.on('face', 'Y', [(16, 12), (15, 14), (16, 14), (17, 14), (13, 15), (14, 15), (15, 15), (16, 15), (17, 15), (18, 15), (19, 15), (15, 16), (16, 16), (17, 16), (14, 17), (15, 18), (17, 18), (18, 17)])
+    s.on('face', 'e', [(11, 11), (12, 10)])
+    return s.outline()
+
+def dig_cap():
+    s = Sprite()
     # Tilted bottle cap: crimped skirt with folds, flat top, a little logo
     s.ell('skirt', 16, 18, 13, 9, -12)
     s.ell('top', 15.5, 15.5, 11, 6.5, -12)

@@ -41,6 +41,12 @@ def rubber_duck():
 
 @item
 def old_coin():
+    def anchor(s):
+        s.on('face', 'w', [(15, y) for y in range(10, 22)] + [(13, 11), (14, 11), (16, 11), (17, 11), (14, 9), (15, 9), (16, 9)]
+                         + [(11, 18), (11, 19), (12, 20), (13, 21), (14, 21), (16, 21), (17, 21), (18, 20), (19, 19), (19, 18)])
+    return coin(('R', 'c', 's'), ('r', 'R', 'R'), anchor)
+
+def old_coin():
     return coin(('W', 's', 'S'), ('w', 'W', 'W'), lambda s: s.on('face', 'w', [(13, 12), (14, 12), (15, 12), (13, 13), (13, 14), (14, 14), (15, 14), (15, 15), (15, 16), (13, 16), (14, 16), (17, 12), (18, 13), (18, 14), (17, 15), (18, 16)]))
 
 @item
@@ -392,20 +398,25 @@ def fos_amber():
     # A clear amber drop with a mosquito caught inside: long legs, wings, a thin body
     s.circ('amber', 16, 18, 11).poly('amber', [(9, 11), (23, 11), (16, 2)])
     s.ramp('amber', 'y', 'Y', 'S').render()
-    s.on('amber', 'w', [(12, 16), (13, 17), (14, 18), (15, 19), (16, 20), (17, 21)])           # body
-    s.on('amber', 'k', [(11, 15), (12, 15)])                                                    # head
-    s.on('amber', 'S', [(15, 15), (16, 14), (17, 14), (16, 16), (18, 16), (19, 17)])           # wings
-    s.on('amber', 'w', [(13, 20), (12, 22), (11, 24), (16, 22), (16, 24), (19, 21), (21, 23), (22, 25), (14, 14), (13, 12)])  # legs
+    s.on('amber', 'k', [(12, 16), (13, 17), (14, 18), (15, 19), (16, 20), (17, 21), (13, 16), (14, 17), (15, 18)])   # body
+    s.on('amber', 'k', [(11, 15), (12, 15), (11, 14)])                                          # head
+    s.on('amber', 'e', [(15, 15), (16, 14), (17, 14), (16, 16), (18, 16), (19, 17)])           # wings
+    s.on('amber', 'k', [(13, 20), (12, 22), (11, 24), (16, 22), (16, 24), (19, 21), (21, 23), (22, 25), (14, 14), (13, 12)])  # legs
     s.on('amber', 'e', [(10, 11), (10, 12), (11, 10)])
     return s.outline()
 
-def skeleton_bg(s):
-    s.ell('rock', 16, 16, 14.5, 13).ramp('rock', 'w', 'W', 'W')
+def skeleton_bg(s, kind='disc'):
+    if kind == 'slab':
+        s.poly('rock', [(2, 9), (27, 5), (29, 25), (5, 28)]).ramp('rock', 'n', 'N', 'N')
+    elif kind == 'oval':
+        s.ell('rock', 16, 16, 14.5, 10.5, -10).ramp('rock', 'W', 's', 's')
+    else:
+        s.ell('rock', 16, 16, 13.5, 13.5).ramp('rock', 't', 'T', 'T')
 
 @item
 def fos_archaeo():
     s = Sprite()
-    skeleton_bg(s)
+    skeleton_bg(s, 'oval')
     s.render()
     for a, b in (((8, 10), (20, 20)), ((20, 20), (28, 26)), ((14, 15), (6, 20)), ((14, 15), (4, 13)), ((16, 17), (24, 10))):
         s.stroke('bone', [a, b], 0.8)
@@ -416,10 +427,10 @@ def fos_archaeo():
 @item
 def fos_raptor():
     s = Sprite()
-    skeleton_bg(s)
+    skeleton_bg(s, 'slab')
     bone(s, 'bone', (8, 12), (20, 16), 1.2)
-    s.stroke('bone', [(20, 16), (28, 13)], 0.8)
-    s.ell('bone', 6, 10, 4, 2.6, -10)
+    s.stroke('bone', [(20, 16), (31, 12)], 0.8)          # the tail runs off the slab
+    s.ell('bone', 4, 9, 4, 2.6, -10)                     # and so does the head
     for x in (11, 14, 17): s.stroke('bone', [(x, 14), (x - 1, 20)], 0.6)
     s.stroke('bone', [(16, 18), (14, 26)], 0.9).stroke('bone', [(19, 18), (20, 26)], 0.9)
     s.ramp('bone', *BONE).render()
@@ -463,6 +474,18 @@ def fos_spearhead():
 @item
 def fos_bearskull():
     s = Sprite()
+    # Side view: domed skull, a big eye socket, a nose hole, a row of teeth with fangs
+    s.ell('skull', 13, 14, 11, 8.5).ell('snout', 24, 17, 6, 4.4).poly('jaw', [(6, 20), (26, 20), (24, 25), (8, 24)])
+    s.ramp('skull', *BONE).ramp('snout', *BONE).ramp('jaw', 's', 's', 'S').render()
+    s.clear(lambda x, y: math.dist((x, y), (16, 13)) < 3.2 or math.dist((x, y), (28, 15.5)) < 1.4)
+    s.g = [['.' if s.own[y][x] is None else s.g[y][x] for x in range(32)] for y in range(32)]
+    s.put('k', [(x, 20) for x in range(9, 27)])
+    s.put('e', [(x, 19) for x in range(10, 27, 2)] + [(x, 21) for x in range(10, 26, 2)] + [(24, 22), (25, 22), (11, 22)])
+    s.on('skull', 'W', [(6, 12), (7, 11), (8, 10)])
+    return s.outline()
+
+def fos_bearskull():
+    s = Sprite()
     s.ell('skull', 14, 14, 12, 9).ell('snout', 25, 17, 5, 4)
     s.ramp('skull', *BONE).ramp('snout', *BONE).render()
     s.clear(lambda x, y: math.dist((x, y), (17, 12)) < 2.6)
@@ -493,7 +516,7 @@ def fos_beetle():
 @item
 def fos_plesiosaur():
     s = Sprite()
-    skeleton_bg(s)
+    skeleton_bg(s, 'disc')
     s.stroke('bone', [(26, 20), (17, 18), (10, 12), (8, 5)], 1.0).circ('bone', 8, 4, 2)
     for x, y, a in ((14, 20, 30), (22, 22, -30), (13, 15, -30), (21, 15, 30)): s.ell('bone', x, y, 3.4, 1.2, a)
     for x in range(12, 26, 2): s.stroke('bone', [(x, 18), (x, 16)], 0.5)

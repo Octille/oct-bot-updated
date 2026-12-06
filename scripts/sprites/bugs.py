@@ -62,11 +62,13 @@ def bug_snail():
 @bug
 def bug_slug():
     s = Sprite()
-    s.stroke('body', [(4, 20), (10, 17), (18, 18), (28, 22)], 4.6, 2.2)
-    s.stroke('ten', [(6, 17), (4, 11)], 0.7).stroke('ten', [(8, 16), (9, 10)], 0.7)
-    s.ramp('body', 'y', 'Y', 'S').ramp('ten', 'y', 'y', 'Y').render()
-    s.on('body', 'y', [(x, y) for x, y in s.where('body') if (x + y) % 5 == 0])
-    s.put('k', [(4, 11), (9, 10)])
+    # Glossy brown-grey slug, two eye stalks with dark tips
+    s.stroke('body', [(5, 22), (11, 19), (19, 20), (28, 24)], 4.6, 2.0)
+    s.stroke('ten', [(6, 18), (4, 11)], 0.8).stroke('ten', [(9, 18), (10, 11)], 0.8)
+    s.ramp('body', 'w', 'W', 's').ramp('ten', 'w', 'W', 'W').render()
+    s.on('body', 'e', [(9, 18), (10, 17), (14, 17), (15, 17), (20, 18)])
+    s.on('body', 'n', [(x, y) for x, y in s.where('body') if y > 23])
+    s.put('k', [(4, 10), (10, 10)])
     return s.outline()
 
 @bug
@@ -193,23 +195,27 @@ def bug_centipede():
 @bug
 def bug_wasp():
     s = Sprite()
-    s.ell('wing', 12, 9, 5, 2.4, 35).ell('wing', 20, 9, 5, 2.4, -35).ramp('wing', 'Q', 'e', 'e')
-    s.ell('abd', 20, 20, 7.5, 4.6, 15).ell('th', 11, 17, 3.6, 3).circ('head', 6, 16, 3)
-    s.ramp('abd', 'y', 'Y', 'S').ramp('th', 'k', 'K', 'n').ramp('head', 'y', 'Y', 'Y').render()
-    for x0 in (17, 21, 25): s.on('abd', 'k', [(x0 + (y - 18) // 3, y) for y in range(15, 26)])
-    s.put('k', [(5, 15), (28, 23)])
+    # Slim and sharp: narrow wings, a pinched waist, a pointed yellow-and-black abdomen, no fuzz
+    s.ell('wing', 13, 10, 5.5, 1.8, 30).ell('wing', 17, 9, 5.5, 1.8, 50).ramp('wing', 'Q', 'e', 'e')
+    s.circ('head', 5, 12, 2.6).ell('th', 10, 13, 3, 2.4).stroke('waist', [(12.5, 14), (15, 15.5)], 0.6)
+    s.poly('abd', [(15, 15), (19, 12.5), (25, 15), (30, 21), (24, 20), (18, 19)])
+    s.ramp('head', 'y', 'Y', 'Y').ramp('th', 'k', 'K', 'n').ramp('waist', 'k', 'k', 'k').ramp('abd', 'y', 'Y', 'S').render()
+    for x0 in (18, 22, 26): s.on('abd', 'k', [(x, y) for x, y in s.where('abd') if x0 <= x <= x0 + 1])
+    s.stroke('leg', [(10, 15), (8, 20)], 0.5).stroke('leg', [(11, 15), (12, 21)], 0.5).ramp('leg', 'k', 'k', 'n').render()
+    s.put('k', [(4, 11)])
     return s.outline()
 
 @bug
 def bug_mantis():
     s = Sprite()
-    s.stroke('body', [(10, 28), (14, 20), (16, 12)], 1.6, 1.4)
-    s.stroke('arm', [(16, 13), (11, 11), (13, 16)], 1.2).stroke('arm', [(16, 13), (21, 10), (19, 15)], 1.2)
-    s.stroke('leg', [(13, 22), (7, 27)], 0.7).stroke('leg', [(13, 22), (20, 28)], 0.7).stroke('leg', [(12, 25), (16, 31)], 0.7)
-    s.poly('head', [(13, 5), (19, 5), (16, 10)])
-    s.ell('wing', 12, 23, 2.6, 6, 25)
-    s.ramp('body', 'G', 'l', 'L').ramp('arm', 'G', 'l', 'L').ramp('leg', 'G', 'G', 'l').ramp('head', 'G', 'l', 'L').ramp('wing', 'G', 'l', 'L').render()
-    s.put('k', [(14, 6), (18, 6)])
+    # Thick green body, big raised folded forelegs, a triangle head
+    s.stroke('body', [(10, 29), (14, 20), (16, 11)], 2.6, 2.0)
+    s.stroke('arm', [(16, 12), (9, 8), (8, 3), (12, 6)], 1.9, 1.4).stroke('arm', [(17, 12), (23, 8), (24, 3), (20, 6)], 1.9, 1.4)
+    s.stroke('leg', [(13, 22), (6, 27)], 0.9).stroke('leg', [(13, 22), (21, 28)], 0.9).stroke('leg', [(12, 25), (16, 31)], 0.9)
+    s.poly('head', [(12, 8), (20, 8), (16, 13)])
+    s.ell('wing', 12, 23, 3.4, 7, 22)
+    s.ramp('body', 'G', 'l', 'L').ramp('arm', 'G', 'l', 'L').ramp('leg', 'G', 'G', 'l').ramp('head', 'G', 'l', 'L').ramp('wing', 'g', 'G', 'l').render()
+    s.put('Y', [(13, 9), (19, 9)])
     return s.outline()
 
 @bug
@@ -219,11 +225,15 @@ def bug_scarab():
 
 @bug
 def bug_longhorn():
-    s = beetle(('K', 'n', 'N'), cy=20, rx=6.5, ry=9, antenna=False)
-    s.stroke('ant', [(14, 9), (7, 6), (3, 13), (2, 20)], 0.8).stroke('ant', [(18, 9), (25, 6), (29, 13), (30, 20)], 0.8).ramp('ant', 'N', 'N', 'Q')
-    s.render()
-    s.on('shell', 'Q', [(x, y) for x, y in s.where('shell') if (x * 3 + y * 5) % 9 == 0])
-    s.on('ant', 'k', [(x, y) for x, y in s.where('ant') if (x + y) % 4 == 0])
+    s = Sprite()
+    # A slim beetle with very long antennae sweeping back past its tail
+    s.stroke('ant', [(14, 7), (8, 4), (4, 12), (3, 24), (5, 31)], 0.7).stroke('ant', [(18, 7), (24, 4), (28, 12), (29, 24), (27, 31)], 0.7)
+    legs(s, cy=19, spread=7, w=0.7)
+    s.ell('shell', 16, 20, 5.5, 9).ell('thorax', 16, 10, 3.6, 2.8).circ('head', 16, 7, 2.4)
+    s.ramp('ant', 'N', 'N', 'Q').ramp('shell', 'K', 'n', 'N').ramp('thorax', 'K', 'n', 'N').ramp('head', 'K', 'n', 'N').render()
+    s.on('ant', 'K', [(x, y) for x, y in s.where('ant') if (x + y) % 4 == 0])
+    s.on('shell', 'k', [(16, y) for y in range(12, 29)])
+    s.on('shell', 'Q', [(13, 15), (19, 18), (13, 23), (18, 25)])
     return s.outline()
 
 @bug
