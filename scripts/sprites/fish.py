@@ -1,0 +1,392 @@
+"""The 36 fish (content/fishing.ts), drawn with px.py. Run: python3 scripts/sprites/fish.py"""
+import math, os, shutil, sys
+sys.path.insert(0, os.path.dirname(__file__))
+from px import Sprite, ROOT
+
+F = {}
+def fish(fn): F[fn.__name__] = fn; return fn
+
+def side(body=(14, 16, 11, 5.5), ramp=('n', 'N', 'e'), back=None, belly=None, tail='fork', fins=('n', 'N', 'N'),
+         dorsal=1.0, eye=(5, 14), mouth=True, ang=0):
+    """A side-view fish facing left. Returns the sprite before outline (add details, then outline)."""
+    cx, cy, rx, ry = body
+    s = Sprite()
+    tx = cx + rx - 1
+    if tail == 'fork':
+        s.poly('fin', [(tx - 1, cy - 1), (tx + 8, cy - ry - 2.5), (tx + 5.5, cy), (tx + 8, cy + ry + 2.5), (tx - 1, cy + 1)])
+    elif tail == 'crescent':
+        s.poly('fin', [(tx - 1, cy - 1), (tx + 5, cy - ry - 5), (tx + 6.5, cy - ry - 4.5), (tx + 3.5, cy), (tx + 6.5, cy + ry + 4.5), (tx + 5, cy + ry + 5), (tx - 1, cy + 1)])
+    elif tail == 'round':
+        s.ell('fin', tx + 3.5, cy, 4.2, ry * 0.9)
+    if dorsal:
+        s.poly('fin', [(cx - rx * 0.45, cy - ry + 1), (cx - rx * 0.1, cy - ry - 4 * dorsal), (cx + rx * 0.35, cy - ry + 0.5)])
+    s.poly('fin', [(cx - 2, cy + ry - 1), (cx + 1, cy + ry + 3), (cx + 3.5, cy + ry - 1)])
+    s.ell('body', cx, cy, rx, ry, ang)
+    s.ramp('fin', *fins).ramp('body', *ramp).render()
+    pts = s.where('body')
+    if back or belly:
+        for x, y in pts:
+            col = [yy for xx, yy in pts if xx == x]
+            t, b = min(col), max(col)
+            r = (y - t) / max(1, b - t)
+            if back and r < 0.33 and s.g[y][x] != ramp[2]: s.g[y][x] = back
+            if belly and r > 0.7: s.g[y][x] = belly
+    if eye:
+        ex, ey = eye
+        s.put('e', [(ex, ey)]); s.put('k', [(ex + 1, ey), (ex, ey + 1), (ex + 1, ey + 1)])
+    if mouth: s.on('body', 'k', [(int(cx - rx) + 1, int(cy) + 1)])
+    return s
+
+@fish
+def fish_salmon(): shutil.copy(os.path.join(ROOT, 'items', 'salmon.txt'), os.path.join(ROOT, 'items', 'fish_salmon.txt'))
+@fish
+def fish_koi(): shutil.copy(os.path.join(ROOT, 'items', 'koi.txt'), os.path.join(ROOT, 'items', 'fish_koi.txt'))
+
+@fish
+def fish_sardine():
+    s = side((15, 16, 12, 3.8), ('n', 'N', 'e'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.6, eye=(5, 15))
+    s.on('body', 'k', [(x, 15) for x in range(10, 22, 3)])
+    return s.outline()
+
+@fish
+def fish_perch():
+    s = side((14, 16, 10.5, 6), ('y', 'Y', 'S'), back='G', belly='S', fins=('R', 'c', 'c'), dorsal=1.3)
+    for x0 in (10, 14, 18, 22):
+        s.on('body', 'g', [(x0 + (1 if y > 16 else 0), y) for y in range(11, 20)])
+    return s.outline()
+
+@fish
+def fish_carp():
+    s = side((14, 16, 11, 6.5), ('w', 'W', 's'), belly='s', fins=('w', 'W', 'W'), tail='round', dorsal=1.1)
+    for x, y in s.where('body'):
+        if (x + 2 * y) % 5 == 0: s.g[y][x] = 'w'
+    s.outline().put('k', [(2, 18), (1, 19)])
+    return s
+
+@fish
+def fish_mackerel():
+    s = side((15, 16, 12.5, 4.5), ('t', 'T', 'a'), back='T', belly='e', fins=('n', 'N', 'N'), dorsal=0.7)
+    for x in range(8, 24):
+        s.on('body', 'k', [(x, 13 + (1 if (x // 2) % 2 else 0))])
+    return s.outline()
+
+@fish
+def fish_bass():
+    s = side((14, 16, 11, 6), ('G', 'l', 'L'), back='g', belly='L', fins=('g', 'G', 'G'), dorsal=1.2)
+    s.on('body', 'g', [(x, 16 + (x % 3 == 0)) for x in range(7, 24)])
+    s.on('body', 'k', [(3, 17), (4, 17), (4, 18)])
+    return s.outline()
+
+@fish
+def fish_trout():
+    s = side((15, 16, 12, 5), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.9)
+    s.on('body', 'c', [(x, y) for x in range(7, 25) for y in (16, 17)])
+    s.on('body', 'k', [(9, 13), (13, 12), (17, 13), (21, 12), (11, 19), (19, 19)])
+    return s.outline()
+
+@fish
+def fish_catfish():
+    s = side((15, 17, 12.5, 5), ('n', 'N', 'N'), back='K', belly='Q', fins=('n', 'n', 'N'), tail='round', dorsal=0.8, eye=(6, 15))
+    s.outline()
+    s.put('k', [(2, 18), (1, 19), (0, 20), (3, 19), (2, 20), (2, 21), (1, 15), (0, 14)])
+    return s
+
+@fish
+def fish_puffer():
+    s = Sprite()
+    s.ell('fin', 26, 16, 3, 3.6)
+    for a in range(0, 360, 36):   # spikes all round
+        r = math.radians(a + 10)
+        s.stroke(f'sp{a}', [(14 + 9 * math.cos(r), 16 + 9 * math.sin(r)), (14 + 12.5 * math.cos(r), 16 + 12.5 * math.sin(r))], 1.1, 0.5)
+        s.ramp(f'sp{a}', 'y', 'y', 'Y')
+    s.circ('body', 14, 16, 9.5)
+    s.ramp('fin', 'y', 'Y', 'Y').ramp('body', 'y', 'Y', 'S').render()
+    for x, y in s.where('body'):
+        if y > 19: s.g[y][x] = 'S'
+        elif (x * 7 + y * 3) % 11 == 0: s.g[y][x] = 'w'
+    s.put('e', [(8, 12)]); s.put('k', [(9, 12), (8, 13), (9, 13), (5, 17), (6, 17)])
+    return s.outline()
+
+@fish
+def fish_tuna():
+    s = side((14, 16, 12, 6), ('p', 'P', 'q'), back='p', belly='e', tail='crescent', fins=('y', 'Y', 'Y'), dorsal=1.0)
+    s.on('body', 'Y', [(x, 21) for x in range(18, 25, 2)] + [(x, 11) for x in range(18, 25, 2)])
+    s.on('body', 'N', [(x, 17) for x in range(6, 22)])
+    return s.outline()
+
+@fish
+def fish_swordfish():
+    s = side((17, 17, 10.5, 5), ('p', 'P', 'q'), back='p', belly='Q', tail='crescent', fins=('p', 'P', 'P'), dorsal=1.8, eye=(9, 15))
+    s.stroke('bill', [(7, 16.5), (0.5, 15.5)], 1.0, 0.6)
+    s.ramp('bill', 'n', 'N', 'N')
+    for x, y in s.where('bill'): s.g[y][x] = 'N'
+    return s.outline()
+
+def octopod(s, head, ramp, arms, r0=2.4):
+    for i, a in enumerate(arms): s.stroke(f'arm{i}', a, r0, 1.0); s.ramp(f'arm{i}', *ramp)
+    s.ell('head', *head); s.ramp('head', *ramp)
+
+@fish
+def fish_octopus():
+    s = Sprite()
+    octopod(s, (16, 11, 8, 7.5), ('r', 'R', 'c'), [
+        [(10, 15), (5, 20), (4, 26), (7, 28)], [(13, 17), (11, 24), (12, 30)], [(16, 18), (16, 25), (18, 30)],
+        [(19, 17), (21, 24), (24, 29)], [(22, 15), (27, 19), (28, 25), (26, 27)]])
+    s.render()
+    s.on('head', 'S', [(12, 6), (13, 6), (12, 7)])
+    s.put('e', [(13, 11), (19, 11)]); s.put('k', [(14, 11), (20, 11), (13, 12), (14, 12), (19, 12), (20, 12)])
+    for i in range(5): s.on(f'arm{i}', 'S', [(x, y) for x, y in s.where(f'arm{i}') if (x + y) % 5 == 0])
+    return s.outline()
+
+@fish
+def fish_shark():
+    s = side((14, 17, 12, 5.5), ('n', 'N', 'N'), back='n', belly='e', tail='crescent', fins=('n', 'n', 'N'), dorsal=2.0, eye=(6, 15))
+    s.on('body', 'k', [(9, 16), (10, 17), (11, 16), (10, 15)])
+    s.on('body', 'k', [(3, 19), (4, 19), (5, 19)])
+    return s.outline()
+
+@fish
+def fish_coelacanth():
+    s = side((14, 16, 11, 6), ('p', 'P', 'q'), back='p', belly='q', tail='round', fins=('p', 'P', 'P'), dorsal=1.1)
+    s.ell('lobe', 12, 24, 2, 3, 20).ell('lobe', 19, 24, 2, 3, -20).ramp('lobe', 'p', 'P', 'P')
+    s.render()
+    s.on('body', 'e', [(x, y) for x, y in s.where('body') if (x * 5 + y * 3) % 9 == 0])
+    s.put('e', [(5, 14)]); s.put('k', [(6, 14), (5, 15), (6, 15)])
+    return s.outline()
+
+@fish
+def fish_kraken():
+    s = Sprite()
+    octopod(s, (16, 9, 9, 7.5), ('p', 'P', 'q'), [
+        [(9, 12), (3, 16), (2, 24), (5, 30)], [(12, 15), (9, 22), (12, 30)], [(16, 16), (16, 24), (14, 31)],
+        [(20, 15), (24, 22), (21, 30)], [(23, 12), (29, 17), (30, 25), (27, 30)], [(8, 9), (2, 7), (1, 2)], [(24, 9), (30, 6), (31, 1)]], r0=2.6)
+    s.render()
+    for i in range(7): s.on(f'arm{i}', 'c', [(x, y) for x, y in s.where(f'arm{i}') if (x + 2 * y) % 6 == 0])
+    s.put('Y', [(12, 9), (13, 9), (19, 9), (20, 9)]); s.put('k', [(13, 10), (19, 10), (11, 7), (12, 8), (21, 7), (20, 8)])
+    return s.outline()
+
+@fish
+def fish_minnow():
+    s = side((15, 16, 9, 3), ('G', 'l', 'L'), back='G', belly='e', fins=('G', 'l', 'l'), dorsal=0.5, eye=(8, 15))
+    s.on('body', 'k', [(x, 16) for x in range(11, 22, 2)])
+    return s.outline()
+
+@fish
+def fish_crayfish():
+    s = Sprite()
+    # Side-on, facing left: segmented tail fanning right, big claws reaching forward
+    for i, x in enumerate(range(12, 25, 3)): s.ell(f'seg{i}', x, 18, 2.4, 3.6 - i * 0.3); s.ramp(f'seg{i}', 'r', 'R', 'c')
+    s.ell('tail', 28, 18, 2.4, 4.2).ramp('tail', 'r', 'R', 'c')
+    s.ell('head', 9, 17, 4.6, 4.2).ramp('head', 'r', 'R', 'c')
+    s.stroke('arm', [(7, 14), (4, 11)], 1.4).stroke('arm', [(7, 20), (5, 23)], 1.4).ramp('arm', 'r', 'R', 'R')
+    s.ell('claw', 4, 8.5, 4, 2.4, -15).ell('claw', 4.5, 25, 4, 2.4, 15).ramp('claw', 'r', 'R', 'c')
+    s.render()
+    s.put('k', [(1, 8), (2, 8), (1, 25), (2, 25)])          # claw pincers
+    s.put('e', [(8, 15)]); s.put('k', [(9, 15)])
+    s.outline()
+    s.put('k', [(x, 22 + (x % 2)) for x in range(11, 24, 3)] + [(5, 14), (3, 13), (1, 13)])
+    return s
+
+@fish
+def fish_eel():
+    s = Sprite()
+    s.stroke('body', [(4, 12), (11, 9), (17, 15), (23, 21), (29, 19)], 3.0, 1.2)
+    s.ramp('body', 'w', 'W', 's').render()
+    s.put('e', [(4, 11)]); s.put('k', [(5, 11), (2, 13)])
+    return s.outline()
+
+@fish
+def fish_pike():
+    s = side((16, 16, 13, 4.5), ('G', 'l', 'L'), back='g', belly='L', fins=('G', 'G', 'l'), dorsal=0.7, eye=(6, 14))
+    s.on('body', 'Y', [(x, y) for x, y in s.where('body') if (x * 3 + y * 5) % 7 == 0 and 13 < y < 19])
+    s.on('body', 'k', [(3, 17), (4, 17), (5, 17)])
+    return s.outline()
+
+@fish
+def fish_sturgeon():
+    s = side((16, 17, 13.5, 4.5), ('n', 'N', 'Q'), back='n', belly='Q', fins=('n', 'N', 'N'), dorsal=0.6, eye=(7, 15), tail='fork')
+    s.on('body', 'e', [(x, 14) for x in range(8, 26, 3)] + [(x, 19) for x in range(9, 26, 4)])
+    s.outline().put('k', [(4, 20), (4, 21), (6, 21), (6, 22)])
+    return s
+
+@fish
+def fish_clownfish():
+    s = side((14, 16, 10.5, 6.5), ('R', 'c', 'c'), fins=('R', 'c', 'c'), tail='round', dorsal=1.0)
+    for x0 in (9, 16, 22):
+        for y in range(9, 24):
+            s.on('body', 'e', [(x0, y), (x0 + 1, y)]); s.on('body', 'k', [(x0 - 1, y), (x0 + 2, y)])
+    s.put('e', [(5, 14)]); s.put('k', [(6, 14), (5, 15), (6, 15)])
+    return s.outline()
+
+@fish
+def fish_seahorse():
+    s = Sprite()
+    s.stroke('body', [(15, 8), (19, 14), (17, 21), (12, 25), (14, 29), (18, 28)], 3.4, 1.0)
+    s.ell('head', 14, 7, 4, 3.2, -20).stroke('head', [(11, 8), (5, 10)], 1.2, 1.0)
+    s.ell('fin', 22, 16, 2, 3.5)
+    s.ramp('body', 'y', 'Y', 'S').ramp('head', 'y', 'Y', 'S').ramp('fin', 'Y', 'S', 'S').render()
+    s.on('body', 'y', [(x, y) for x, y in s.where('body') if y % 3 == 0])
+    s.put('e', [(14, 6)]); s.put('k', [(15, 6)])
+    s.put('y', [(16, 3), (14, 3), (18, 4)])
+    return s.outline()
+
+@fish
+def fish_turtle():
+    s = Sprite()
+    s.ell('flip', 7, 10, 5, 2.4, -35).ell('flip', 25, 10, 5, 2.4, 35).ell('flip', 9, 24, 3.5, 2, 35).ell('flip', 23, 24, 3.5, 2, -35)
+    s.ell('head', 16, 5, 3.4, 3.6)
+    s.ell('shell', 16, 17, 9.5, 10)
+    s.ramp('flip', 'G', 'l', 'L').ramp('head', 'G', 'l', 'L').ramp('shell', 'w', 'W', 's').render()
+    s.on('shell', 'w', [(x, y) for x, y in s.where('shell') if abs(x - 16) + abs(y - 17) in (5, 6) or (abs(x - 16) < 1 and y in range(8, 27))])
+    s.put('k', [(15, 4), (17, 4)])
+    return s.outline()
+
+@fish
+def fish_lionfish():
+    s = side((15, 18, 9, 5.5), ('R', 'c', 'S'), fins=('R', 'c', 'S'), tail='round', dorsal=0)
+    for i, a in enumerate(range(-150, -30, 20)):
+        r = math.radians(a); s.stroke(f'sp{i}', [(15, 14), (15 + 13 * math.cos(r), 18 + 13 * math.sin(r))], 0.9, 0.6); s.ramp(f'sp{i}', 'R', 'c', 'c')
+    s.ell('pec', 13, 25, 6, 2.5, 20).ramp('pec', 'R', 'c', 'S')
+    s.render()
+    for x0 in range(8, 24, 3): s.on('body', 'S', [(x0, y) for y in range(12, 24)])
+    s.put('e', [(8, 16)]); s.put('k', [(9, 16), (8, 17), (9, 17)])
+    return s.outline()
+
+@fish
+def fish_manta():
+    s = Sprite()
+    s.poly('wing', [(16, 7), (31, 17), (16, 23), (1, 17)])
+    s.ell('horn', 12, 8, 1.5, 3, -20).ell('horn', 20, 8, 1.5, 3, 20)
+    s.stroke('tail', [(16, 22), (17, 27), (20, 31)], 0.9, 0.6)
+    s.ramp('wing', 't', 'T', 'a').ramp('horn', 't', 'T', 'T').ramp('tail', 't', 't', 'T').render()
+    s.on('wing', 'A', [(x, y) for x, y in s.where('wing') if y > 18 and abs(x - 16) < 8])
+    s.put('k', [(13, 11), (19, 11)])
+    return s.outline()
+
+@fish
+def fish_crab():
+    s = Sprite()
+    for i, (a, b) in enumerate((((9, 19), (3, 24)), ((10, 21), (5, 28)), ((23, 19), (29, 24)), ((22, 21), (27, 28)))):
+        s.stroke(f'leg{i}', [a, b], 1.2, 0.8); s.ramp(f'leg{i}', 'r', 'R', 'R')
+    s.stroke('arm', [(9, 15), (5, 10)], 1.6).stroke('arm', [(23, 15), (27, 10)], 1.6)
+    s.ell('claw', 5, 7, 4, 3, -20).ell('claw', 27, 7, 4, 3, 20)
+    s.ell('shell', 16, 18, 10, 6.5)
+    s.ramp('arm', 'r', 'R', 'R').ramp('claw', 'r', 'R', 'c').ramp('shell', 'r', 'R', 'c').render()
+    s.put('k', [(4, 5), (5, 5), (27, 5), (28, 5)])
+    s.put('e', [(13, 13), (19, 13)]); s.put('k', [(13, 12), (19, 12), (13, 11), (19, 11)])
+    return s.outline()
+
+@fish
+def fish_jellyfish():
+    s = Sprite()
+    for i, x0 in enumerate((9, 13, 17, 21)):
+        s.stroke(f't{i}', [(x0, 16), (x0 + (2 if i % 2 else -2), 23), (x0, 30)], 1.1, 0.7); s.ramp(f't{i}', 'q', 'Q', 'Q')
+    s.ell('bell', 15, 11, 11, 9).clear(lambda x, y: y > 15 and s.own[int(y)][int(x)] == 'bell')
+    s.ramp('bell', 'P', 'q', 'Q').render()
+    s.on('bell', 'e', [(9, 6), (10, 5), (8, 7)])
+    s.on('bell', 'P', [(x, 14) for x in range(5, 26, 2)])
+    return s.outline()
+
+@fish
+def fish_hammerhead():
+    s = side((16, 18, 10.5, 4.5), ('n', 'N', 'N'), back='n', belly='e', tail='crescent', fins=('n', 'n', 'N'), dorsal=1.9, eye=None, mouth=False)
+    s.ell('hammer', 6, 17, 2.4, 6.5).ramp('hammer', 'n', 'N', 'N')
+    s.render()
+    for x, y in s.where('body'):
+        col = [yy for xx, yy in s.where('body') if xx == x]
+        if y > (min(col) + max(col)) / 2 + 1: s.g[y][x] = 'e'
+    s.put('k', [(6, 11), (6, 23)])
+    return s.outline()
+
+@fish
+def fish_whale():
+    s = Sprite()
+    s.poly('tail', [(24, 18), (31, 10), (29, 18), (31, 26)])
+    s.poly('body', [(2, 10), (16, 9), (25, 15), (26, 19), (16, 24), (2, 23)])
+    s.ell('body', 4, 16.5, 3, 6.5)
+    s.ramp('tail', 'n', 'N', 'N').ramp('body', 'n', 'N', 'Q').render()
+    s.on('body', 'Q', [(x, y) for x, y in s.where('body') if y > 21])
+    s.put('k', [(10, 15), (x for x in [])] if False else [(10, 15)])
+    s.put('k', [(3, 20), (4, 20), (5, 21), (6, 21), (7, 21)])
+    s.outline()
+    s.put('A', [(14, 6), (13, 4), (15, 4), (12, 2), (16, 2)])  # spout
+    return s
+
+@fish
+def fish_nautilus():
+    s = Sprite()
+    for i in range(5): s.stroke(f'arm{i}', [(8, 18), (3 + i * 0.5, 20 + i * 2), (2, 22 + i * 2)], 1.0, 0.7); s.ramp(f'arm{i}', 'w', 'W', 's')
+    s.circ('shell', 17, 16, 11.5)
+    s.ramp('shell', 'w', 'S', 'e').render()
+    for k in range(0, 380, 3):  # spiral and stripes
+        t = math.radians(k); r = 2 + k / 45
+        x, y = int(17 + r * math.cos(t)), int(16 + r * math.sin(t))
+        s.on('shell', 'W', [(x, y)])
+    for a in range(200, 340, 22):
+        t = math.radians(a); s.on('shell', 'R', [(int(17 + 9 * math.cos(t)), int(16 + 9 * math.sin(t))), (int(17 + 10 * math.cos(t)), int(16 + 10 * math.sin(t)))])
+    s.put('k', [(8, 15)])
+    return s.outline()
+
+@fish
+def fish_gulper():
+    s = Sprite()
+    s.stroke('tail', [(17, 16), (24, 20), (28, 15), (30, 9)], 1.8, 0.6)
+    s.ell('jaw', 9, 16, 8, 7.5)
+    s.ramp('tail', 'k', 'K', 'n').ramp('jaw', 'k', 'K', 'n').render()
+    s.on('jaw', 'r', [(x, y) for x, y in s.where('jaw') if 4 < x < 13 and 14 < y < 21])
+    s.on('jaw', 'e', [(x, 14) for x in range(5, 13, 2)] + [(x, 21) for x in range(5, 13, 2)])
+    s.put('Y', [(12, 11)])
+    s.outline()
+    s.put('a', [(30, 8), (31, 7), (29, 7)])
+    return s
+
+@fish
+def fish_vampsquid():
+    s = Sprite()
+    s.poly('web', [(8, 16), (24, 16), (29, 27), (16, 30), (3, 27)])
+    s.ell('mantle', 16, 11, 7, 8)
+    s.ell('fin', 9, 6, 3, 1.6, -35).ell('fin', 23, 6, 3, 1.6, 35)
+    s.ramp('web', 'r', 'r', 'R').ramp('mantle', 'r', 'R', 'c').ramp('fin', 'r', 'R', 'R').render()
+    s.on('web', 'k', [(x, 28) for x in range(5, 28, 4)])
+    s.put('a', [(13, 12), (19, 12)]); s.put('A', [(13, 11), (19, 11)])
+    return s.outline()
+
+@fish
+def fish_serpent():
+    s = Sprite()
+    s.stroke('body', [(26, 6), (20, 3), (12, 7), (9, 15), (17, 19), (25, 22), (21, 29), (11, 28)], 3.0, 1.4)
+    s.ell('head', 26, 7.5, 4, 3, 10)
+    s.ramp('body', 'T', 'a', 'A').ramp('head', 'T', 'a', 'A').render()
+    s.on('body', 'Y', [(x, y) for x, y in s.where('body') if (x + y) % 7 == 0])
+    s.put('Y', [(27, 6)]); s.put('k', [(28, 6), (29, 9), (30, 9)])
+    return s.outline()
+
+@fish
+def fish_seadragon():
+    s = Sprite()
+    s.stroke('body', [(6, 9), (14, 13), (19, 19), (17, 25), (22, 28)], 2.0, 0.8)
+    s.stroke('body', [(6, 9), (1, 10)], 0.9)
+    for i, (x, y, a) in enumerate(((12, 9, -40), (16, 11, 30), (21, 16, 40), (14, 18, -30), (20, 22, 45), (13, 24, -40), (24, 25, 30))):
+        s.ell(f'leaf{i}', x, y, 3.2, 1.4, a); s.ramp(f'leaf{i}', 'G', 'l', 'L')
+    s.ramp('body', 'y', 'Y', 'S').render()
+    s.put('k', [(6, 8)])
+    return s.outline()
+
+@fish
+def fish_leviathan():
+    s = Sprite()
+    s.stroke('body', [(31, 28), (24, 24), (20, 14), (14, 8)], 5.0, 4.0)
+    s.ell('head', 10, 9, 8, 6, -15)
+    s.ramp('body', 't', 'T', 'a').ramp('head', 't', 'T', 'a').render()
+    s.on('head', 'k', [(x, 12) for x in range(3, 12)] + [(4, 13), (6, 13), (8, 13)])
+    s.on('head', 'e', [(5, 11), (7, 11), (9, 11)])
+    s.put('Y', [(10, 6), (11, 6)]); s.put('R', [(11, 7)])
+    s.outline()
+    for x, y in ((14, 2), (19, 6), (24, 12), (27, 18)): s.put('A', [(x, y), (x + 1, y - 1)])
+    return s
+
+if __name__ == '__main__':
+    for name, fn in F.items():
+        s = fn()
+        if s: s.save('items', name)
+    print('ok', len(F))
