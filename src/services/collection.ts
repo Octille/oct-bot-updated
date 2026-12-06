@@ -59,6 +59,7 @@ export function findLine(before: BookSource, itemId: string, userId: string, gui
   const shiny = base !== itemId;
   if (shiny) noteUse('book.shiny', { userId, guildId });
   const isNew = !(before.book?.found ?? []).includes(base);
+  if (isNew && ((before.book as { wish?: string[] } | undefined)?.wish ?? []).includes(base)) noteUse('wishlist.hit', { userId, guildId });
   const page = livePages().find((pg) => pg.items.includes(base))!;
   const after = { book: { ...before.book, found: [...(before.book?.found ?? []), base] } };
   const { found, total } = pageProgress(after, page);
@@ -67,6 +68,8 @@ export function findLine(before: BookSource, itemId: string, userId: string, gui
     isNew ? `📖 **New in your book!** ${page.title} ${found}/${total}` : null,
     // Lore (content/lore.ts) for rare-or-better finds, the first time
     isNew && loreOf(base) ? `-# *${loreOf(base)}*` : null,
+    // Book wishlist (services/wishlist.ts): a hit on the find itself
+    isNew && ((before.book as { wish?: string[] } | undefined)?.wish ?? []).includes(base) ? '⭐ **On your wishlist!**' : null,
   ].filter(Boolean);
   return parts.length ? parts.join('\n') : null;
 }

@@ -9,6 +9,7 @@ import { coins, num, timeLeft } from '../../lib/format';
 import { icon, titleIcon } from '../../lib/icons';
 import { buyPlot, harvestAll, nextPlotPrice, plant, plotsOf, setGardenPing, waterAll } from '../../services/garden';
 import { unlockLevel } from '../../services/progression';
+import { wishHits } from '../../services/wishlist';
 import { back, btn, ids, MAIN, NAV, row, select, type Payload, type ScreenCtx } from '../kit';
 import type { ScreenModule } from './types';
 
@@ -91,6 +92,7 @@ export const gardenScreen: ScreenModule = {
           return { path: 'garden', note: [
             `${icon('success')} Harvested ${h.plots} bed${h.plots === 1 ? '' : 's'}: ${got}${h.coins ? ` · **+${coins(h.coins)}**` : ''}`,
             ...h.hybrids.map((id) => `🧬 **A hybrid!** Your crops crossed into a **${itemLabel(id)}**. It's in your book now.`),
+            ...wishHits(ctx.profile, Object.keys(h.items)).map((id) => `⭐ **On your wishlist!** ${itemLabel(id)}`),
             ...h.giants.map((g) => `🏆 **A giant ${getItem(g.crop)?.name}: ${g.kg.toLocaleString('en-US')} kg!** It paid double${g.best ? ', and it\'s your biggest yet (/leaderboard board:Biggest giant)' : ''}.`),
             h.shinies.length ? `✨ **Shiny!** ${h.shinies.map((id) => getItem(id)?.name).join(', ')}` : null,
             h.bugs.length ? `🐞 A bug was hiding in the leaves: ${h.bugs.map((id) => itemLabel(id)).join(', ')}` : null,

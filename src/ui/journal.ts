@@ -1,19 +1,17 @@
 import type { ButtonBuilder } from 'discord.js';
-import { getItem } from '../content/items';
 import { isWinter } from '../content/winter';
 import { CHAIN_DONE, npcs } from '../content/townsfolk';
 import { expeditionState } from '../services/expeditions';
 import { plotsOf } from '../services/garden';
 import { questDone, questSet } from '../services/quests';
 import { chainOf } from '../services/townsfolk';
-import { wishInReach, whereText } from '../services/wishlist';
 import { makeId } from '../lib/customId';
 import { btn, fit, NAV, MAIN, type ScreenCtx } from './kit';
 
 /**
  * The journal (RPG Phase 1): /menu's "Today" list. Each goal is one line and, for the first five, one
  * button: someone with a word for you, quests to claim, ready crops, the pet back, this week's raid, the
- * winter event, the next townsfolk step, wishlist items in reach. Taps are counted (journal.tap.<goal>).
+ * winter event, the next townsfolk step (the wishlist has its own section). Taps are counted (journal.tap.<goal>).
  */
 export interface Goal {
   id: string;
@@ -60,9 +58,6 @@ export function journalGoals(ctx: ScreenCtx, now = new Date()): Goal[] {
   const unmet = npcs.filter((n) => n.id !== 'oct' && chainOf(p, n.id).step === 0);
   if (unmet.length && chainOf(p, 'oct').step >= CHAIN_DONE) {
     goals.push({ id: 'meet', line: `${unmet.map((n) => n.name).join(', ')} ${unmet.length === 1 ? 'wants' : 'want'} to meet you`, button: btn(nav('meet', 'adv'), 'Townsfolk', NAV) });
-  }
-  for (const id of wishInReach(p).slice(0, 2)) {
-    goals.push({ id: 'wish', line: `Wishlist: **${getItem(id)?.name ?? id}** turns up in ${whereText(id, true)}`, button: null });
   }
   // Finished chains: their shortcut (go to the activity)
   for (const n of npcs) {

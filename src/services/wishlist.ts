@@ -10,11 +10,12 @@ import { UserError } from '../lib/errors';
 import { User } from '../models/User';
 import { noteUse } from './commandStats';
 import { getProfile, type Profile } from './economy';
+import { getRotation } from './shop';
 
 /**
- * Book wishlist (RPG Phase 1): mark up to 5 book items you haven't found. A result in an area where one
- * can turn up says so, and the journal shows where each one lives. Wishlist DMs (the item turning up in
- * the shop or a drop) wait for the privacy policy line (docs/RPG-PHASE1.md), so there are none yet.
+ * Book wishlist (RPG Phase 1): mark up to 5 book items you haven't found. Finding one says so on the
+ * find itself ("On your wishlist!"), and the journal's Wishlist section shows where each one turns up and
+ * whether the merchant (today's shop rotation) has it. No DMs (owner's decision, 2026-12-06).
  */
 export const MAX_WISH = 5;
 
@@ -51,19 +52,30 @@ export function wishHere(p: Pick<Profile, 'book'>, skill: string, tier: number):
   });
 }
 
-/** The line under an activity result when a wishlist item can turn up here. */
-export function wishNote(p: Pick<Profile, 'book' | 'areas'>, activity: string): string | null {
-  if (!(activity in areas)) return null;
-  const tier = Math.min(5, Math.max(1, (p.areas as Record<string, number> | undefined)?.[activity] ?? 1));
-  const here = wishHere(p, activity, tier);
-  return here.length ? `-# ⭐ On your wishlist, and it can turn up here: ${here.map((id) => `**${getItem(id)?.name ?? id}**`).join(', ')}` : null;
-}
-
 /** Wishlist items whose area you can reach now (the journal's "in reach" goal). */
 export function wishInReach(p: Profile): string[] {
   return wishlistOf(p).filter((id) => {
     const w = whereFound(id);
     return w && !areaLock(p, w.skill, w.tier);
+  });
+}
+
+/** Which of these items (just got) are on the wishlist and not found before. */
+export function wishHits(before: Pick<Profile, 'book'>, itemIds: string[]): string[] {
+  const list = wishlistOf(before);
+  return [...new Set(itemIds.map((id) => id.replace(/_s$/, '')))].filter((id) => list.includes(id));
+}
+
+/**
+ * The journal's Wishlist section: each item, where it turns up (and whether you can get there yet), and
+ * whether the merchant (today's shop rotation) has it. Plain text (menu screens use no decorative emoji).
+ */
+export function wishlistLines(p: Profile, now = new Date()): string[] {
+  const stock = new Set(getRotation(now).stock.map((s) => s.id));
+  return wishlistOf(p).map((id) => {
+    const w = whereFound(id);
+    const where = w ? `${whereText(id, true)}${areaLock(p, w.skill, w.tier) ? ` · locked: ${areaLock(p, w.skill, w.tier)}` : ''}` : whereText(id, true);
+    return `**${getItem(id)?.name ?? id}** · ${stock.has(id) ? '**in the shop today** · ' : ''}${where}`;
   });
 }
 

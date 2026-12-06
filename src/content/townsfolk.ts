@@ -2,9 +2,9 @@ import type { SkillId } from './skills';
 
 /**
  * RPG Phase 1 (docs/RPG-PHASE1.md): the townsfolk of Oct's Island. Each has a 5-step chain; a step is
- * claimed by talking to them in /adventure (private), which pays it and starts the next one. Dialogue is
+ * claimed by talking to them in the journal (/menu › Quests & townsfolk › Townsfolk; private), which pays it and starts the next one. Dialogue is
  * as approved on 2026-12-06. Oct's chain is the prologue: steps 1–4 are getting started
- * (content/starter.ts, paid there), step 5 is opening /map.
+ * (content/starter.ts, paid there), step 5 is opening the map.
  *
  * Rewards are XP only (skill XP and adventurer XP), plus a craft-only cosmetic recipe and a title at the
  * end of each chain: no coins (BALANCE.md).
@@ -83,7 +83,7 @@ export const npcs: readonly Npc[] = [
       { task: 'Buy something in /shop', counter: 'stats.bought', target: 1, xp: 0,
         start: "Market day! Spend a few shells in `/shop`. A good tool, a snack, I won't judge.",
         done: "Spending like a local already. I'm so proud I could ink." },
-      { task: 'Open /map', counter: 'stats.mapOpened', target: 1, xp: 0,
+      { task: 'Open the island map', counter: 'stats.mapOpened', target: 1, xp: 0,
         start: 'Here\'s the whole island. The fog clears as your skills grow. Marlo, Grit, Wren and Sable want to meet you.',
         done: "That's everyone! The island's yours now. I'll be around, probably under something." },
     ],

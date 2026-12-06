@@ -7,8 +7,6 @@ import { btn, ids, MAIN, NAV, row, type Row } from './kit';
 import { timeLeft } from '../lib/format';
 import { achievementText, checkAchievements } from '../services/achievements';
 import { voiceNote } from '../services/townsfolk';
-import { wishNote } from '../services/wishlist';
-import { noteUse } from '../services/commandStats';
 
 export interface AfterAction {
   /** [Menu] [next ready activity] [this activity again]. */
@@ -29,10 +27,8 @@ export async function afterAction(userId: string, current: ActivityId): Promise<
   }
   const unlocked = achievementText(await checkAchievements(userId, profile));
   if (unlocked) note = [note, unlocked].filter(Boolean).join('\n');
-  // Story voice (content/townsfolk.ts): the area's townsperson has a word, and wishlist items found here
-  const wish = wishNote(profile, current);
-  if (wish) noteUse('wishlist.here', { userId });
-  const voice = [voiceNote(profile, current), wish].filter(Boolean).join('\n');
+  // Story voice (content/townsfolk.ts): a line from the area's townsperson
+  const voice = voiceNote(profile, current);
   if (voice) note = [note, voice].filter(Boolean).join('\n');
 
   const now = new Date();

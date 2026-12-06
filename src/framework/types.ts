@@ -25,6 +25,8 @@ export interface SlashCommand {
   defer?: 'public' | 'ephemeral' | false;
   guildOnly?: boolean;
   ownerOnly?: boolean;
+  /** Not registered with Discord or listed in /help; buttons can still open it (placeholders until they're real). */
+  hidden?: boolean;
   /** Refuse while the user is in jail. */
   blockedInJail?: boolean;
   /** Persistent cooldown, claimed before running and refunded if the command throws. */

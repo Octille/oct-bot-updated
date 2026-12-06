@@ -15,7 +15,10 @@ import { getItem } from '../src/content/items';
 import { isHybrid } from '../src/content/garden';
 import { lore } from '../src/content/lore';
 import { chainOf, claimStep, counterOf, meet, noteMapOpened, voiceNote } from '../src/services/townsfolk';
-import { addWish, MAX_WISH, whereFound, wishHere, wishlistOf } from '../src/services/wishlist';
+import { addWish, MAX_WISH, whereFound, wishHere, wishHits, wishlistLines, wishlistOf } from '../src/services/wishlist';
+import { findLine } from '../src/services/collection';
+import { getRotation } from '../src/services/shop';
+import { commands } from '../src/commands';
 import { craftBlock } from '../src/services/crafting';
 import { journalGoals } from '../src/ui/journal';
 import { render } from '../src/ui/screens';
@@ -70,6 +73,28 @@ describe('townsfolk content', () => {
     const p = { book: { found: [], wish: ['fish_salmon', 'fish_eel'] } } as unknown as Profile;
     expect(wishHere(p, 'fish', 3)).toEqual(['fish_salmon']);
     expect(wishHere(p, 'fish', 2)).toEqual(['fish_salmon', 'fish_eel']);
+  });
+});
+
+describe('placeholders and the wishlist', () => {
+  it('/map and /adventure are hidden from Discord and /help, but buttons can still open them', () => {
+    expect(commands.filter((c) => c.hidden).map((c) => c.data.name).sort()).toEqual(['adventure', 'map']);
+    const help = render('help.economy', { owner: ID(9), origin: 'c', profile: { _id: ID(9), wallet: 0, bank: 0 } as unknown as Profile, userName: 'Oct' });
+    const text = JSON.stringify(help.embeds.map((e) => e.toJSON()));
+    expect(text).not.toMatch(/\/map\b|\/adventure\b/);
+  });
+
+  it('a wishlist item says so on the find itself; the journal section shows where, and the merchant', () => {
+    const before = { _id: ID(9), book: { found: [], wish: ['gem_octite', 'fish_eel'] } } as unknown as Profile;
+    expect(findLine(before, 'gem_octite', ID(9))).toMatch(/On your wishlist!/);
+    expect(findLine(before, 'gem_ruby', ID(9)) ?? '').not.toMatch(/wishlist/);
+    expect(wishHits(before, ['fish_eel', 'mat_ore_common'])).toEqual(['fish_eel']);
+    // A day when the merchant stocks Octite
+    let day = new Date(Date.UTC(2026, 11, 1));
+    while (!getRotation(day).stock.some((x) => x.id === 'gem_octite')) day = new Date(day.getTime() + 86_400_000);
+    const lines = wishlistLines(before, day);
+    expect(lines[0]).toMatch(/\*\*Octite\*\* · \*\*in the shop today\*\*/);
+    expect(lines[1]).toMatch(/River \(Fishing\) · locked: /);
   });
 });
 

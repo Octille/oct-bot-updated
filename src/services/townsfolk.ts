@@ -185,7 +185,7 @@ export function voiceNote(p: Partial<Src> & Pick<Profile, 'areas'>, activity: st
   const id = voiceOf[activity];
   if (!id) return null;
   const npc = getNpc(id)!;
-  if (chainOf(p, id).claimable) return `-# ${npc.emoji} **${npc.name} wants a word.** Talk to them in /adventure.`;
+  if (chainOf(p, id).claimable) return `-# ${npc.emoji} **${npc.name} wants a word.** Talk to them from your /menu.`;
   const tier = activity === 'crime' ? null : Math.min(5, Math.max(1, (p.areas as Record<string, number> | undefined)?.[activity] ?? 1));
   const line = voiceLine(tier ? `${activity}_${tier}` : activity, now);
   return line ? `-# ${npc.emoji} ${npc.name}: “${line}”` : null;

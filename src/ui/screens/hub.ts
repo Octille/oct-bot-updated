@@ -17,6 +17,7 @@ import { unlockLevel, unlocksBetween } from '../../services/progression';
 import type { ScreenModule } from './types';
 import { voteButton } from '../vote';
 import { journalGoals } from '../journal';
+import { wishlistLines } from '../../services/wishlist';
 import { levelFromXp, prestigeIncomeBonus } from '../../content/levels';
 
 /** Seconds since epoch in base 36, stamped on hub activity buttons to detect stale hubs. */
@@ -100,6 +101,8 @@ export const hub: ScreenModule = {
     const goals = journalGoals(ctx, now);
     const goalLines = goals.filter((g) => g.line).map((g) => g.line);
     if (goalLines.length) e.addFields({ name: 'Today', value: goalLines.slice(0, 8).join('\n') + (goalLines.length > 8 ? `\n-# …and ${goalLines.length - 8} more` : '') });
+    const wish = wishlistLines(p, now);
+    if (wish.length) e.addFields({ name: 'Wishlist', value: wish.join('\n') });
 
     const statuses = activities.map((a) => ({ a, s: statusOf(a.id, p, now) }));
     const ready = statuses.filter((x) => x.s.state === 'ready').map((x) => x.a.id);

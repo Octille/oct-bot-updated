@@ -36,7 +36,7 @@ export function craftBlock(p: Profile, r: Recipe): string | null {
     if (next?.id !== r.output) return `Craft or buy the ${next?.name ?? 'tier below'} first.`;
     if (unlockLevel(p) < next.level) return `Needs adventurer level ${next.level}.`;
   }
-  if (r.learnedFrom && !chainDone(p, r.learnedFrom)) return `Learn it from ${getNpc(r.learnedFrom)?.name ?? 'the townsfolk'} first (/adventure).`;
+  if (r.learnedFrom && !chainDone(p, r.learnedFrom)) return `Learn it from ${getNpc(r.learnedFrom)?.name ?? 'the townsfolk'} first (/menu › Quests & townsfolk).`;
   if (r.kind === 'cosmetic' && ((p.cosmetics?.owned ?? []) as string[]).includes(r.output)) return 'You already have it.';
   return null;
 }

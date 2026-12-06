@@ -13,7 +13,7 @@ import { commands } from './commands';
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const mode = args.includes('--global') ? 'global' : 'guild';
-  const body = commands.map((c) => c.data.toJSON());
+  const body = commands.filter((c) => !c.hidden).map((c) => c.data.toJSON());
   const rest = new REST().setToken(env.DISCORD_TOKEN);
 
   if (mode === 'guild') {
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
       'Use `npm run deploy:guild` instead, or `npm run deploy:global -- --force` if you really mean it.',
     );
   }
-  const global = commands.filter((c) => !c.ownerOnly).map((c) => c.data.toJSON());
+  const global = commands.filter((c) => !c.ownerOnly && !c.hidden).map((c) => c.data.toJSON());
   const owner = commands.filter((c) => c.ownerOnly).map((c) => c.data.toJSON());
   await rest.put(Routes.applicationCommands(env.CLIENT_ID), { body: global });
   console.log(`✅ Deployed ${global.length} command(s) globally (may take up to an hour to show everywhere)`);

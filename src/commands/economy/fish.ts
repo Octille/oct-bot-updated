@@ -12,6 +12,7 @@ import { embed } from '../../lib/embeds';
 import { coins, num } from '../../lib/format';
 import { collect } from '../../lib/collect';
 import { button, levelUpText, rows } from '../../lib/ui';
+import { wishHits } from '../../services/wishlist';
 import { logError } from '../../lib/logger';
 import { UserError } from '../../lib/errors';
 import { cooldowns } from '../../content/earning';
@@ -106,6 +107,8 @@ export default defineCommand({
           `${icon('success')} Caught a **${itemLabel(got)}** · ${num(catchRoll.kg)} kg · ${icon(fish.rarity)} ${info.label}`,
           // Only the shiny note here: the fishdex line below says when it's new
           findLine({ ...profile, book: { ...profile.book, found: [...(profile.book?.found ?? []), fish.id] } }, got, userId, interaction.guildId),
+          // Book wishlist (services/wishlist.ts)
+          wishHits(profile, [got]).length ? '⭐ **On your wishlist!**' : null,
           `Reeled in ${((reactionMs ?? 0) / 1000).toFixed(2)}s after the bite.`,
           bonus > 0 ? `Fresh-catch bonus **+${coins(bonus)}** (size + rod). It sells for ${coins(fishValue[fish.rarity])} more later.` : `Sells for ${coins(fishValue[fish.rarity])}.`,
           isNew ? `📖 **New in your book!** Fish ${speciesCaught}/${fishSpecies.length}` : null,
