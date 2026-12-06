@@ -48,6 +48,10 @@ export interface Run {
   deadline: number;
   ended: 'done' | 'timeout' | null;
   shared: boolean;
+  /** A choice is being resolved: a second click on the same step is ignored (claimed before any await). */
+  resolving?: boolean;
+  /** The finishing reward was paid (never twice). */
+  finishPaid?: boolean;
 }
 
 const runs = new Map<string, Run>();
@@ -136,6 +140,18 @@ export async function choose(userId: string, runId: string, step: number, choice
   const run = runs.get(userId);
   if (!run || run.id !== runId) throw new UserError('That adventure is over. Start a new one from /map.');
   if (run.step !== step) return run;   // a double click: show the run as it is
+  // Claim the step before any await, so two clicks can't both pay it
+  if (run.resolving || run.ended) return run;
+  run.resolving = true;
+  try {
+    return await resolveStep(run, choice, rng, now);
+  } finally {
+    run.resolving = false;
+  }
+}
+
+async function resolveStep(run: Run, choice: Choice, rng: Rng, now: number): Promise<Run> {
+  const userId = run.userId;
   if (now > run.deadline) {
     endRun(run, 'timeout');
     return run;
@@ -149,14 +165,16 @@ export async function choose(userId: string, runId: string, step: number, choice
     cameoArea: cameo?.kind === 'gem' ? bestOpenArea(p, 'mine') : cameo?.kind === 'animal' ? bestOpenArea(p, 'hunt') : 1,
     lowest,
   });
-  const items = Object.fromEntries(Object.entries(outcome.items).filter(([, q]) => q !== 0));
+  let items = Object.fromEntries(Object.entries(outcome.items).filter(([, q]) => q !== 0));
+  const trade = choice === 'cameo' && cameo?.kind === 'trade';
   try {
     await grant(userId, { wallet: outcome.coins || undefined, items, inc: { [`skills.${run.skill}`]: outcome.skillXp, 'stats.adventureSteps': 1 } },
       { source: 'adventure', guildId: run.guildId, meta: { skill: run.skill, tier: run.tier, choice } });
-  } catch {
-    // Marlo's trade needs the item it swaps; if it's gone (sold mid-run), he just gives his
-    const gift = Object.fromEntries(Object.entries(items).filter(([, q]) => q > 0));
-    await grant(userId, { items: gift, inc: { [`skills.${run.skill}`]: outcome.skillXp, 'stats.adventureSteps': 1 } }, { source: 'adventure', guildId: run.guildId });
+  } catch (err) {
+    // Only Marlo's trade can fail on its own: the find it swaps was sold mid-run. Then he just gives his fish.
+    if (!trade) throw err;
+    items = Object.fromEntries(Object.entries(items).filter(([, q]) => q > 0));
+    await grant(userId, { items, inc: { [`skills.${run.skill}`]: outcome.skillXp, 'stats.adventureSteps': 1 } }, { source: 'adventure', guildId: run.guildId });
   }
   for (const [id, q] of Object.entries(items)) {
     if (getItem(id)?.type === 'resource') run.materials[id] = (run.materials[id] ?? 0) + q;
@@ -178,8 +196,11 @@ export async function choose(userId: string, runId: string, step: number, choice
     if (id) run.lore = { itemId: id, added: false };
   }
   if (run.step >= run.total) {
-    await grant(userId, { inc: { 'account.xp': adventureRules.finishXp, 'stats.adventures': 1 } }, { source: 'adventure.done', guildId: run.guildId });
-    noteUse('adventure.done', { userId, guildId: run.guildId });
+    if (!run.finishPaid) {
+      run.finishPaid = true;
+      await grant(userId, { inc: { 'account.xp': adventureRules.finishXp, 'stats.adventures': 1 } }, { source: 'adventure.done', guildId: run.guildId });
+      noteUse('adventure.done', { userId, guildId: run.guildId });
+    }
     endRun(run, 'done');
   } else run.deadline = now + adventureRules.stepMs;
   return run;

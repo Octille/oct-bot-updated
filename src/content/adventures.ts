@@ -56,7 +56,7 @@ export const scenes: Record<SkillId, readonly Scene[]> = {
       safe: 'Follow at a distance', risky: 'Close the gap', fail: 'It heard you. Everything heard you.' },
     { title: 'The bramble', line: "Something's caught in there. Free it, or don't.",
       safe: 'Cut it loose', risky: 'Reach in bare-handed', fail: 'Thorns. Lots of them. Nothing else.',
-      trick: { label: 'Hold still, like Wren', line: 'Let it come to you. It will. They always do.' } },
+      trick: { label: 'Hold still, like Wren', line: "Hold still. It'll stop thrashing. Then it's yours." } },
     { title: 'The clearing', line: 'Clearing ahead. Too quiet. I like it.',
       safe: 'Go round the edge', risky: 'Cross the middle', fail: 'Every bird in the clearing leaves at once. So does everything else.' },
     { title: 'The high nest', line: 'Feathers up there worth more than your boots.',
@@ -70,13 +70,13 @@ export const scenes: Record<SkillId, readonly Scene[]> = {
       safe: 'Brush around it', risky: 'Lift it', fail: 'Empty. Someone did want it found. By someone else.' },
     { title: 'The statue', line: "She's pointing. Statues rarely point at nothing. Rarely.",
       safe: 'Dig at her feet', risky: 'Follow the finger', fail: 'She was pointing at a pigeon.',
-      trick: { label: 'Ask Sable', line: "I knew the fellow who carved her. Let's say… left." } },
+      trick: { label: 'Ask Sable', line: "I knew the fellow who carved her. Let's just say he left. Quickly." } },
     { title: 'The locked door', line: "A door. Locked. I didn't say I'd open it. I said I know how.",
       safe: 'Check the frame', risky: 'Force it', fail: 'It opens onto a wall. Some doors are jokes.',
       trick: { label: 'Allow me', line: "Don't watch. It ruins the magic." } },
     { title: 'The groaning ceiling', line: "The ceiling's thinking about it. Let's not be here when it decides.",
       safe: "Grab what's near and go", risky: 'One more dig', fail: 'Dust everywhere. You leave with a cough and nothing else.' },
-    { title: 'Fresh footprints', line: "Footprints. Fresh. We're not the first tonight. We're just the best.",
+    { title: 'Fresh footprints', line: "Footprints. Fresh. We're not the first here. Just the best.",
       safe: "Dig where they didn't", risky: 'Dig where they did, deeper', fail: 'They got there first. They took the lot.' },
   ],
 };
@@ -88,7 +88,7 @@ export interface Cameo { npc: NpcId; line: string; label: string; kind: CameoKin
 export const cameos: readonly Cameo[] = [
   { npc: 'oct', line: "Oh! You're adventuring! Can I come? I'll be quiet. I'm never quiet.", label: 'Bring Oct along', kind: 'extraStep',
     after: 'Oct tags along. One more scene, and a sure find on it.' },
-  { npc: 'marlo', line: "Fancy a trade? Your smallest catch for one of mine. Don't make it weird.", label: 'Trade with Marlo', kind: 'trade',
+  { npc: 'marlo', line: "Fancy a trade? Your smallest find for one of my fish. Don't make it weird.", label: 'Trade with Marlo', kind: 'trade',
     after: "Marlo swaps it for one of his. He doesn't say which was better." },
   { npc: 'grit', line: "Eh? Is this the Caves? Doesn't matter. Found this in my boot.", label: "Take Grit's find", kind: 'gem',
     after: 'Old Grit hands it over and wanders off the wrong way.' },
@@ -98,8 +98,13 @@ export const cameos: readonly Cameo[] = [
     after: "You never see Sable again. Today. You keep the package." },
 ];
 
-/** The lore page (a rare event): the intro before the item's lore line. */
-export const LORE_INTRO = 'A torn page, wedged in the rocks:';
+/** The lore page (a rare event): the intro before the item's lore line, by region. */
+export const LORE_INTRO: Record<SkillId, string> = {
+  fish: 'A torn page, wedged in the rocks:',
+  mine: 'A torn page, tucked in a crack:',
+  hunt: 'A torn page, caught in a bramble:',
+  dig: 'A torn page, under a loose stone:',
+};
 
 export const adventureRules = {
   /** Adventures open at this adventurer level (like the garden): new players learn the activities first. */

@@ -176,6 +176,32 @@ describe('adventure runs (database)', () => {
     for (const [id, q] of mats) expect(inv[id] ?? 0, id).toBeGreaterThanOrEqual(q);
   });
 
+  it('two clicks on the same step pay exactly once, and the finishing reward is paid once', async () => {
+    await adventurer(4);
+    const rng = seededRng(5);
+    const start = await eco.getProfile(ID(4));
+    let run = await startRun(ID(4), 'fish', 1, null, rng);
+    const [a, b] = await Promise.all([choose(ID(4), run.id, 0, 'safe', rng), choose(ID(4), run.id, 0, 'risky', rng)]);
+    expect(a).toBe(b);
+    run = a;
+    expect(run.step).toBe(1);
+    let p = await eco.getProfile(ID(4));
+    expect(p.wallet - start.wallet).toBe(run.coins);
+    expect((p.skills as Record<string, number>).fish ?? 0).toBe(run.skillXp);
+    expect((p.stats as unknown as Record<string, number>).adventureSteps).toBe(1);
+    const inv = inventoryOf(p);
+    for (const [id, q] of Object.entries(run.materials)) expect(inv[id], id).toBe(q);
+    for (const id of run.finds) expect(inv[id], id).toBe(1);
+    // finish, then click the last step again: still one finish
+    while (!run.ended) run = await choose(ID(4), run.id, run.step, 'safe', rng);
+    const last = run.step - 1;
+    await choose(ID(4), run.id, last, 'safe', rng).catch(() => undefined);
+    p = await eco.getProfile(ID(4));
+    expect((p.stats as unknown as Record<string, number>).adventures).toBe(1);
+    expect((p.stats as unknown as Record<string, number>).adventureSteps).toBe(run.total);
+    expect((p.account?.xp ?? 0) - (start.account?.xp ?? 0)).toBe(adventureRules.finishXp);
+  });
+
   it('needs adventurer level 3, an open area and the region\'s tool', async () => {
     await eco.loadProfile(ID(3));
     await expect(startRun(ID(3), 'fish', 1, null)).rejects.toThrow(/adventurer level 3/);

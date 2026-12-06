@@ -32,7 +32,7 @@ const lastVisitArea = (p: Profile) => {
 async function showRun(interaction: MessageComponentInteraction, run: Run): Promise<void> {
   const p = await getProfile(run.userId);
   if (run.ended === 'timeout') {
-    await interaction.update(timedOutView(run));
+    await interaction.update(timedOutView(run, await cooldowns.expiry(run.userId, ADVENTURE_KEY)));
     return;
   }
   if (run.ended === 'done') {
@@ -41,7 +41,7 @@ async function showRun(interaction: MessageComponentInteraction, run: Run): Prom
   }
   await interaction.update(stepView(run, p));
   armTimer(run, async (r) => {
-    await interaction.editReply(timedOutView(r)).catch(() => undefined);
+    await interaction.editReply(timedOutView(r, await cooldowns.expiry(r.userId, ADVENTURE_KEY).catch(() => null))).catch(() => undefined);
   });
 }
 

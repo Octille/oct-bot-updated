@@ -28,7 +28,7 @@ const verb: Record<SkillId, string> = { fish: 'Fish', mine: 'Mine', hunt: 'Hunt'
 
 /** Closing lines, in each guide's voice. */
 const closing: Record<SkillId, string> = {
-  fish: "Decent haul. I'd have got more, but I'm me.",
+  fish: "Decent haul. I'd have got more. You did all right, mind. Don't tell anyone I said that.",
   mine: 'Eh? Done already? In my day an outing took a week.',
   hunt: 'Good. You walked quieter at the end.',
   dig: 'Pleasure doing business. We should do this again. Quietly.',
@@ -82,16 +82,20 @@ export function stepView(run: Run, p: Profile): Payload {
   const e = embed('economy').setTitle(`${g.emoji} ${areaName(run.skill, run.tier)} · scene ${run.step + 1} of ${run.total}`);
   const lines: string[] = [...resultLines(run), ...loreLines(run)];
   if (lines.length) lines.push('');
-  lines.push(`> ${g.emoji} *“${scene.line}”*`);
+  lines.push(`> *“${scene.line}”*`);
   const choices = choicesAt(run);
   const cameo = choices.includes('cameo') ? run.plan.cameo : null;
   if (cameo) {
     const c = getNpc(cameo.npc)!;
     lines.push(`${c.emoji} **${c.name} drops by.**`, `> ${c.emoji} *“${cameo.line}”*`);
   }
-  const hints = ['Safe: materials and a few coins', cameo ? `${getNpc(cameo.npc)!.name}: a gift` : 'Risky: a find, or nothing'];
+  // The full hint once (scene 1); after that just the countdown, plus what's new on this scene
+  const hints: string[] = [];
+  if (run.step === 0) hints.push('Safe: materials and a few coins', 'Risky: a find, or nothing');
+  if (cameo) hints.push(`${getNpc(cameo.npc)!.name}: a gift`);
   if (choices.includes('trick')) hints.push(`${g.name}'s trick: a sure find`);
-  lines.push('', `-# ${hints.join(' · ')} · ${Math.round(adventureRules.stepMs / 1000)} s to choose`);
+  hints.push(`Choose ${relative(run.deadline)}`);
+  lines.push('', `-# ${hints.join(' · ')}`);
   e.setDescription(lines.join('\n'));
   const buttons = [
     btn(id(run.userId, 'c', run.id, run.step, 'safe'), fit(scene.safe), NAV),
@@ -111,8 +115,7 @@ function resultLines(run: Run): string[] {
   if (!run.last) return [];
   const { outcome, line } = run.last;
   const out: string[] = [];
-  const g = npc(run.skill);
-  if (run.last.choice === 'trick' && line) out.push(`> ${g.emoji} *“${line}”*`);
+  if (run.last.choice === 'trick' && line) out.push(`> *“${line}”*`);
   if (run.last.choice === 'cameo' && line) out.push(`-# ${line}`);
   const xp = outcome.skillXp ? ` · +${outcome.skillXp} ${skillInfo[run.skill].name} XP` : '';
   if (outcome.failed) out.push(`${icon('error')} ${line ?? 'Nothing this time.'}${xp}`);
@@ -130,7 +133,7 @@ function loreLines(run: Run): string[] {
   const lore = loreOf(run.lore.itemId);
   if (!it || !lore) return [];
   if (run.lore.added) return [`-# ⭐ ${it.name} is on your wishlist.`];
-  return [`📜 ${LORE_INTRO} *“${lore}”*`, `-# That's the ${it.name}. You haven't found one yet.`];
+  return [`📜 ${LORE_INTRO[run.skill]} *“${lore}”*`, `-# That's the ${it.name}. You haven't found one yet.`];
 }
 
 /** The best find (highest sell price), for the thumbnail and the share post. */
@@ -151,7 +154,7 @@ export function summaryView(run: Run, p: Profile, cooldownUntil: Date | null): P
   const e = embed('economy').setTitle(`${titleIcon('map')} Adventure done · ${areaName(run.skill, run.tier)}`);
   const lines = [
     ...resultLines(run), '',
-    `> ${g.emoji} *“${closing[run.skill]}”*`, '',
+    `> *“${closing[run.skill]}”*`, '',
     ...lootLines(run), '',
     `**+${run.skillXp} ${skillInfo[run.skill].name} XP** · +${adventureRules.finishXp} adventurer XP`,
     ...loreLines(run),
@@ -162,9 +165,8 @@ export function summaryView(run: Run, p: Profile, cooldownUntil: Date | null): P
   const files = withItemArt(e, top ?? `npc_${g.id}`);
   const buttons = [
     btn(id(run.userId, 'share', run.id), run.shared ? 'Shared' : 'Share', SUGGESTED, { disabled: run.shared || !run.finds.length }),
-    btn(makeId('go', run.userId, run.skill), `${verb[run.skill]} here`, MAIN),
+    btn(makeId('go', run.userId, run.skill), `${verb[run.skill]} here`, NAV),
     btn(id(run.userId, 'map'), 'Map', NAV),
-    btn(id(run.userId, 'wait'), 'Again · 30m', NAV, { disabled: true }),
   ];
   if (run.lore && !run.lore.added && wishlistOf(p).length < MAX_WISH && !wishlistOf(p).includes(run.lore.itemId)) {
     buttons.push(btn(id(run.userId, 'wish', run.id), 'Add to wishlist', MAIN, { emoji: '⭐' }));
@@ -173,7 +175,7 @@ export function summaryView(run: Run, p: Profile, cooldownUntil: Date | null): P
 }
 
 /** A run whose step wasn't answered in time: it ended, and everything found is kept. */
-export function timedOutView(run: Run): Payload {
+export function timedOutView(run: Run, cooldownUntil: Date | null = null): Payload {
   const g = npc(run.skill);
   const e = embed('economy').setTitle(`${g.emoji} The trail went cold · ${areaName(run.skill, run.tier)}`);
   e.setDescription([
@@ -181,9 +183,10 @@ export function timedOutView(run: Run): Payload {
     '**You keep everything you found:**',
     ...lootLines(run),
     run.skillXp ? `-# +${run.skillXp} ${skillInfo[run.skill].name} XP` : '',
+    cooldownUntil ? `-# Next adventure ${relative(cooldownUntil)}` : '',
   ].filter(Boolean).join('\n'));
   const files = withItemArt(e, best(run) ?? `npc_${g.id}`);
-  return { embeds: [e], components: rows(btn(id(run.userId, 'map'), 'Map', NAV), btn(id(run.userId, 'wait'), 'Again · 30m', NAV, { disabled: true })), files, attachments: [] };
+  return { embeds: [e], components: rows(btn(id(run.userId, 'map'), 'Map', NAV)), files, attachments: [] };
 }
 
 /** The public post when a player presses Share: one line and the best find (never a ping). */

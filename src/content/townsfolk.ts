@@ -217,7 +217,7 @@ export const voiceLines: Record<string, readonly string[]> = {
   dig_2: ["Under every cobble, someone's little secret. I collect those.", "This street remembers who owed whom. So do I.", "Old Town keeps its doors shut. Not its floors."],
   dig_3: ["Kings built this. Sand won. Sand always wins, eventually.", "Brush gently. Bones are shy, and so are their owners' heirs.", "The scorpions were here first. Let's not tell them we're here at all."],
   dig_4: ["Ice keeps secrets better than people. Nearly as well as me.", "Frozen things wake up grumpy. Be a dear and dig quietly.", "Something's under there with its eyes open. Figuratively. I hope."],
-  dig_5: ["Drained for one tide. Dig fast, ask questions later. Or never.", "A whole city, and not a soul to haggle with. Pity.", "The statues saw everything. Lucky for us, they don't talk."],
+  dig_5: ["Drained for one tide. Dig fast, ask questions later. Or never.", "A whole city, and not a soul to strike a deal with. Pity.", "The statues saw everything. Lucky for us, they don't talk."],
   crime: ["Hands where people can see them. Mostly.", 'A good job is one nobody remembers.', "Smile. It's the best disguise there is."],
 };
 
