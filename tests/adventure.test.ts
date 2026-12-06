@@ -121,6 +121,8 @@ describe('adventure content and screens', () => {
         expect(text(view)).toMatch(/₪ /);
       }
       expect(JSON.stringify(shareView(done, 'Oct').embeds[0]!.toJSON())).toMatch(/Golden Koi/);
+      // The timed-out screen says when you can go again
+      expect(text(timedOutView({ ...done, ended: 'timeout' }, new Date(Date.now() + 600_000)))).toMatch(/Next adventure <t:\d+:R>/);
     }
     const picker = pickerView(ID(9), { ...p, tools: { rod: { id: 'rod_old', durability: 10 } } } as unknown as Profile, null, null);
     expectValidRows(picker.components, 'picker');
