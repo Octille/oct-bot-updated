@@ -65,6 +65,24 @@ export const CUSTOM_BODY: Record<string, string> = {
     '<path d="M256 120C306 170 304 300 256 420C208 300 206 170 256 120Z"/>' +
     '<path d="M236 214L130 300L238 262Z"/><path d="M276 214L382 300L274 262Z"/>' +
     '<path d="M256 396L196 486L256 452L316 486Z"/>',
+  // Sperm whale: the big square head, a long body, tail flukes and a flipper
+  'oct-whale':
+    '<path fill-rule="evenodd" d="M96 262C140 214 232 196 330 196H438C470 196 490 220 490 252V300C490 330 468 348 438 348H300C214 348 146 326 96 286Z M430 244a11 11 0 1 0 0.1 0Z"/>' +
+    '<path d="M108 270L30 196L56 272L26 346Z"/><path d="M318 340L284 410L364 346Z"/>',
+  // River eel: a long body in two waves, with a round head
+  'oct-eel':
+    '<path d="M30 300C70 210 120 210 160 290S250 380 290 290S380 200 420 270" fill="none" stroke-width="70" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path fill-rule="evenodd" d="M430 216a52 44 0 1 1 0.1 0Z M446 238a11 11 0 1 0 0.1 0Z"/>',
+  // Python: a coiled spiral, head raised out of the coils
+  'oct-python':
+    '<path d="M262 300 L263 302 L263 303 L264 305 L264 307 L264 309 L264 311 L264 313 L264 315 L263 317 L263 319 L262 321 L261 324 L260 326 L259 328 L257 330 L256 331 L254 333 L252 335 L250 337 L248 338 L246 339 L244 341 L241 342 L239 343 L236 344 L233 344 L230 345 L227 345 L224 345 L221 345 L218 344 L215 344 L212 343 L209 342 L206 341 L203 339 L200 338 L198 336 L195 334 L192 332 L190 329 L187 327 L185 324 L183 321 L181 318 L180 314 L178 311 L177 307 L176 304 L175 300 L174 296 L174 292 L174 288 L174 284 L175 280 L175 276 L176 272 L178 268 L179 264 L181 260 L183 256 L185 252 L188 249 L191 245 L194 242 L197 239 L201 236 L205 233 L209 231 L213 229 L217 227 L222 225 L226 224 L231 222 L236 222 L241 221 L246 221 L251 221 L256 221 L261 222 L266 223 L272 225 L277 226 L281 228 L286 231 L291 234 L295 237 L300 240 L304 244 L308 248 L312 252 L315 256 L318 261 L321 266 L324 271 L326 277 L328 282 L330 288 L331 294 L332 300 L333 306 L333 312 L332 318 L332 325 L331 331 L329 337 L327 343 L325 349 L322 355 L319 361 L316 366 L312 371 L308 377 L303 382 L299 386 L293 391 L288 395 L282 398 L276 402 L270 405 L264 407 L257 409 L250 411 L243 413 L236 414 L229 414 L222 414 L214 414 L207 413 L200 411 L193 409 L186 407 L179 404 L172 401 L165 397 L159 393 L153 389 L147 384 L141 379 L136 373 L131 367 L126 360 L122 354 L118 347 L115 339 L112 332 L109 324 L107 316 L106 308 L105 300 L105 292 L105 283 L105 275 L106 267 L108 258 L110 250 L113 242 L116 234 L120 226 L124 219 L129 212 L134 205 L140 198 L146 192 L153 186 L160 180 L167 175 L175 170 L183 166 L191 162 L200 159 L209 156 L218 154 L227 152 L236 152 L245 151 L255 151 L264 152 L274 153 L283 155 L292 158 L301 161 L310 165 L319 169 L327 174 L336 180 L343 186 L351 192 L358 199 L365 207 L371 214 L377 223 L382 231 L386 240 L391 250 L394 259 L397 269 L399 279 L401 290 L402 300" fill="none" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path d="M402 300C422 230 420 160 410 120" fill="none" stroke-width="38" stroke-linecap="round"/>' +
+    '<path fill-rule="evenodd" d="M368 96C384 56 452 52 472 92C482 114 468 140 440 144L384 140C364 132 358 112 368 96Z M432 96a10 10 0 1 0 0.1 0Z"/>',
+  // Amethyst: three crystal points on a lump of rock
+  'oct-amethyst':
+    '<path fill-rule="evenodd" d="M206 430V172L256 60L306 172V430Z M242 180L256 120L268 180Z"/>' +
+    '<path d="M84 430L104 248L144 186L180 248L174 430Z"/><path d="M338 430L332 248L368 186L408 248L428 430Z"/>' +
+    '<path d="M84 424H428L404 470H108Z"/>',
   'oct-coelacanth':
     '<path fill-rule="evenodd" d="M120 256C150 180 300 156 400 196C450 216 474 246 462 270C440 310 330 340 210 330C160 326 130 300 120 256Z M404 236a16 16 0 1 0 0.1 0Z"/>' +
     '<path d="M132 256L52 176L78 256L52 336Z"/><path d="M84 238L14 256L84 274Z"/>' +
@@ -176,5 +194,5 @@ function silhouetteSvg(icon: string, size: number): string {
   const k = (size - pad * 2) / vb;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">`
     + `<rect x="${inset}" y="${inset}" width="${size - inset * 2}" height="${size - inset * 2}" rx="${size * 0.2}" fill="#1e1f22" stroke="#3f4147" stroke-width="${Math.max(1, size * 0.02)}"/>`
-    + `<g transform="translate(${pad} ${pad}) scale(${k})" fill="#4e5058" color="#4e5058">${def.body}</g></svg>`;
+    + `<g transform="translate(${pad} ${pad}) scale(${k})" fill="#4e5058" color="#4e5058" stroke="#4e5058">${def.body}</g></svg>`;
 }
