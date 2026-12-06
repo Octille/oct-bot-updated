@@ -12,5 +12,5 @@ export const ITEM_EMOJI_PREFIX = 'it_';
  * (`npm run sync-legal` there): after changing them, ask the website session to re-sync (HANDOFF.md).
  */
 export const ART_CREDITS = [
-  "Item, fish, animal, crop and pet art: OctBot's own pixel art (docs/ART.md). Interface icons: [Tabler Icons](https://tabler.io/icons) (MIT).",
+  "Item, fish, animal, crop and pet art: OctBot's own pixel art. Interface icons: [Tabler Icons](https://tabler.io/icons) (MIT).",
 ];
