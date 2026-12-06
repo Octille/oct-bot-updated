@@ -97,8 +97,7 @@ const userSchema = new Schema(
       plots: { type: Number, default: 2 },
       /** Bumped on every change, so two changes can't overwrite each other (services/garden.ts). */
       v: { type: Number, default: 0 },
-      slots: {
-        type: [new Schema({
+      slots: { type: [new Schema({
           crop: { type: String, default: null },
           plantedAt: { type: Date, default: null },
           readyAt: { type: Date, default: null },
@@ -106,8 +105,26 @@ const userSchema = new Schema(
           /** "Ping me when ready" (services/reminders.ts), and whether that ping went out. */
           ping: { type: Boolean, default: false },
           reminded: { type: Boolean, default: false },
-        }, { _id: false })],
-        default: [],
+          /** Rolled when planted: a giant's weight in kg (content/garden.ts giantRules), else null. */
+          giantKg: { type: Number, default: null },
+        }, { _id: false })], default: [] },
+      /** The tide pool's beds (Fishing 10; content/garden.ts tideRules). */
+      tide: { type: [new Schema({
+          crop: { type: String, default: null },
+          plantedAt: { type: Date, default: null },
+          readyAt: { type: Date, default: null },
+          watered: { type: Boolean, default: false },
+          /** "Ping me when ready" (services/reminders.ts), and whether that ping went out. */
+          ping: { type: Boolean, default: false },
+          reminded: { type: Boolean, default: false },
+          /** Rolled when planted: a giant's weight in kg (content/garden.ts giantRules), else null. */
+          giantKg: { type: Number, default: null },
+        }, { _id: false })], default: [] },
+      /** Your biggest giant: crop, weight, and its size as a multiple of a normal one ×100 (the board value). */
+      giant: {
+        crop: { type: String, default: null },
+        kg: { type: Number, default: 0 },
+        score: { type: Number, default: 0 },
       },
     },
 
@@ -170,6 +187,7 @@ const userSchema = new Schema(
       streak: { type: Number, default: 0 },
       fishdex: { type: Number, default: 0 },
       achievements: { type: Number, default: 0 },
+      giant: { type: Number, default: 0 },
     },
 
     /** Coins and items sent to other players today (daily giving limit). */
@@ -397,7 +415,7 @@ const userSchema = new Schema(
 );
 
 // Leaderboards: top-N by each stored value, ties by id
-for (const f of ['netWorth', 'level', 'fish', 'gambling', 'streak', 'fishdex', 'achievements']) userSchema.index({ [`board.${f}`]: -1, _id: 1 });
+for (const f of ['netWorth', 'level', 'fish', 'gambling', 'streak', 'fishdex', 'achievements', 'giant']) userSchema.index({ [`board.${f}`]: -1, _id: 1 });
 
 // Managers auto-collecting (hourly job)
 userSchema.index({ 'business.lastTick': 1 }, { partialFilterExpression: { 'business.manager': true } });

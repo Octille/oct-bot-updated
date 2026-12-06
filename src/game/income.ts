@@ -13,7 +13,7 @@ import { voteCrate } from '../content/crates';
 import { voteCoinMult, voteRules } from '../content/votes';
 import { crops } from '../content/garden';
 import { expeditionRules } from '../content/pets';
-import { expectedHarvestProfit } from './garden';
+import { expectedGiantBonus, expectedHarvestProfit, expectedTideProfit } from './garden';
 import { expectedExpeditionCoins } from '../services/expeditions';
 
 export const crate = (id: string) => expectedCrateValue(getCrate(id)!);
@@ -26,6 +26,8 @@ const stageBiz = [null, 'stand', 'truck', 'factory'] as const;
 const stagePetLevel = [0, 1, 5, 10];
 /** Garden plots by stage (the garden opens at level 3; plots 3–6 bought along the way). */
 const stagePlots = [0, 2, 4, 6];
+/** Tide pool beds by stage (it opens at Fishing 10: mid and late game). */
+const stageTide = [0, 0, 2, 2];
 /** Come-back loops: checked twice a day (8 h crops harvested twice; two 8 h Normal expeditions). */
 const CHECKS_PER_DAY = 2;
 export const bizHours = [0, 16, 16, 24]; // collected twice a day; manager at late game
@@ -57,7 +59,10 @@ export const rows = () => scenarios.map((s, i) => {
   const vote = voteIncome(s.level);
   // Garden (content/garden.ts): an 8 h crop in every plot, harvested at each check-in
   const eightHour = crops.find((c) => c.growHours === 8)!;
-  const garden = stagePlots[i]! * CHECKS_PER_DAY * expectedHarvestProfit(eightHour);
+  // Tide pool: a 12 h crop (Coral) in each bed, harvested at each check-in
+  const coral = crops.find((c) => c.tide && c.growHours === 12)!;
+  const garden = stagePlots[i]! * CHECKS_PER_DAY * (expectedHarvestProfit(eightHour) + expectedGiantBonus(eightHour))
+    + stageTide[i]! * CHECKS_PER_DAY * expectedTideProfit(coral);
   // Pet expeditions (content/pets.ts): coins, ~6 materials (70% common, 30% fine) and a 5% collectible
   const expedition = petLevel >= expeditionRules.minPetLevel
     ? CHECKS_PER_DAY * (expectedExpeditionCoins(petLevel, 8, 'normal') + expeditionRules.materials(8) * (0.7 * 5 + 0.3 * 20) * (1 - 0.1 * 0.5) + 0.05 * 200)

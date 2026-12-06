@@ -119,8 +119,13 @@ const materialItems: Item[] = MATERIALS.flatMap((mat) => GRADES.map((g): Item =>
 
 // Garden (content/garden.ts): crops and their seeds. Bugs (content/bugs.ts) sell like treasure.
 const cropItems: Item[] = crops.flatMap((c): Item[] => [
-  { id: c.id, name: c.name, emoji: c.emoji, rarity: c.rarity, type: 'crop', sellPrice: c.sellPrice, tradable: true, description: `Grown in /garden (${c.growHours} h). Sell it, feed it to your pet, or keep it for the Harvest page of /collection.` },
-  { id: seedId(c), name: `${c.name} Seeds`, emoji: '🌱', rarity: c.rarity, type: 'seed', sellPrice: Math.round(c.seedPrice * 0.4), tradable: true, description: `Plant it in /garden: grows into a ${c.name} in ${c.growHours} h.` },
+  {
+    id: c.id, name: c.name, emoji: c.emoji, rarity: c.rarity, type: 'crop', sellPrice: c.sellPrice, tradable: true,
+    description: c.hybrid ? 'A hybrid: it grew where two crops stood side by side in /garden. A Harvest page find.'
+      : `Grown in ${c.tide ? 'the tide pool of ' : ''}/garden (${c.growHours} h). Sell it, feed it to your pet, or keep it for the Harvest page of /collection.`,
+  },
+  // Hybrids have no seeds: they only come from harvesting next to their partner
+  ...(c.hybrid ? [] : [{ id: seedId(c), name: `${c.name} ${c.tide ? 'Spores' : 'Seeds'}`, emoji: '🌱', rarity: c.rarity, type: 'seed' as const, sellPrice: Math.round(c.seedPrice * 0.4), tradable: true, description: `Plant it in ${c.tide ? 'the tide pool of ' : ''}/garden: grows into a ${c.name} in ${c.growHours} h.` }]),
 ]);
 const bugItems: Item[] = bugs.map((b) => ({
   id: b.id, name: b.name, emoji: b.emoji, rarity: b.rarity, type: 'collectible', sellPrice: treasureValue[b.rarity], tradable: true,

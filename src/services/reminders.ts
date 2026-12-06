@@ -92,17 +92,21 @@ export interface DuePing { userId: string; kind: 'garden' | 'pet'; crops?: strin
 /** Pings that are due: pinged crops now ready, pinged pets now back. Claimed before sending, so each goes out once. */
 export async function claimDuePings(now = new Date()): Promise<DuePing[]> {
   const due: DuePing[] = [];
-  const garden = User.find({ 'garden.slots': { $elemMatch: { ping: true, reminded: { $ne: true }, readyAt: { $lte: now } } } },
-    { garden: 1, reminders: 1 }, { lean: true }).cursor();
+  // Pinged crops now ready, in the garden beds and the tide pool
+  const due1 = { $elemMatch: { ping: true, reminded: { $ne: true }, readyAt: { $lte: now } } };
+  const garden = User.find({ $or: [{ 'garden.slots': due1 }, { 'garden.tide': due1 }] }, { garden: 1, reminders: 1 }, { lean: true }).cursor();
+  type S = { crop?: string | null; readyAt?: Date | null; ping?: boolean; reminded?: boolean };
+  const isDue = (x: S | null) => !!x?.crop && !!x.ping && !x.reminded && !!x.readyAt && new Date(x.readyAt).getTime() <= now.getTime();
   for await (const u of garden) {
     if (capReached(u as CapState, now)) continue;
-    const slots = ((u.garden?.slots ?? []) as { crop?: string | null; readyAt?: Date | null; ping?: boolean; reminded?: boolean }[]);
-    const ready = slots.filter((x) => x?.crop && x.ping && !x.reminded && x.readyAt && new Date(x.readyAt).getTime() <= now.getTime());
+    const land = (u.garden?.slots ?? []) as S[];
+    const tide = (u.garden?.tide ?? []) as S[];
+    const ready = [...land, ...tide].filter(isDue);
     if (!ready.length) continue;
     // Mark them pinged and bump the garden's version (services/garden.ts), in one conditional update
-    const marked = slots.map((x) => (ready.includes(x) ? { ...x, reminded: true } : x));
+    const mark = (list: S[]) => list.map((x) => (isDue(x) ? { ...x, reminded: true } : x));
     const res = await User.updateOne({ _id: u._id, 'garden.v': u.garden?.v ?? { $in: [null, 0] } },
-      { $set: { ...sentUpdate(u as CapState, now), 'garden.slots': marked, 'garden.v': (u.garden?.v ?? 0) + 1 } });
+      { $set: { ...sentUpdate(u as CapState, now), 'garden.slots': mark(land), 'garden.tide': mark(tide), 'garden.v': (u.garden?.v ?? 0) + 1 } });
     if (res.modifiedCount) due.push({ userId: String(u._id), kind: 'garden', crops: ready.map((x) => x.crop!) });
   }
   const pets = User.find({ 'expedition.ping': true, 'expedition.reminded': { $ne: true }, 'expedition.endsAt': { $lte: now } },
@@ -121,7 +125,10 @@ export async function cancelPing(userId: string, kind: 'garden' | 'pet'): Promis
     await User.updateOne({ _id: userId }, { $set: { 'expedition.ping': false } });
     return;
   }
-  await User.updateOne({ _id: userId }, { $set: { 'garden.slots.$[s].ping': false }, $inc: { 'garden.v': 1 } }, { arrayFilters: [{ 's.ping': true }] });
+  // One array at a time: an array-filter update fails if the array doesn't exist (no tide pool yet)
+  for (const path of ['garden.slots', 'garden.tide']) {
+    await User.updateOne({ _id: userId, [`${path}.ping`]: true }, { $set: { [`${path}.$[s].ping`]: false }, $inc: { 'garden.v': 1 } }, { arrayFilters: [{ 's.ping': true }] });
+  }
 }
 
 /**

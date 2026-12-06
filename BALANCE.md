@@ -169,7 +169,7 @@ An engaged player's day: 1.5 active hours of activities, all quests, 3 drops, on
 | pet | ₪0 (0%) | ₪-778 (-1%) | ₪1,206 (1%) | ₪7,224 (3%) |
 | season | ₪1,045 (2%) | ₪1,045 (1%) | ₪1,045 (1%) | ₪1,045 (0%) |
 | vote | ₪3,489 (7%) | ₪5,289 (6%) | ₪8,889 (6%) | ₪16,089 (6%) |
-| **Total** | **₪49,057** | **₪81,710** | **₪144,362** | **₪272,124** |
+| **Total** | **₪49,057** | **₪81,764** | **₪144,693** | **₪272,310** |
 | 2a baseline (1.5 h) | ₪22,950 | ₪46,950 | ₪103,350 | ₪194,850 |
 | vs 2a (without votes) | +99% ⚠️ | +63% ⚠️ | +31% ⚠️ | +31% ⚠️ |
 | vote streak crates, first month only | ₪3,451 | ₪3,451 | ₪3,451 | ₪3,451 |
@@ -274,7 +274,7 @@ docs/ECONOMY-REWORK.md 3; content/garden.ts, content/pets.ts (expeditionRules), 
   - **Seed drops:** a common or uncommon seed on 4% of /search and /dig.
   - **Pet food:** a crop can feed the pet instead of ₪500.
 - **Expeditions** (pet level 3; one at a time; perk off while away): 1 / 4 / 8 h at Safe / Normal / Risky.
-  - **Coins:** ₪15 × pet level × hours × 1 / 1.3 / 1.7 (₪40 in the plan; lowered for the guard).
+  - **Coins:** ₪13 × pet level × hours × 1 / 1.3 / 1.7 (₪40 in the plan; lowered to ₪15 for the guard, then ₪13 to make room for the tide pool).
   - **Failure:** Normal 10%, Risky 25% → half the loot and −30 happiness. The pet is never lost.
   - **Other loot:** 2 + 1 per 2 h materials (Safe common; Normal 30% fine; Risky 40% fine, 15% flawless); a collectible (treasure or bug, rare or below) 2 / 5 / 10%; pet XP 5 per hour.
 - **Bugs:** 24, found on harvests (5%), /search (3%) and /dig (3%); sold like treasure of the same rarity.
@@ -283,3 +283,10 @@ docs/ECONOMY-REWORK.md 3; content/garden.ts, content/pets.ts (expeditionRules), 
   - Bugs page steps ₪23k / 90k / 300k / 1.125M.
   - 4 garden sets (₪20k / 40k / 80k / 150k) and 2 bug sets (₪20k, ₪120k), each with a title.
 - **Reminders** (/remind, opt-in per type): at most 3 DMs a day across all types (daily and weekly included), 2 h apart, none 23:00–08:00 in the player's time zone (needed for garden and pet reminders). They pause after 14 days away, and every DM has an Off button.
+
+## Garden card, hybrids, giants and the tide pool (2026-12-06)
+
+Included in the daily table above (the `garden` row). Garden + expeditions: 4.6% (level 5), 6.5% (15), 5.3% (35) of daily income; +31.4% / +31.5% vs 2a at levels 15 / 35.
+- **Hybrids:** 8 pairs (neighbours on the 3-wide grid). A ready crop next to its partner becomes the hybrid 5% of the time, instead of the crop. Hybrids sell for the lower partner's price, so they add nothing to income. They're secret in the book until found; set *Crossbreeds* ₪100k + title.
+- **Giants:** 1 in 200 garden crops (rolled at planting), 3–10× normal weight, pay 2× the crop. The best one is the "Biggest giant" board (its size multiple). About +0.1% of daily income.
+- **Tide pool** (Fishing 10, 2 beds; modelled from level 15 with Coral harvested twice a day): Kelp 2 h ₪100→140, Sea Grapes 6 h ₪300→390, Coral 12 h ₪600→680, Pearl Oyster 24 h ₪1,200→1,500. Each harvest also gives 1 common + 1 fine Shells/Scales; the Pearl Oyster also gives a Flawless one and can be shiny. Set *Tide Pool* ₪60k + title. Tuned to keep the guard (planned: 2 fine materials, flawless from 12 h).

@@ -8,10 +8,11 @@
  *   npx tsx scripts/icons/build-items.ts
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import { items } from '../../src/content/items';
+import { crops } from '../../src/content/garden';
 import { baseOfShiny, isBookItem } from '../../src/content/collection';
 import { pickaxes, rods, shovels, weapons } from '../../src/content/tools';
 import { itemFrameSvg } from './itemArt';
@@ -50,5 +51,23 @@ for (const e of entries) {
   writeFileSync(join(outDir, `${e.id}.card.png`), card);
   manifest[e.id] = createHash('sha256').update(emoji).digest('hex').slice(0, 6);
 }
+// Garden card art (src/lib/cards.ts gardenCard): a "wilted" picture of every crop (brownish and
+// desaturated), and the growth-stage and badge icons, white or tinted, from game-icons.net
+const WILT = '0.40 0.45 0.10 0 0.02  0.32 0.40 0.08 0 0.01  0.22 0.28 0.07 0 0  0 0 0 1 0';
+for (const c of crops) {
+  const a = ITEM_ART[c.id]!;
+  const inner = itemFrameSvg(a.icon, c.rarity, 256).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><filter id="w"><feColorMatrix type="matrix" values="${WILT}"/></filter></defs><g filter="url(#w)">${inner}</g></svg>`;
+  writeFileSync(join(outDir, `${c.id}.wilted.png`), render(svg, 256));
+}
+const gardenDir = join(__dirname, '..', '..', 'assets', 'garden');
+mkdirSync(gardenDir, { recursive: true });
+const icons = JSON.parse(readFileSync(join(__dirname, '..', '..', 'node_modules', '@iconify-json', 'game-icons', 'icons.json'), 'utf8')) as { icons: Record<string, { body: string }> };
+const flat = (name: string, color: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 512 512"><g fill="${color}" color="${color}">${icons.icons[name]!.body}</g></svg>`;
+for (const [file, name, color] of [
+  ['seed', 'plant-seed', '#e9d6aa'], ['sprout', 'sprout', '#8ee07a'], ['leafy', 'three-leaves', '#8ee07a'],
+  ['tide-sprout', 'sprout', '#5ee0d0'], ['tide-leafy', 'algae', '#5ee0d0'], ['lock', 'padlock', '#ffffff'], ['drop', 'water-drop', '#ffffff'],
+] as const) writeFileSync(join(gardenDir, `${file}.png`), render(flat(name, color), 128));
+
 writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 console.log(`✅ Rendered ${entries.length} items to assets/items/ (emoji 128 px, card 256 px)`);

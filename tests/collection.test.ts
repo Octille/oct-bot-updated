@@ -21,8 +21,8 @@ const ID = (n: number) => `5000000000000000${String(n).padStart(2, '0')}`;
 describe('collection book content', () => {
   it('pages, sets and shinies fit together', () => {
     expect(livePages().map((p) => p.id)).toEqual(['fish', 'wildlife', 'gems', 'treasures', 'bugs', 'fossils', 'harvest']);
-    expect(BOOK_ITEMS).toHaveLength(174);
-    expect(new Set(BOOK_ITEMS).size).toBe(174);
+    expect(BOOK_ITEMS).toHaveLength(186);
+    expect(new Set(BOOK_ITEMS).size).toBe(186);
     for (const id of BOOK_ITEMS) expect(getItem(id), id).toBeTruthy();
     for (const s of bookSets) {
       const page = bookPages.find((p) => p.id === s.page)!;
@@ -32,14 +32,14 @@ describe('collection book content', () => {
       expect(s.coins).toBeLessThanOrEqual(250_000);
     }
     // Shinies: one per book item, 5× the price, always treated as rare by bulk sales
-    expect(items.filter((i) => i.id.endsWith('_s'))).toHaveLength(174);
+    expect(items.filter((i) => i.id.endsWith('_s'))).toHaveLength(186);
     expect(getItem(shinyId('fish_sardine'))!.sellPrice).toBe(getItem('fish_sardine')!.sellPrice * 5);
     expect(isRareItem(shinyId('fish_sardine'))).toBe(true);
     // Steps: found ≥ ceil(percent × size), like the fishdex
     expect(stepReached(3, 13, 25)).toBe(false);
     expect(stepReached(4, 13, 25)).toBe(true);
     // Area sets: one per area beyond the first, ₪25k–250k by tier
-    expect(bookSets).toHaveLength(33);
+    expect(bookSets).toHaveLength(35);
     expect(bookSets.filter((s) => s.coins === 250_000).map((s) => s.id).sort()).toEqual(['abyss', 'badlands', 'legends', 'sunken', 'void']);
   });
 

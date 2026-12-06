@@ -1,3 +1,5 @@
+import { isHybrid } from '../../content/garden';
+import { getProfile } from '../../services/economy';
 import { withItemArt } from '../../lib/itemArt';
 import { SlashCommandBuilder } from 'discord.js';
 import { defineCommand } from '../../framework/types';
@@ -19,12 +21,14 @@ export default defineCommand({
     .addStringOption((o) => o.setName('item').setDescription('Item name').setRequired(true).setAutocomplete(true)),
   category: 'economy',
   async autocomplete(interaction) {
-    await interaction.respond(itemChoices(interaction.options.getFocused()));
+    // Hybrids (content/garden.ts) stay secret until you've found them
+    const found = new Set((await getProfile(interaction.user.id)).book?.found ?? []);
+    await interaction.respond(itemChoices(interaction.options.getFocused(), (id) => !isHybrid(id) || found.has(id)));
   },
   async execute({ interaction, profile }) {
     const id = interaction.options.getString('item', true);
     const item = getItem(id);
-    if (!item) throw new UserError("I don't know that item.");
+    if (!item || (isHybrid(id) && !(profile.book?.found ?? []).includes(id))) throw new UserError("I don't know that item.");
     const info = rarityInfo[item.rarity];
     const shop = basics.find((b) => b.id === id);
     const crate = getCrate(id);

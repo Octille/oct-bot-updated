@@ -4,13 +4,13 @@ import type { BoardField } from './boardStats';
 import { SeasonScore } from '../models/Events';
 import { currentSeason } from './seasons';
 
-export type Metric = 'coins' | 'level' | 'server' | 'fish' | 'gambling' | 'streak' | 'fishdex' | 'achievements' | 'season';
+export type Metric = 'coins' | 'level' | 'server' | 'fish' | 'gambling' | 'streak' | 'fishdex' | 'achievements' | 'season' | 'giant';
 /** The brief's six boards first, then two extras. */
-export const metrics: Metric[] = ['coins', 'server', 'level', 'fish', 'gambling', 'streak', 'season', 'fishdex', 'achievements'];
+export const metrics: Metric[] = ['coins', 'server', 'level', 'fish', 'gambling', 'streak', 'season', 'fishdex', 'achievements', 'giant'];
 
 /** The stored, indexed value each board sorts by (see services/boardStats.ts). */
 const FIELD: Record<Exclude<Metric, 'server' | 'season'>, BoardField> = {
-  coins: 'netWorth', level: 'level', fish: 'fish', gambling: 'gambling', streak: 'streak', fishdex: 'fishdex', achievements: 'achievements',
+  coins: 'netWorth', level: 'level', fish: 'fish', gambling: 'gambling', streak: 'streak', fishdex: 'fishdex', achievements: 'achievements', giant: 'giant',
 };
 
 export interface Row {

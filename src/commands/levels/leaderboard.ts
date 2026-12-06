@@ -18,7 +18,7 @@ import { row, select } from '../../ui/kit';
 
 const LABEL: Record<Metric, string> = {
   coins: 'Net worth', server: 'Server level', level: 'Account level', fish: 'Fish caught', gambling: 'Gambling winnings',
-  streak: 'Daily streak', season: 'This season', fishdex: 'Fishdex', achievements: 'Achievements',
+  streak: 'Daily streak', season: 'This season', fishdex: 'Fishdex', achievements: 'Achievements', giant: 'Biggest giant',
 };
 
 function valueText(metric: Metric, r: Pick<Row, 'value' | 'prestige' | 'level'>): string {
@@ -32,6 +32,8 @@ function valueText(metric: Metric, r: Pick<Row, 'value' | 'prestige' | 'level'>)
     case 'streak': return `${num(r.value)} day${r.value === 1 ? '' : 's'}`;
     case 'achievements': return `${r.value} / ${achievements.length}`;
     case 'season': return `${num(r.value)} points`;
+    // A giant crop's size as a multiple of a normal one (services/garden.ts)
+    case 'giant': return `${(r.value / 100).toFixed(1)}× normal size`;
   }
 }
 

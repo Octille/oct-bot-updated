@@ -116,7 +116,9 @@ export const bookSets: readonly BookSet[] = [
   ...areaSet('treasures', 'dig', 'sunken', 'Sunken City', 'Atlantean', 5, (id) => treasures.find((t) => t.id === id)?.area),
   // Garden (content/garden.ts): one set per grow time
   ...([[1, 'quick', 'Quick Growers', 'Green Thumb', 20_000], [4, 'veg', 'Veg Patch', 'Gardener', 40_000], [8, 'big', 'Big Harvest', 'Harvester', 80_000], [24, 'rare', 'Rare Blooms', 'Master Gardener', 150_000]] as const)
-    .map(([h, id, name, titleName, coins]): BookSet => ({ id: `garden_${id}`, page: 'harvest', name, items: crops.filter((c) => c.growHours === h).map((c) => c.id), coins, title: `title_garden_${id}`, titleName })),
+    .map(([h, id, name, titleName, coins]): BookSet => ({ id: `garden_${id}`, page: 'harvest', name, items: crops.filter((c) => c.growHours === h && !c.tide && !c.hybrid).map((c) => c.id), coins, title: `title_garden_${id}`, titleName })),
+  { id: 'tidepool', page: 'harvest', name: 'Tide Pool', items: crops.filter((c) => c.tide).map((c) => c.id), coins: 60_000, title: 'title_tidekeeper', titleName: 'Tidekeeper' },
+  { id: 'crossbreeds', page: 'harvest', name: 'Crossbreeds', items: crops.filter((c) => c.hybrid).map((c) => c.id), coins: 100_000, title: 'title_crossbreeder', titleName: 'Crossbreeder' },
   // Bugs (content/bugs.ts)
   { id: 'pests', page: 'bugs', name: 'Garden Pests', items: ['bug_ant', 'bug_fly', 'bug_snail', 'bug_slug', 'bug_earwig', 'bug_mite'], coins: 20_000, title: 'title_pest_control', titleName: 'Pest Control' },
   { id: 'beetles', page: 'bugs', name: 'Beetle Hall', items: ['bug_shieldbug', 'bug_scarab', 'bug_longhorn', 'bug_stagbeetle', 'bug_hercules'], coins: 120_000, title: 'title_beetle_keeper', titleName: 'Beetle Keeper' },

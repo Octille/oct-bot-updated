@@ -10,7 +10,7 @@ import { logError } from '../lib/logger';
  */
 
 
-export const boardFields = ['netWorth', 'level', 'fish', 'gambling', 'streak', 'fishdex', 'achievements'] as const;
+export const boardFields = ['netWorth', 'level', 'fish', 'gambling', 'streak', 'fishdex', 'achievements', 'giant'] as const;
 export type BoardField = (typeof boardFields)[number];
 
 const inventoryValue = {
@@ -38,6 +38,8 @@ export const boardExpr: Record<BoardField, unknown> = {
   streak: { $ifNull: ['$streak.count', 0] },
   fishdex: { $size: { $objectToArray: { $ifNull: ['$fishdex', {}] } } },
   achievements: { $size: { $objectToArray: { $ifNull: ['$achievements', {}] } } },
+  // Biggest giant crop, as its size multiple ×100 (services/garden.ts)
+  giant: { $ifNull: ['$garden.giant.score', 0] },
 };
 
 /**

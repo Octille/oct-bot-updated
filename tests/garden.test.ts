@@ -5,11 +5,12 @@ vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNo
 import { useTestDatabase } from './helpers/db';
 import * as eco from '../src/services/economy';
 import { User } from '../src/models/User';
-import { crops, gardenRules, getCrop, seedId } from '../src/content/garden';
+import { crops, crops as all, gardenRules, getCrop, hybridOf, neighbours, seedId } from '../src/content/garden';
+import { gardenCard, loadGardenArt } from '../src/lib/cards';
 import { bugs } from '../src/content/bugs';
 import { getItem } from '../src/content/items';
 import { livePages } from '../src/content/collection';
-import { plotOf, rollHarvest, wateredReadyAt } from '../src/game/garden';
+import { plotOf, rollGiant, rollHarvest, wateredReadyAt } from '../src/game/garden';
 import { buyPlot, harvestAll, plant, plotsOf, waterAll } from '../src/services/garden';
 import { collectExpedition, expectedExpeditionCoins, rollExpedition, startExpedition } from '../src/services/expeditions';
 import { petPerk } from '../src/services/pets';
@@ -22,9 +23,9 @@ const ID = (n: number) => `8000000000000000${String(n).padStart(2, '0')}`;
 const at = (x: number) => ({ next: () => x });
 
 describe('garden rules', () => {
-  it('16 crops (the Harvest page), every grow time pays about the same per hour; 24 bugs (the Bugs page)', () => {
-    expect(crops).toHaveLength(16);
-    for (const c of crops) {
+  it('16 garden crops (plus tide crops and hybrids on the Harvest page), every grow time pays about the same per hour; 24 bugs', () => {
+    expect(crops.filter((c) => !c.tide && !c.hybrid)).toHaveLength(16);
+    for (const c of crops.filter((x) => !x.tide && !x.hybrid)) {
       expect(getItem(c.id)?.type).toBe('crop');
       expect(getItem(seedId(c))?.type).toBe('seed');
       const perHour = (c.sellPrice - c.seedPrice) / c.growHours;
@@ -63,7 +64,7 @@ describe('expeditions and reminders (rules)', () => {
     expect(bad.failed).toBe(true);
     expect(bad.coins).toBe(Math.round(good.coins / 2));
     expect(rollExpedition(10, 8, 'safe', at(0)).failed).toBe(false);
-    expect(expectedExpeditionCoins(10, 1, 'safe')).toBe(150);
+    expect(expectedExpeditionCoins(10, 1, 'safe')).toBe(130);
     const pet = { pet: { species: 'cat', level: 10, happiness: 100, caredAt: new Date() } };
     expect(petPerk(pet as never, 'cat')).toBeGreaterThan(0);
     expect(petPerk({ ...pet, expedition: { endsAt: new Date(Date.now() + H) } } as never, 'cat')).toBe(0);
@@ -102,10 +103,10 @@ describe('garden, expeditions, reminders (database)', () => {
     await eco.loadProfile(ID(1));
     await User.updateOne({ _id: ID(1) }, { $set: { wallet: 100_000, 'account.level': 5, 'inventory.seed_carrot': 1 } });
     const a = await plant(ID(1), 'crop_carrot');
-    expect(a).toEqual({ plot: 0, bought: false });
+    expect(a).toMatchObject({ plot: 0, bought: false });
     const b = await plant(ID(1), 'crop_pumpkin');
-    expect(b).toEqual({ plot: 1, bought: true });
-    await expect(plant(ID(1), 'crop_carrot')).rejects.toThrow(/No empty plot/);
+    expect(b).toMatchObject({ plot: 1, bought: true });
+    await expect(plant(ID(1), 'crop_carrot')).rejects.toThrow(/No empty bed/);
     expect(await waterAll(ID(1))).toBe(2);
     await expect(waterAll(ID(1))).rejects.toThrow(/Nothing to water/);
     await expect(harvestAll(ID(1))).rejects.toThrow(/Nothing is ready/);
@@ -134,7 +135,7 @@ describe('garden, expeditions, reminders (database)', () => {
     await expect(collectExpedition(ID(2))).rejects.toThrow(/Not back yet/);
     await User.updateOne({ _id: ID(2) }, { $set: { 'expedition.endsAt': new Date(Date.now() - 1_000) } });
     const loot = await collectExpedition(ID(2), null, at(0.5));
-    expect(loot.coins).toBe(15 * 5 * 4);
+    expect(loot.coins).toBe(13 * 5 * 4);
     expect((await eco.getProfile(ID(2))).wallet).toBe(1_000 + loot.coins);
     await expect(collectExpedition(ID(2))).rejects.toThrow(/No expedition/);
   });
@@ -149,5 +150,68 @@ describe('garden, expeditions, reminders (database)', () => {
     expect(due.map((d) => d.userId)).toEqual([ID(3)]);
     expect(due[0]!.crops).toEqual(['crop_carrot']);
     expect(await claimDuePings()).toEqual([]);
+  });
+});
+
+describe('garden card, hybrids, giants and the tide pool', () => {
+  it('hybrids come from neighbours on the 3-wide grid; giants are 3–10× and tide crops never grow giant', async () => {
+    expect(hybridOf('crop_potato', 'crop_tomato')).toBe('crop_tomtato');
+    expect(hybridOf('crop_carrot', 'crop_tomato')).toBeNull();
+    expect(neighbours(0, 6).sort()).toEqual([1, 3]);
+    expect(neighbours(4, 6).sort()).toEqual([1, 3, 5]);
+    expect(neighbours(1, 2)).toEqual([0]);
+    const pumpkin = all.find((c) => c.id === 'crop_pumpkin')!;
+    const kg = rollGiant(pumpkin, { next: () => 0 })!;
+    expect(kg).toBeGreaterThanOrEqual(pumpkin.kg * 3);
+    expect(rollGiant(pumpkin, { next: () => 0.5 })).toBeNull();
+    expect(rollGiant(all.find((c) => c.id === 'crop_kelp')!, { next: () => 0 })).toBeNull();
+    for (const c of all) expect(getItem(c.id), c.id).toBeTruthy();
+    expect(all.filter((c) => c.hybrid).every((c) => !getItem(`seed_${c.id.slice(5)}`))).toBe(true);
+  });
+
+  it('the card renders every bed state, fast and under 1 MB', async () => {
+    await loadGardenArt(all.map((c) => c.id));
+    const t = Date.now();
+    const png = gardenCard({
+      title: 'Your garden', status: '2 ready · next in 35m',
+      land: [
+        { state: 'ready', crop: 'crop_carrot', name: 'Carrot', sub: 'Ready' },
+        { state: 'sprout', crop: 'crop_tomato', name: 'Tomato', sub: '2h 10m', progress: 0.3, watered: true, ping: true },
+        { state: 'giant', crop: 'crop_pumpkin', name: 'Pumpkin', sub: 'Ready', giant: 'GIANT · 412 kg' },
+        { state: 'wilted', crop: 'crop_grapes', name: 'Grapes', sub: 'Wilted · half value' },
+        { state: 'empty', name: 'Empty', sub: 'Pick a seed' },
+        { state: 'locked', name: 'Locked', sub: '₪60,000' },
+      ],
+      tide: [{ state: 'ready', crop: 'crop_kelp', name: 'Kelp', sub: 'Ready' }, { state: 'leafy', crop: 'crop_coral', name: 'Coral', sub: '5h', progress: 0.6 }],
+    });
+    expect(png.length).toBeLessThan(1_000_000);
+    expect(Date.now() - t).toBeLessThan(2_000);
+  });
+});
+
+describe('tide pool and giants (database)', () => {
+  useTestDatabase();
+
+  it('the tide pool opens at Fishing 10 and takes only tide crops', async () => {
+    await eco.loadProfile(ID(5));
+    await User.updateOne({ _id: ID(5) }, { $set: { wallet: 100_000, 'account.level': 5 } });
+    await expect(plant(ID(5), 'crop_kelp')).rejects.toThrow(/Fishing 10/);
+    await User.updateOne({ _id: ID(5) }, { $set: { 'skills.fish': 2_025 } });
+    const r = await plant(ID(5), 'crop_kelp');
+    expect(r.area).toBe('tide');
+    expect(plotsOf(await eco.getProfile(ID(5)), Date.now(), 'tide')[0]!.state).toBe('growing');
+    expect(plotsOf(await eco.getProfile(ID(5)))[0]!.state).toBe('empty');
+  });
+
+  it('a giant pays double and sets the best giant (the board value)', async () => {
+    await eco.loadProfile(ID(6));
+    const ready = { crop: 'crop_pumpkin', plantedAt: new Date(Date.now() - 9 * H), readyAt: new Date(Date.now() - 60_000), watered: false, ping: false, reminded: false, giantKg: 40 };
+    await User.updateOne({ _id: ID(6) }, { $set: { 'account.level': 5, 'garden.slots': [ready] } });
+    const h = await harvestAll(ID(6));
+    expect(h.giants).toEqual([{ crop: 'crop_pumpkin', kg: 40, best: true }]);
+    expect(h.coins).toBe(2_700);
+    const u = (await User.findById(ID(6)).lean())!;
+    expect(u.garden?.giant?.score).toBe(500);
+    expect(u.board?.giant).toBe(500);
   });
 });

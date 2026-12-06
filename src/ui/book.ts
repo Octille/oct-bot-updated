@@ -1,3 +1,4 @@
+import { isHybrid } from '../content/garden';
 import { AttachmentBuilder, type EmbedBuilder } from 'discord.js';
 import { bookSets, livePages, type BookPage } from '../content/collection';
 import { getItem } from '../content/items';
@@ -64,7 +65,9 @@ export async function bookView(viewer: string, p: Profile, ownerName: string, vi
     notes.length ? '' : null,
     `Found **${prog.found}/${prog.total}**${prog.shiny ? ` · ✨ ${prog.shiny} shiny` : ''}${prog.complete && page.luckFor ? ` · page complete: **+1 luck**` : ''}`,
     next ? `Next: **${next.percent}%** (${Math.ceil((next.percent / 100) * prog.total)} found) pays ${coins(next.coins)}` : null,
-    missing.length && missing.length <= 5 ? `Still missing: ${missing.map((id) => getItem(id)?.name ?? id).join(', ')}` : null,
+    // Hybrids stay secret until found
+    missing.length && missing.length <= 5 ? `Still missing: ${missing.map((id) => (isHybrid(id) ? '???' : getItem(id)?.name ?? id)).join(', ')}` : null,
+    page.id === 'harvest' ? '-# Some crops cross into secret hybrids when they grow side by side in /garden.' : null,
     sets.length ? `Sets: ${sets.map((s) => `${s.name} ${s.items.filter((id) => found.has(id)).length}/${s.items.length}`).join(' · ')}` : null,
     '-# Found means caught or found yourself: gifts and trades don\'t count. 1 in 256 finds is shiny.',
   ].filter((l) => l !== null).join('\n')).setImage('attachment://book.png');

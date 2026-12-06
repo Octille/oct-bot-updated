@@ -31,7 +31,7 @@ export const expeditionRules = {
   minPetLevel: 3,
   hours: [1, 4, 8] as const,
   /** Coins per hour per pet level, before the risk multiplier. */
-  coinsPerLevelHour: 15,
+  coinsPerLevelHour: 13,
   risk: {
     safe: { label: 'Safe', mult: 1, failChance: 0, collectibleChance: 0.02, grades: { common: 100, fine: 0, flawless: 0 } },
     normal: { label: 'Normal', mult: 1.3, failChance: 0.1, collectibleChance: 0.05, grades: { common: 70, fine: 30, flawless: 0 } },
