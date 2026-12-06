@@ -1,0 +1,17 @@
+16x16
+......kk..kk....
+.....klGkklGk...
+..kk.kGlGkGlGkk.
+.klGkkGlGGlGkGlk
+.kGlGkgGlGGkGlGk
+..kGlGkgGGgkGlk.
+..kkgGGkGGkGGgk.
+.klGkgGGGGGGgk..
+.kGlGGkgGGgkGlk.
+..kgGGGkGGkGGlGk
+...kkgGGGGGGgkk.
+.....kkgGGgkk...
+.......kGGk.....
+...kkkWWWWWWkk..
+..kWsWWWWWWWWWk.
+..kkkkkkkkkkkkk.

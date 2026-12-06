@@ -1,0 +1,10 @@
+9x9
+.kkkkkkk.
+kGGGGGGlk
+kGGGGGkLk
+kGGGGkLGk
+kLkGkLGGk
+kGLkLGGGk
+kGGLGGGGk
+kgGGGGGgk
+.kkkkkkk.
