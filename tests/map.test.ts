@@ -17,10 +17,13 @@ describe('/map (Oct\'s Island card)', () => {
     expect(out.files?.map((f) => f.name)).toEqual(['map.png']);
     const text = list!.description!;
     expect(text).toMatch(/\*\*Coast\*\* · Fishing 1: \*\*Pond\*\*/);
-    expect(text).toMatch(/Next: River at Fishing 10/);
+    expect(text).toMatch(/Next: River \(Fishing 10 and a Fiberglass Rod\)/);
     expect(text.match(/Next:/g)).toHaveLength(4);
     // No list of every locked area: one "Next" line per region only
     expect(text).not.toMatch(/Abyss|Void Rift|Badlands|Sunken City/);
+    // Level and tool together read as one bracket
+    const both = render('map', ctx({ skills: { mine: 25 * 29 ** 2 }, tools: { pickaxe: { id: 'pick_iron' } } })).embeds[1]!.toJSON().description!;
+    expect(both).toMatch(/Next: Magma Depths \(Mining 30 and a Gold Pickaxe\)/);
     expect(out.components.length).toBeLessThanOrEqual(5);
   });
 

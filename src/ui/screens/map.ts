@@ -65,7 +65,9 @@ function view(ctx: ScreenCtx): Payload {
     const next = areas[r.skill].find((a) => areaLock(p, r.skill, a.tier));
     if (next) {
       const lock = areaLock(p, r.skill, next.tier)!;
-      lines.push(`-# Next: ${next.name} ${lock.startsWith('a ') ? 'with' : 'at'} ${lock}`);
+      // "at Fishing 30", "with a Steel Shovel", or both in brackets: "(Mining 30 and a Gold Pickaxe)"
+      const both = lock.split(' + ');
+      lines.push(`-# Next: ${next.name} ${both.length > 1 ? `(${both.join(' and ')})` : `${lock.startsWith('a ') ? 'with' : 'at'} ${lock}`}`);
     }
     if (open.length) {
       components.push(select(ids.act(ctx.owner, ctx.origin, 'map', 'go', r.skill), `Go: ${r.name} (${skillInfo[r.skill].name})…`, open.map((a) => ({
