@@ -1,14 +1,15 @@
-# RPG Phase 1: "The island" (design, not built)
+# RPG Phase 1: "The island"
 
 Oct's Island is a cosy seaside RPG frame around what OctBot already has. Every server is a town on the island; the 20 areas are its regions; five townsfolk give the activities a voice. Phase 1 adds no new coins: quest rewards are recipes, titles and shortcuts (BALANCE.md caps hold). Season 1 (Dec 10) and the winter event (Dec 18) are not touched.
 
 Map mockup: `~/Desktop/octbot-map-mockup.png` (Minimal garden style, game-icons.net only).
 
-**Built 2026-12-06 (non-visual parts, owner's decision):** quest chains (approved dialogue), prologue, story voice, lore, journal, wishlist, adventurer-level rename, usage events. Not built yet: the map card and any new art (waiting for the pixel art, docs/ART.md); the command folds (re-proposed after 30 days of usage data). Differences from the plan:
+**Built 2026-12-06 (non-visual parts, owner's decision):** quest chains (approved dialogue), prologue, story voice, lore, journal, wishlist, adventurer-level rename, usage events. Not built yet: the command folds (re-proposed after 30 days of usage data). Differences from the plan:
 - `/map` is text for now (the four regions, locks, and a "Go to…" menu per region that starts the activity in that area). No raid marker on it yet: the raid is a journal goal.
 - `/adventure`, `/map` and the journal use the existing menu screens (embed text, private), not Components V2: a Components V2 message can't switch back to the embed screens the journal links to.
 - Wishlist: marked with `/collection wish:`. A find says "⭐ On your wishlist!" on the result itself, and the journal has a Wishlist section (where each one turns up, and "in the shop today" when the merchant stocks it). No DMs (owner's decision).
-- `/map` and `/adventure` are hidden from Discord (`hidden: true`): `/map` is a text placeholder until the illustrated map, and `/adventure` is Phase 3's name. Both still open from buttons (Oct's last step, the journal); the townsfolk live under /menu › Quests & townsfolk › Townsfolk. Oct's last step reads "Open the island map".
+- **The map and portraits shipped 2026-12-06 (owner-approved mockups):** `/map` shows the pixel card (`src/lib/pixelMap.ts`: one soft fog layer per region that lifts round open areas, one next-unlock badge per region, pins in the region colours, a red pin on the last area you went to, the adventurer level in the banner) right under the title, then one line per region (open areas in bold, "Next: …") and the Go menus. The townsfolk have pixel portraits (`scripts/sprites/folk.py`, emoji `it_npc_<id>`) in quest titles, dialogue, the quest thumbnail, the journal and their buttons. `/map` is a command again.
+- `/adventure` is hidden from Discord (`hidden: true`): it's Phase 3's name. Both still open from buttons (Oct's last step, the journal); the townsfolk live under /menu › Quests & townsfolk › Townsfolk. Oct's last step reads "Open the island map".
 - Oct's last step (open `/map`) is open to everyone who's past getting started, veterans included.
 
 ## 1. What gets built

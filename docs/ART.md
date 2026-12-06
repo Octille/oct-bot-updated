@@ -9,6 +9,7 @@ Status: **draft**. Nothing here is built; the pilot (Oct, 6 items, `/garden`) co
 - **Bot interface = crisp line icons** (our Tabler set, `src/content/icons.ts`): the music player, TTS, settings, moderation, help, menus, buttons, status icons (success, error, warning, info), rarity gems, badges, medals, and everything in titles, headers and buttons.
 - **Game world = pixel art**: items, fish, animals, gems, crops, materials, seeds, tools, pets, crates, garden stages, and the game cards (garden, collection book; later the map and town).
 - The 89 pixel UI icons in `assets/sprites/icons/` stay in the repo, unused.
+- **Townsfolk portraits** (`assets/sprites/chars/`, emoji `it_npc_<id>`) are game-world characters, not interface icons: they appear next to their quests, journal lines and dialogue, and may sit on grey buttons (the one exception to "icons only on green/blue buttons").
 
 ## 1. Palette: "Oct 26"
 

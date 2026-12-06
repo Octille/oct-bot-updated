@@ -12,8 +12,8 @@ import { hubExpired } from './screens/hub';
 import { moduleFor, render } from './screens';
 import { MORE, type Origin, type Payload, type ScreenCtx } from './kit';
 
-function ctxFor(user: User, origin: Origin, profile: Profile, note?: string, permissions?: string | null): ScreenCtx {
-  return { owner: user.id, origin, profile, userName: user.globalName ?? user.username, note, permissions };
+function ctxFor(user: User, origin: Origin, profile: Profile, note?: string, permissions?: string | null, town?: string): ScreenCtx {
+  return { owner: user.id, origin, profile, userName: user.globalName ?? user.username, note, permissions, town };
 }
 
 /** Gambling is allowed in servers that haven't switched it off, never in DMs. Cached per server. */
@@ -69,7 +69,7 @@ const navigate = defineComponent({
     }
     const payload = path === 'hub'
       ? await hubPayload(interaction.user, profile, interaction.guildId)
-      : render(path, ctxFor(interaction.user, origin as Origin, profile, undefined, interaction.memberPermissions?.bitfield.toString() ?? null));
+      : render(path, ctxFor(interaction.user, origin as Origin, profile, undefined, interaction.memberPermissions?.bitfield.toString() ?? null, interaction.guild?.name));
     await interaction.update(payload);
   },
 });
@@ -81,7 +81,7 @@ const act = defineComponent({
     const [origin = 'c', path = 'hub', action = '', ...args] = id.args;
     const mod = moduleFor(path);
     if (!mod.act) return;
-    const ctx = ctxFor(interaction.user, origin as Origin, profile, undefined, interaction.memberPermissions?.bitfield.toString() ?? null);
+    const ctx = ctxFor(interaction.user, origin as Origin, profile, undefined, interaction.memberPermissions?.bitfield.toString() ?? null, interaction.guild?.name);
     const result = await mod.act(path.split('.'), action, args, interaction, ctx);
     if ('handled' in result) return;
 

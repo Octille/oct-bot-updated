@@ -1,9 +1,12 @@
-import type { ButtonInteraction } from 'discord.js';
+import { AttachmentBuilder, type ButtonInteraction } from 'discord.js';
 import { areas, skillInfo, type SkillId } from '../../content/skills';
-import { areaLock, skillLevel, skillXpOf } from '../../game/skills';
+import { areaLock, currentArea, skillLevel, skillXpOf } from '../../game/skills';
+import { levelFromXp } from '../../content/levels';
+import { getNpc } from '../../content/townsfolk';
+import { pixelIslandMap, type MapData } from '../../lib/pixelMap';
 import { embed } from '../../lib/embeds';
 import { UserError } from '../../lib/errors';
-import { icon } from '../../lib/icons';
+import { icon, titleIcon } from '../../lib/icons';
 import { launchCommand } from '../../framework/launch';
 import { noteUse } from '../../services/commandStats';
 import { getProfile } from '../../services/economy';
@@ -12,44 +15,67 @@ import { back, btn, ids, NAV, row, select, type Payload, type ScreenCtx } from '
 import type { ScreenModule } from './types';
 
 /**
- * /map (RPG Phase 1): Oct's Island as text for now (the illustrated map comes with the pixel art): the
- * four regions and their 20 areas, locked ones with what they need, and a "Go to…" menu per region that
- * starts the activity in the area you picked.
+ * /map (RPG Phase 1): Oct's Island as a pixel-art card (src/lib/pixelMap.ts) right under the title, then one
+ * line per region (open areas in bold, the next unlock under it) and a "Go to…" menu per region that starts
+ * the activity in the area you picked. Two embeds, because Discord puts an embed's image below its text.
  */
-export const REGIONS: { skill: SkillId; name: string; emoji: string }[] = [
-  { skill: 'fish', name: 'The Coast', emoji: '🌊' },
-  { skill: 'mine', name: 'The Caves', emoji: '⛰️' },
-  { skill: 'hunt', name: 'The Wilds', emoji: '🌲' },
-  { skill: 'dig', name: 'The Ruins', emoji: '🏛️' },
+export const REGIONS: { skill: SkillId; name: string }[] = [
+  { skill: 'fish', name: 'Coast' },
+  { skill: 'mine', name: 'Caves' },
+  { skill: 'hunt', name: 'Wilds' },
+  { skill: 'dig', name: 'Ruins' },
 ];
+
+/** The last activity you did (latest cooldown) and the area it's set to: the red pin. */
+function lastVisit(p: ScreenCtx['profile']): MapData['here'] {
+  const cds = p.cooldowns as unknown as Map<string, Date> | Record<string, Date> | undefined;
+  const at = (k: string) => {
+    const v = cds instanceof Map ? cds.get(k) : cds?.[k];
+    return v ? new Date(v).getTime() : 0;
+  };
+  const best = REGIONS.map((r) => ({ r: r.skill, t: at(r.skill) })).sort((x, y) => y.t - x.t)[0]!;
+  return best.t ? { region: best.r, tier: currentArea(p, best.r) } : undefined;
+}
+
+export function mapData(ctx: ScreenCtx): MapData {
+  const p = ctx.profile;
+  const regions = {} as MapData['regions'];
+  for (const r of REGIONS) {
+    const level = skillLevel(skillXpOf(p, r.skill));
+    regions[r.skill] = areas[r.skill].map((a) => {
+      const lock = areaLock(p, r.skill, a.tier);
+      return { tier: a.tier, locked: lock ? (level < a.level ? String(a.level) : '') : null };
+    });
+  }
+  return { town: ctx.town ?? 'your town', adventurerLevel: levelFromXp(p.account?.xp ?? 0).level, regions, here: lastVisit(p) };
+}
 
 function view(ctx: ScreenCtx): Payload {
   const p = ctx.profile;
-  const e = embed('economy').setTitle("🗺️ Oct's Island").setDescription([
-    ctx.note,
-    'The fog lifts as your skills grow. Pick an area below to go straight there.',
-  ].filter(Boolean).join('\n'));
+  const data = mapData(ctx);
+  const card = embed('economy').setTitle(`${titleIcon('map')} Map`).setImage('attachment://map.png');
+  if (ctx.note) card.setDescription(ctx.note);
+  const lines: string[] = [];
   const components = [];
   for (const r of REGIONS) {
-    const here = Math.min(5, Math.max(1, (p.areas as Record<string, number> | undefined)?.[r.skill] ?? 1));
     const level = skillLevel(skillXpOf(p, r.skill));
-    e.addFields({
-      name: `${r.emoji} ${r.name} · ${skillInfo[r.skill].name} ${level}`,
-      value: areas[r.skill].map((a) => {
-        const lock = areaLock(p, r.skill, a.tier);
-        return lock ? `🌫️ ~~${a.name}~~ · needs ${lock}` : `${a.emoji} **${a.name}**${a.tier === here ? ' · *you go here*' : ''}`;
-      }).join('\n'),
-      inline: true,
-    });
     const open = areas[r.skill].filter((a) => !areaLock(p, r.skill, a.tier));
+    const here = data.here?.region === r.skill ? data.here.tier : 0;
+    lines.push(`${icon(`region_${r.skill}`)} **${r.name}** · ${skillInfo[r.skill].name} ${level}: ${open.map((a) => `**${a.name}**${a.tier === here ? ` ${icon('here')}` : ''}`).join(' · ') || 'nothing open yet'}`);
+    const next = areas[r.skill].find((a) => areaLock(p, r.skill, a.tier));
+    if (next) {
+      const lock = areaLock(p, r.skill, next.tier)!;
+      lines.push(`-# Next: ${next.name} ${lock.startsWith('a ') ? 'with' : 'at'} ${lock}`);
+    }
     if (open.length) {
-      components.push(select(ids.act(ctx.owner, ctx.origin, 'map', 'go', r.skill), `Go: ${r.name.replace('The ', '')} (${skillInfo[r.skill].name})…`, open.map((a) => ({
+      components.push(select(ids.act(ctx.owner, ctx.origin, 'map', 'go', r.skill), `Go: ${r.name} (${skillInfo[r.skill].name})…`, open.map((a) => ({
         label: a.name, value: `${r.skill}.${a.tier}`, emoji: a.emoji, description: a.blurb,
       }))));
     }
   }
-  components.push(row(back(ctx, null), btn(ids.nav(ctx.owner, ctx.origin, 'adv'), 'Townsfolk', NAV)));
-  return { embeds: [e], components };
+  components.push(row(back(ctx, null), btn(ids.nav(ctx.owner, ctx.origin, 'adv'), 'Townsfolk', NAV, { emoji: getNpc('oct')!.emoji })));
+  const list = embed('economy').setDescription(lines.join('\n'));
+  return { embeds: [card, list], components, files: [new AttachmentBuilder(pixelIslandMap(data), { name: 'map.png' })], attachments: [] };
 }
 
 /** map */

@@ -9,6 +9,7 @@ import { ITEM_EMOJI_PREFIX } from '../content/itemArt';
 import { items } from '../content/items';
 import { pickaxes, rods, shovels, weapons } from '../content/tools';
 import { pets } from '../content/pets';
+import { npcs } from '../content/townsfolk';
 import { logError, logInfo } from './logger';
 
 /**
@@ -37,6 +38,8 @@ function holders(): Map<string, { emoji: string }[]> {
   }
   // Pets (art phase B): `pet_<species>`
   for (const [species, info] of Object.entries(pets)) add(`pet_${species}`, info);
+  // Townsfolk portraits (RPG): `npc_<id>`, shown in quest titles and dialogue, the journal and their buttons
+  for (const n of npcs) add(`npc_${n.id}`, n as unknown as { emoji: string });
   const boostItem: Record<string, string> = { xp: 'xp_boost', coin: 'coin_boost', luck: 'luck_potion' };
   for (const [kind, b] of Object.entries(boosts)) if (boostItem[kind]) add(boostItem[kind]!, b);
   return out;

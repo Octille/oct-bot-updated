@@ -1,4 +1,5 @@
 import { items as allItems } from '../src/content/items';
+import { npcs } from '../src/content/townsfolk';
 import { describe, expect, it } from 'vitest';
 // Loads every command and handler (also fills the command list the Help screen reads)
 import '../src/framework/registry';
@@ -124,8 +125,10 @@ describe('every menu screen', () => {
               }
               if (c.type === ComponentType.Button && 'label' in c && c.label) {
                 expect(c.label.length, `${where}: "${c.label}"`).toBeLessThanOrEqual(MAX_LABEL);
-                // Icons only on green/blue buttons; grey buttons (cooldowns, locked, navigation) never get one
-                if ('emoji' in c && c.emoji) {
+                // Icons only on green/blue buttons; grey buttons (cooldowns, locked, navigation) never get one.
+                // Townsfolk portraits are characters, not icons: they may sit on grey buttons (docs/ART.md 0)
+                const portrait = 'emoji' in c && !!c.emoji && (npcs.some((n) => n.emoji === c.emoji!.name) || !!c.emoji.name?.startsWith('it_npc_'));
+                if ('emoji' in c && c.emoji && !portrait) {
                   expect(c.style === ButtonStyle.Success || c.style === ButtonStyle.Primary, `${where}: icon on grey "${c.label}"`).toBe(true);
                 }
                 if (/^(Back|Menu|Prev|Next|Cancel|Refresh)$/.test(c.label)) expect('emoji' in c && c.emoji, `${where}: icon on ${c.label}`).toBeFalsy();

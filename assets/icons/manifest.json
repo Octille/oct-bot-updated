@@ -248,5 +248,13 @@
   "locked.grey": "1049fa",
   "cooldown.brand": "14207b",
   "cooldown.white": "f9ed52",
-  "cooldown.grey": "5c4c8b"
+  "cooldown.grey": "5c4c8b",
+  "map.brand": "2fe530",
+  "map.white": "2c1d32",
+  "map.grey": "3514d6",
+  "here.fixed": "300abe",
+  "region_fish.fixed": "70307d",
+  "region_mine.fixed": "6229ec",
+  "region_hunt.fixed": "51a403",
+  "region_dig.fixed": "f61c81"
 }

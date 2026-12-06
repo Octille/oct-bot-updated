@@ -5,7 +5,7 @@ vi.mock('../src/lib/logger', () => ({ logError: vi.fn(), logInfo: vi.fn(), logNo
 import { useTestDatabase } from './helpers/db';
 import * as eco from '../src/services/economy';
 import { User } from '../src/models/User';
-import { CHAIN_DONE, CHAIN_LENGTH, npcs, voiceLines } from '../src/content/townsfolk';
+import { CHAIN_DONE, CHAIN_LENGTH, npcs, voiceLines, getNpc } from '../src/content/townsfolk';
 import { STARTER_DONE, STARTER_STEPS } from '../src/content/starter';
 import { areas } from '../src/content/skills';
 import { getCosmetic } from '../src/content/cosmetics';
@@ -77,11 +77,11 @@ describe('townsfolk content', () => {
 });
 
 describe('placeholders and the wishlist', () => {
-  it('/map and /adventure are hidden from Discord and /help, but buttons can still open them', () => {
-    expect(commands.filter((c) => c.hidden).map((c) => c.data.name).sort()).toEqual(['adventure', 'map']);
+  it('/adventure is hidden from Discord and /help (Phase 3\'s name), but buttons can still open it; /map is a command again', () => {
+    expect(commands.filter((c) => c.hidden).map((c) => c.data.name).sort()).toEqual(['adventure']);
     const help = render('help.economy', { owner: ID(9), origin: 'c', profile: { _id: ID(9), wallet: 0, bank: 0 } as unknown as Profile, userName: 'Oct' });
     const text = JSON.stringify(help.embeds.map((e) => e.toJSON()));
-    expect(text).not.toMatch(/\/map\b|\/adventure\b/);
+    expect(text).not.toMatch(/\/adventure\b/);
   });
 
   it('a wishlist item says so on the find itself; the journal section shows where, and the merchant', () => {
@@ -201,7 +201,7 @@ describe('townsfolk chains (database)', () => {
     await User.updateOne({ _id: ID(7) }, { $set: { 'town.grit.step': 1, 'town.grit.base': 0, 'stats.mined': 9, 'onboarding.step': STARTER_DONE } });
     const p = await eco.getProfile(ID(7));
     const goals = journalGoals({ owner: ID(7), origin: 'h', profile: p, userName: 'Oct' });
-    expect(goals.map((g) => g.line)).toContain('**Old Grit wants a word**');
+    expect(goals.map((g) => g.line)).toContain(`${getNpc('grit')!.emoji} **Old Grit wants a word**`);
     const hub = render('hub', { owner: ID(7), origin: 'h', profile: p, userName: 'Oct' }).embeds[0]!.toJSON();
     expect(hub.fields?.find((f) => f.name === 'Today')?.value).toMatch(/Old Grit wants a word/);
     const talk = render('adv.grit', { owner: ID(7), origin: 'h', profile: p, userName: 'Oct' });

@@ -8,6 +8,7 @@
  *   assets/items/<crop>.wilted.png     256×256, crops: wilted in the garden
  *   assets/items/manifest.json         id → hash of the emoji image (src/lib/itemArt.ts uploads changes)
  * Shiny items (<id>_s) use their item's sprite with the shiny recolour and a sparkle.
+ * Townsfolk portraits are `npc_<id>` (64×64 sprites in assets/sprites/chars): emoji 128 px, card 256 px.
  *   npx tsx scripts/sprites/build-art.ts
  */
 import { createHash } from 'node:crypto';
@@ -15,6 +16,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { items } from '../../src/content/items';
 import { crops } from '../../src/content/garden';
+import { npcs } from '../../src/content/townsfolk';
 import { baseOfShiny, isBookItem } from '../../src/content/collection';
 import { pickaxes, rods, shovels, weapons } from '../../src/content/tools';
 import { remap, shiny, silhouette, sprite, spriteCanvas, WILTED, type Sprite } from '../../src/lib/pixel';
@@ -43,6 +45,17 @@ for (const id of ids) {
   writeFileSync(join(outDir, `${id}.emoji.png`), emoji);
   writeFileSync(join(outDir, `${id}.card.png`), png(s, 8));
   if (isBookItem(id)) writeFileSync(join(outDir, `${id}.silhouette.png`), png(silhouette(s), 8));
+  manifest[id] = createHash('sha256').update(emoji).digest('hex').slice(0, 6);
+}
+// Townsfolk portraits (64×64, scripts/sprites/folk.py): emoji at 2× (128 px), the quest thumbnail at 4×, 1× for the website
+for (const n of npcs) {
+  const s = sprite(`chars/${n.id}`);
+  if (!s) throw new Error(`No portrait for ${n.id}: add assets/sprites/chars/${n.id}.txt`);
+  const id = `npc_${n.id}`;
+  const emoji = png(s, 2);
+  writeFileSync(join(outDir, `${id}.png`), png(s, 1));
+  writeFileSync(join(outDir, `${id}.emoji.png`), emoji);
+  writeFileSync(join(outDir, `${id}.card.png`), png(s, 4));
   manifest[id] = createHash('sha256').update(emoji).digest('hex').slice(0, 6);
 }
 for (const c of crops) writeFileSync(join(outDir, `${c.id}.wilted.png`), png(remap(need(c.id), WILTED), 8));

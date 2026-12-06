@@ -10,6 +10,7 @@ export async function replyWithScreen(interaction: ChatInputCommandInteraction, 
     profile,
     userName: interaction.user.globalName ?? interaction.user.username,
     permissions: interaction.memberPermissions?.bitfield.toString() ?? null,
+    town: interaction.guild?.name,
     note,
   });
   if (interaction.deferred || interaction.replied) await interaction.editReply(payload);

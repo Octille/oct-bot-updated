@@ -49,6 +49,9 @@ const seg = (x: number, w: number, color: string, rounded = false) =>
 const knob = `<circle cx="32" cy="32" r="22" fill="${BAR_COLORS.knob}"/><circle cx="32" cy="32" r="8" fill="#ffffff" fill-opacity="0.9"/>`;
 const bar = (fallback: string, body: string): IconDef => ({ tabler: '', fallback, color: 'custom', svg: barSvg(body) });
 
+/** A solid dot in a region's map colour (src/lib/pixelMap.ts REGION_HEX), with the ink ring the map pins have. */
+const dot = (color: string, fallback: string): IconDef => ({ tabler: '', fallback, color, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="21" fill="#1E1A2E"/><circle cx="32" cy="32" r="16.5" fill="${color}"/></svg>` });
+
 const rarity = (r: Rarity, tabler: string, fallback: string): IconDef => ({ tabler, fallback, color: hex(rarityInfo[r].color), fill: true });
 
 export const iconDefs = {
@@ -163,6 +166,13 @@ export const iconDefs = {
   error: { tabler: 'circle-x', fallback: '❌', fill: true },
   locked: { tabler: 'lock', fallback: '🔒' },
   cooldown: { tabler: 'hourglass', fallback: '⏳' },
+  // Oct's Island (/map): the title, the "you were here" pin (the map marker's red) and the four region dots
+  map: { tabler: 'map-2', fallback: '🗺️' },
+  here: { tabler: 'map-pin', fallback: '📍', color: '#c0424b' },
+  region_fish: dot('#3bb7a8', '🔵'),
+  region_mine: dot('#999fb4', '⚪'),
+  region_hunt: dot('#77be55', '🟢'),
+  region_dig: dot('#c98a26', '🟠'),
 } satisfies Record<string, IconDef>;
 
 export type IconKey = keyof typeof iconDefs;

@@ -31,7 +31,7 @@ export function journalGoals(ctx: ScreenCtx, now = new Date()): Goal[] {
   // Townsfolk with a finished step: talk to them
   for (const n of npcs) {
     const c = chainOf(p, n.id);
-    if (c.claimable) goals.push({ id: `talk.${n.id}`, line: `**${n.name} wants a word**`, button: btn(nav('talk', `adv.${n.id}`), fit(`Talk to ${n.name}`), MAIN) });
+    if (c.claimable) goals.push({ id: `talk.${n.id}`, line: `${n.emoji} **${n.name} wants a word**`, button: btn(nav('talk', `adv.${n.id}`), fit(`Talk to ${n.name}`), MAIN, { emoji: n.emoji }) });
   }
   const claim = (['daily', 'weekly'] as const).reduce((k, s) => k + questSet(p, s).list.filter((q) => !q.claimed && questDone(p, q)).length, 0);
   if (claim) goals.push({ id: 'quests', line: `**${claim} quest${claim === 1 ? '' : 's'} to claim**`, button: btn(nav('quests', 'quests.daily'), 'Claim quests', MAIN) });
@@ -50,14 +50,14 @@ export function journalGoals(ctx: ScreenCtx, now = new Date()): Goal[] {
     const target = c.current.activity ?? (n.id === 'oct' ? 'map' : null);
     goals.push({
       id: `step.${n.id}`,
-      line: `${n.name}: ${c.current.task}${c.target > 1 ? ` (${c.progress}/${c.target})` : ''}`,
-      button: target ? btn(go('step', target), fit(target === 'map' ? 'Open the map' : `${n.name}: ${target}`), NAV) : null,
+      line: `${n.emoji} ${n.name}: ${c.current.task}${c.target > 1 ? ` (${c.progress}/${c.target})` : ''}`,
+      button: target ? btn(go('step', target), fit(target === 'map' ? 'Open the map' : `${n.name}: ${target}`), NAV, { emoji: n.emoji }) : null,
     });
   }
   // Nobody met yet (and the prologue's done): meet the townsfolk
   const unmet = npcs.filter((n) => n.id !== 'oct' && chainOf(p, n.id).step === 0);
   if (unmet.length && chainOf(p, 'oct').step >= CHAIN_DONE) {
-    goals.push({ id: 'meet', line: `${unmet.map((n) => n.name).join(', ')} ${unmet.length === 1 ? 'wants' : 'want'} to meet you`, button: btn(nav('meet', 'adv'), 'Townsfolk', NAV) });
+    goals.push({ id: 'meet', line: `${unmet.map((n) => n.emoji).join('')} ${unmet.map((n) => n.name).join(', ')} ${unmet.length === 1 ? 'wants' : 'want'} to meet you`, button: btn(nav('meet', 'adv'), 'Townsfolk', NAV) });
   }
   // Finished chains: their shortcut (go to the activity)
   for (const n of npcs) {

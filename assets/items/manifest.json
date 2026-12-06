@@ -460,5 +460,10 @@
   "shovel_spade": "48237b",
   "shovel_steel": "fd9b91",
   "shovel_auger": "0ec2a8",
-  "shovel_treasure": "32da64"
+  "shovel_treasure": "32da64",
+  "npc_oct": "f843e5",
+  "npc_marlo": "f86459",
+  "npc_grit": "fe1835",
+  "npc_wren": "d1d21d",
+  "npc_sable": "f5d74f"
 }

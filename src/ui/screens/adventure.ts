@@ -1,3 +1,4 @@
+import { withItemArt } from '../../lib/itemArt';
 import { getCosmetic } from '../../content/cosmetics';
 import { getRecipe } from '../../content/crafting';
 import { skillInfo } from '../../content/skills';
@@ -83,7 +84,8 @@ function talk(ctx: ScreenCtx, id: NpcId): Payload {
     if (id === 'oct' && c.step < CHAIN_LENGTH && STARTER_STEPS[c.step - 1]?.command === 'shop') buttons.push(btn(ids.nav(ctx.owner, ctx.origin, 'shop'), 'Shop', NAV));
   }
   const e = embed('economy').setTitle(`${n.emoji} ${n.name}, the ${n.role.toLowerCase()}`).setDescription(lines.filter((l) => l !== null && l !== undefined).join('\n'));
-  return { embeds: [e], components: rows(...buttons) };
+  // Their portrait in the corner (assets/items/npc_<id>.card.png)
+  return { embeds: [e], components: rows(...buttons), files: withItemArt(e, `npc_${id}`), attachments: [] };
 }
 
 /** What a claim says: their line, the rewards, then the next errand. */
