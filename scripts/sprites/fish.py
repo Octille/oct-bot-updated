@@ -86,9 +86,10 @@ def fish_trout():
 
 @fish
 def fish_catfish():
-    s = side((15, 17, 12.5, 5), ('n', 'N', 'N'), back='K', belly='Q', fins=('n', 'n', 'N'), tail='round', dorsal=0.8, eye=(6, 15))
+    s = side((15, 17, 12.5, 5), ('n', 'N', 'N'), back='K', belly='Q', fins=('n', 'n', 'N'), tail='fork', dorsal=0.8, eye=(6, 15))
     s.outline()
-    s.put('k', [(2, 18), (1, 19), (0, 20), (3, 19), (2, 20), (2, 21), (1, 15), (0, 14)])
+    # long whiskers, light enough to show on dark
+    s.put('N', [(2, 17), (1, 17), (0, 16), (2, 19), (1, 20), (0, 21), (3, 20), (3, 21), (2, 22), (2, 23), (1, 15), (0, 14)])
     return s
 
 @fish
@@ -157,12 +158,16 @@ def fish_coelacanth():
 @fish
 def fish_kraken():
     s = Sprite()
-    octopod(s, (16, 9, 9, 7.5), ('p', 'P', 'q'), [
-        [(9, 12), (3, 16), (2, 24), (5, 30)], [(12, 15), (9, 22), (12, 30)], [(16, 16), (16, 24), (14, 31)],
-        [(20, 15), (24, 22), (21, 30)], [(23, 12), (29, 17), (30, 25), (27, 30)], [(8, 9), (2, 7), (1, 2)], [(24, 9), (30, 6), (31, 1)]], r0=2.6)
-    s.render()
-    for i in range(7): s.on(f'arm{i}', 'c', [(x, y) for x, y in s.where(f'arm{i}') if (x + 2 * y) % 6 == 0])
-    s.put('Y', [(12, 9), (13, 9), (19, 9), (20, 9)]); s.put('k', [(13, 10), (19, 10), (11, 7), (12, 8), (21, 7), (20, 8)])
+    # Dark red, pointed mantle, slit eyes and a beak: nothing like Oct
+    arms = [[(9, 17), (3, 20), (2, 27), (6, 31)], [(12, 19), (8, 25), (10, 31)], [(16, 20), (17, 26), (14, 31)],
+            [(20, 19), (25, 24), (23, 31)], [(23, 17), (29, 20), (30, 27), (27, 31)], [(9, 14), (3, 10), (2, 4), (5, 2)], [(23, 14), (29, 10), (30, 4), (27, 2)]]
+    for i, a in enumerate(arms): s.stroke(f'arm{i}', a, 2.6, 1.0); s.ramp(f'arm{i}', 'r', 'R', 'c')
+    s.poly('head', [(16, 0.5), (24, 9), (23, 18), (9, 18), (8, 9)])
+    s.ramp('head', 'r', 'R', 'c').render()
+    for i in range(7): s.on(f'arm{i}', 'S', [(x, y) for x, y in s.where(f'arm{i}') if (x + 2 * y) % 6 == 0])
+    s.put('Y', [(11, 11), (12, 11), (13, 12), (21, 11), (20, 11), (19, 12)])        # slit eyes
+    s.put('k', [(10, 10), (11, 10), (12, 10), (22, 10), (21, 10), (20, 10)])        # brows
+    s.put('S', [(15, 15), (16, 15), (17, 15), (16, 16)]); s.put('s', [(15, 16), (17, 16), (16, 17)])  # beak
     return s.outline()
 
 @fish
@@ -279,23 +284,28 @@ def fish_crab():
 @fish
 def fish_jellyfish():
     s = Sprite()
-    for i, x0 in enumerate((9, 13, 17, 21)):
-        s.stroke(f't{i}', [(x0, 16), (x0 + (2 if i % 2 else -2), 23), (x0, 30)], 1.1, 0.7); s.ramp(f't{i}', 'q', 'Q', 'Q')
-    s.ell('bell', 15, 11, 11, 9).clear(lambda x, y: y > 15 and s.own[int(y)][int(x)] == 'bell')
-    s.ramp('bell', 'P', 'q', 'Q').render()
-    s.on('bell', 'e', [(9, 6), (10, 5), (8, 7)])
-    s.on('bell', 'P', [(x, 14) for x in range(5, 26, 2)])
+    # Wavy trailing tentacles, frilly arms in the middle, a scalloped bell
+    for i, x0 in enumerate((6, 10, 22, 26)):
+        s.stroke(f't{i}', [(x0, 15), (x0 + (2 if i < 2 else -2), 21), (x0, 26), (x0 + (2 if i < 2 else -2), 31)], 1.3, 0.7); s.ramp(f't{i}', 'q', 'q', 'Q')
+    s.stroke('arm', [(13, 15), (12, 21), (14, 25), (12, 29)], 2.4, 1.2).stroke('arm', [(19, 15), (20, 21), (18, 25), (20, 29)], 2.4, 1.2)
+    s.ell('bell', 16, 11, 12, 9.5).clear(lambda x, y: y > 15.5 and s.own[int(y)][int(x)] == 'bell')
+    s.ramp('arm', 'P', 'q', 'Q').ramp('bell', 'P', 'q', 'Q').render()
+    s.on('bell', 'e', [(9, 6), (10, 5), (8, 7), (11, 5)])
+    s.on('bell', 'P', [(x, 15) for x in range(5, 28, 3)])
+    s.on('bell', 'Q', [(7, 9), (7, 10), (8, 8), (9, 7), (12, 5), (13, 5)])
     return s.outline()
 
 @fish
 def fish_hammerhead():
-    s = side((16, 18, 10.5, 4.5), ('n', 'N', 'N'), back='n', belly='e', tail='crescent', fins=('n', 'n', 'N'), dorsal=1.9, eye=None, mouth=False)
-    s.ell('hammer', 6, 17, 2.4, 6.5).ramp('hammer', 'n', 'N', 'N')
-    s.render()
-    for x, y in s.where('body'):
-        col = [yy for xx, yy in s.where('body') if xx == x]
-        if y > (min(col) + max(col)) / 2 + 1: s.g[y][x] = 'e'
-    s.put('k', [(6, 11), (6, 23)])
+    s = Sprite()
+    # Top-down: the T-shaped head reads straight away
+    s.stroke('tail', [(16, 22), (16, 27), (19, 31)], 1.6, 0.8).ell('tail', 13, 29, 3, 1.3, 40)
+    s.ell('fin', 9, 16, 5, 1.8, 30).ell('fin', 23, 16, 5, 1.8, -30)
+    s.ell('body', 16, 15, 4.2, 10)
+    s.ell('head', 16, 5, 12, 2.6)
+    s.ramp('tail', 'n', 'N', 'N').ramp('fin', 'n', 'n', 'N').ramp('body', 'n', 'N', 'Q').ramp('head', 'n', 'N', 'Q').render()
+    s.put('k', [(4, 5), (28, 5)])
+    s.on('body', 'Q', [(16, y) for y in range(9, 20)])
     return s.outline()
 
 @fish
@@ -332,8 +342,9 @@ def fish_gulper():
     s = Sprite()
     s.stroke('tail', [(17, 16), (24, 20), (28, 15), (30, 9)], 1.8, 0.6)
     s.ell('jaw', 9, 16, 8, 7.5)
-    s.ramp('tail', 'k', 'K', 'n').ramp('jaw', 'k', 'K', 'n').render()
-    s.on('jaw', 'r', [(x, y) for x, y in s.where('jaw') if 4 < x < 13 and 14 < y < 21])
+    s.ramp('tail', 'n', 'N', 'N').ramp('jaw', 'n', 'N', 'Q').render()
+    s.on('jaw', 'k', [(x, y) for x, y in s.where('jaw') if 3 < x < 13 and 14 < y < 21])
+    s.on('jaw', 'r', [(x, y) for x, y in s.where('jaw') if 5 < x < 11 and 16 < y < 19])
     s.on('jaw', 'e', [(x, 14) for x in range(5, 13, 2)] + [(x, 21) for x in range(5, 13, 2)])
     s.put('Y', [(12, 11)])
     s.outline()

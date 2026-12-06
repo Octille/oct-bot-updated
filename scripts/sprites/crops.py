@@ -309,11 +309,12 @@ def crop_goldpine():
         s.stroke(f'crown{i}', [(16, 12), ((16 + tx) / 2, (12 + ty) / 2 + 1), (tx, ty)], 1.8, 0.6)
         s.ramp(f'crown{i}', 'G', 'G', 'l')
     s.ell('body', 16, 21, 8.2, 9.5)
-    [s.ramp(f'crown{i}', 'l', 'l', 'L') for i in range(5)]; s.ramp('body', 'Y', 'S', 'e').render()
+    [s.ramp(f'crown{i}', 'y', 'Y', 'S') for i in range(5)]; s.ramp('body', 'Y', 'S', 'e').render()
     for (x, y) in s.where('body'):
         if (x + y) % 4 == 0 or (x - y) % 4 == 0: s.g[y][x] = 'Y'
     s.outline()
-    s.put('e', [(4, 14), (3, 15), (5, 15), (4, 16), (27, 24), (28, 23)])
+    s.put('e', [(4, 14), (3, 15), (5, 15), (4, 16), (4, 13), (4, 17), (2, 15), (6, 15), (27, 24), (28, 23), (28, 25), (29, 24)])
+    s.on('body', 'e', [(12, 16), (13, 15), (19, 22), (20, 21)])
     return s
 
 @crop
