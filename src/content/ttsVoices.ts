@@ -186,10 +186,10 @@ export const SAID: Record<TtsLanguage, string> = {
 };
 
 export const TTS_CREDITS = [
-  'Text-to-speech runs on OctBot\'s own server. The robot voices are [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0, run as a separate program); the natural voices are [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (models: MIT).',
+  'Text-to-speech: the Standard voices (the default) come from an outside text-to-speech service. The robot and natural voices run on OctBot\'s own server: robot voices are [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0, run as a separate program); natural voices are [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0) with voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (models: MIT).',
   'Many voices are trained from the **Hi-Fi Multi-Speaker English TTS Dataset** (Bakhturina, Lavrukhin, Ginsburg and Zhang, NVIDIA; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): Cori, Alba, Siwis, Kerstin, Faber, Paola, Nathalie, Gosia, Dmitri and Lada.',
   '**Alba**: voice data from the University of Edinburgh DataShare ([dataset](https://datashare.ed.ac.uk/handle/10283/3270), CC BY 4.0). **Siwis**: SIWIS French Speech Synthesis Database ([dataset](https://datashare.is.ed.ac.uk/handle/10283/2353), CC BY 4.0).',
-  '**Northern** (male): Google crowdsourced English accents, OpenSLR 83 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). **Pierre**: UPMC Pierre French data, MaryTTS ([dataset](https://github.com/marytts/upmc-pierre-data), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).',
+  '**Northern** (male): the [Crowdsourced UK and Ireland English Dialect speech data set](https://www.openslr.org/83/) (OpenSLR 83, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). **Pierre**: UPMC Pierre French data, MaryTTS ([dataset](https://github.com/marytts/upmc-pierre-data), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)).',
   '**Sharvard**: the Sharvard Corpus, Spanish Harvard sentences (Aubanel, García Lecumberri and Cooke; [dataset](https://datashare.ed.ac.uk/handle/10283/574), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)). **ClArTTS**: Classical Arabic TTS corpus ([dataset](https://www.clartts.com/), CC BY 4.0). **Lada**: Apache 2.0.',
   'Other voices are public domain, CC0 or Unlicense: Linda (LJ Speech), Joe, Kristin, Norman, Dave, Ald, Thorsten, Ronnie, Darkman.',
 ];

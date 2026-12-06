@@ -1,3 +1,4 @@
+import { icon } from '../../lib/icons';
 import { loreOf } from '../../content/lore';
 import { isHybrid } from '../../content/garden';
 import { getProfile } from '../../services/economy';
@@ -37,7 +38,7 @@ export default defineCommand({
       .setTitle(`${item.emoji} ${item.name}`)
       .setDescription([item.description, (profile.book?.found ?? []).includes(id.replace(/_s$/, '')) && loreOf(id) ? `\n*${loreOf(id)}*` : null].filter(Boolean).join('\n'))
       .addFields(
-        { name: 'Rarity', value: `${info.emoji} ${info.label}`, inline: true },
+        { name: 'Rarity', value: `${icon(item.rarity)} ${info.label}`, inline: true },
         { name: 'Type', value: item.type, inline: true },
         { name: 'Sells for', value: coins(item.sellPrice), inline: true },
         { name: 'You own', value: num(inventoryOf(profile)[id] ?? 0), inline: true },

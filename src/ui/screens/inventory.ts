@@ -210,7 +210,8 @@ export const inventory: ScreenModule = {
           if (item?.type === 'crate' && interaction.isButton()) {
             // A short spinning reveal on the same message
             await interaction.deferUpdate();
-            const spin = ['⚪', '🟢', '🔵', '🟣', '🟠', '🔴'];
+            // The rarity gems (line icons), never Discord's coloured circles
+            const spin = (['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'] as const).map((r) => icon(r));
             for (let step = 0; step < 3; step++) {
               const reel = Array.from({ length: 5 }, (_, k) => spin[(step * 2 + k) % spin.length]).join(' ');
               const spinning = embed('success').setTitle(`${item.emoji} Opening ${item.name}...`).setDescription(`# ${reel}`);
