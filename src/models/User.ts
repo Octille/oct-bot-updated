@@ -272,6 +272,7 @@ const userSchema = new Schema(
       hunted: { type: Number, default: 0 },
       missedHunts: { type: Number, default: 0 },
       digs: { type: Number, default: 0 },
+      crafted: { type: Number, default: 0 },
       treasures: { type: Number, default: 0 },
       crimes: { type: Number, default: 0 },
       crimesFailed: { type: Number, default: 0 },

@@ -1,3 +1,4 @@
+import { GRADES, gradeInfo, materialId, materialInfo, MATERIALS } from './materials';
 import type { Rarity } from './rarity';
 import { fishSpecies, fishValue } from './fishing';
 import { animals, animalValue } from './hunting';
@@ -6,7 +7,8 @@ import { basics, buybackRate } from './shop';
 import { areaGemPrice, areaGems } from './mining';
 import { BOOK_ITEMS, shinyId, shinyRules } from './collection';
 
-export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish';
+/** `resource`: crafting materials (content/materials.ts); `material`: gems and hunting trophies. */
+export type ItemType = 'tool' | 'consumable' | 'collectible' | 'cosmetic' | 'crate' | 'material' | 'fish' | 'resource';
 
 export interface Item {
   id: string;
@@ -101,7 +103,19 @@ const crateItems: Item[] = [
   { id: 'crate_legendary', name: 'Legendary Crate', emoji: '🌟', rarity: 'legendary', type: 'crate', sellPrice: 160_000, tradable: true, description: 'Five big rolls.' },
 ];
 
-const regularItems: Item[] = [...baseItems, ...areaGemItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
+// Crafting materials (content/materials.ts): 8 kinds × 3 grades
+const materialItems: Item[] = MATERIALS.flatMap((mat) => GRADES.map((g): Item => ({
+  id: materialId(mat, g),
+  name: `${gradeInfo[g].label ? `${gradeInfo[g].label} ` : ''}${materialInfo[mat].name}`,
+  emoji: materialInfo[mat].emoji,
+  rarity: gradeInfo[g].rarity,
+  type: 'resource',
+  sellPrice: gradeInfo[g].price,
+  tradable: true,
+  description: `${materialInfo[mat].blurb} A crafting material: use it in /craft.`,
+})));
+
+const regularItems: Item[] = [...baseItems, ...areaGemItems, ...materialItems, ...fishItems, ...huntItems, ...digItems, ...crimeItems, ...consumableItems, ...crateItems];
 
 /** Shiny versions of every collection book item (content/collection.ts): 1 in 256 finds, 5× the price. */
 const shinyItems: Item[] = BOOK_ITEMS.map((id) => {

@@ -1,3 +1,4 @@
+import { craftScreen } from './screens/craft';
 import type { Payload, ScreenCtx } from './kit';
 import type { ScreenModule } from './screens/types';
 import { hub } from './screens/hub';
@@ -19,7 +20,7 @@ import { progressScreen } from './screens/progress';
 
 /** Screen modules by the first segment of their path. */
 export const screens: Record<string, ScreenModule> = {
-  hub, shop, inv: inventory, wardrobe, bal: balance, job, dex: fishdex, help, jail, ach: achievementsScreen, prestige: prestigeScreen, casino, quests: questsScreen, pet: petScreen, biz: businessScreen, progress: progressScreen,
+  hub, shop, inv: inventory, wardrobe, bal: balance, job, dex: fishdex, help, jail, ach: achievementsScreen, prestige: prestigeScreen, casino, quests: questsScreen, pet: petScreen, biz: businessScreen, progress: progressScreen, craft: craftScreen,
 };
 
 export function moduleFor(path: string): ScreenModule {

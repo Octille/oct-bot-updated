@@ -1,3 +1,5 @@
+import { GATHER_PAY } from '../../content/materials';
+import { materialsLine, rollMaterials } from '../../game/materials';
 import { getProfile } from '../../services/economy';
 import { areaChoices, resolveArea, skillLines } from '../../services/skills';
 import { areaOf, areaWear, xpForAction } from '../../game/skills';
@@ -45,7 +47,7 @@ export default defineCommand({
     // The area (content/skills.ts): its own animals, a little more luck, better shiny odds, more wear
     const area = await resolveArea(userId, profile, 'hunt', interaction.options.getString('area'));
     const place = areaOf('hunt', area);
-    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile, 'hunt') + place.luck, weapon.tool.valueMult ?? 1, undefined, area);
+    const hunt = planHunt((weapon.tool.luck ?? 0) + luckBonus(profile, 'hunt') + place.luck, (weapon.tool.valueMult ?? 1) * GATHER_PAY, undefined, area);
     const windowMs = huntWindow(hunt.animal.rarity, weapon.tool.windowBonusMs ?? 0);
     const footer = describeTool(weapon, 'weapon').replace(/\*\*/g, '');
     const bushes = (reveal: { animalAt?: number; picked?: number; disabled?: boolean } = {}) => rows([0, 1, 2].map((i) => {
@@ -83,10 +85,12 @@ export default defineCommand({
         const bonus = trophyBonus(hunt);
         // 1 in 256 is shiny (content/collection.ts)
         const got = rollShiny(hunt.animal.id, profile, undefined, place.shiny);
+        // Crafting materials (content/materials.ts), graded by the area
+        const mats = rollMaterials('hunt', area);
         if (got !== hunt.animal.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus || undefined,
-          items: { [got]: 1 },
+          items: { [got]: 1, ...mats },
           inc: { ...wear, 'stats.hunted': 1, 'skills.hunt': gained },
           where,
         }, { source: 'hunt', xp: 'hunt', guildId: interaction.guildId, profile, meta: { animal: hunt.animal.id } });
@@ -96,6 +100,7 @@ export default defineCommand({
           bonus > 0 ? `Trophy bonus **+${coins(bonus)}**. The trophy sells for ${coins(animalValue[hunt.animal.rarity])} more later.` : `The trophy sells for ${coins(animalValue[hunt.animal.rarity])}.`,
           equipped(after, 'weapon').broken ? `${icon('warning')} **Your weapon broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
+          materialsLine(mats),
           ...skill,
         ].filter(Boolean).join('\n');
         footerText = `+${xp} XP`;

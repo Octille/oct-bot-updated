@@ -26,9 +26,10 @@ export interface Cosmetic {
    *   creator     — the bot's creator only (OWNER_ID); never sold, earned or given to anyone else
    *   vote        — top.gg vote rewards (vote streak, monthly badges; content/votes.ts)
    *   collection  — completing a collection book set (content/collection.ts)
+   *   crafted     — made in /craft only (content/crafting.ts)
    *   event       — limited events (winter 2026, content/winter.ts): only in that event's shop, never again
    */
-  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event' | 'collection';
+  exclusive?: 'veteran' | 'achievement' | 'prestige' | 'season' | 'creator' | 'vote' | 'event' | 'collection' | 'crafted';
   /** Prestige needed before it shows up in the prestige shop. */
   minPrestige?: number;
 }
@@ -59,6 +60,11 @@ export const cosmetics: readonly Cosmetic[] = [
   { id: 'bg_ember', kind: 'background', name: 'Ember', value: '#c0392b,#2c0b0b', price: 100_000 },
   { id: 'bg_aurora', kind: 'background', name: 'Aurora', value: '#00c9a7,#1b1464', price: 150_000, rotationOnly: true },
 
+  // Craft-only (content/crafting.ts)
+  { id: 'theme_forgefire', kind: 'theme', name: 'Forgefire', value: 0xe2582c, price: 0, exclusive: 'crafted' },
+  { id: 'bg_abyssal', kind: 'background', name: 'Abyssal', value: '#0b3a4a,#02080f', price: 0, exclusive: 'crafted' },
+  { id: 'frame_crystal', kind: 'frame', name: 'Crystal Ring', value: '#b9f2ff,#7b5cff', price: 0, exclusive: 'crafted' },
+  { id: 'title_master_crafter', kind: 'title', name: 'Master Crafter', value: 'Master Crafter', price: 0, exclusive: 'crafted' },
   // Collection book set titles (content/collection.ts)
   ...bookSets.map((b): Cosmetic => ({ id: b.title, kind: 'title', name: b.titleName, value: b.titleName, price: 0, exclusive: 'collection' })),
   // Achievement rewards (see content/achievements.ts)

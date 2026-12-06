@@ -1,3 +1,4 @@
+import { TOOL_COIN_SHARE } from '../../content/crafting';
 import { withItemArt } from '../../lib/itemArt';
 import { unlockLevel } from '../../services/progression';
 import { embed } from '../../lib/embeds';
@@ -142,6 +143,8 @@ function toolScreen(ctx: ScreenCtx, slot: ToolSlot) {
     const reason = next.level > level ? `Needs level ${next.level}` : needMore(p.wallet, next.cost);
     buttons.push(btn(ids.act(ctx.owner, ctx.origin, path, 'up', slot), reason ?? `Buy ${next.name} · ${coins(next.cost)}`, MAIN, { disabled: !!reason }));
   }
+  // Crafting is cheaper in coins but needs materials (content/crafting.ts)
+  if (next && next.cost > 0) buttons.push(btn(ids.nav(ctx.owner, ctx.origin, `craft.r.${next.id}.tools`), `Craft · ${coins(Math.round(next.cost * TOOL_COIN_SHARE)).replace(/\*/g, '')} + materials`, NAV));
   if (eq.tool && !eq.broken) buttons.push(btn(ids.go(ctx.owner, meta.activity), meta.activityLabel, NAV));
 
   return {

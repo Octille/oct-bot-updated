@@ -35,6 +35,7 @@ const allGroups: [string, Row[]][] = [
   ['Crime', itemRows((id) => id.startsWith('crime_'))],
   ['Gems', itemRows((id) => id.startsWith('gem_'))],
   ['Collectibles', itemRows((id, type) => type === 'collectible' && !/^(dig|crime|fos)_/.test(id))],
+  ['Crafting materials (common · fine · flawless)', itemRows((_, type) => type === 'resource')],
   ['Consumables', itemRows((_, type) => type === 'consumable')],
   ['Crates', itemRows((_, type) => type === 'crate')],
   ['Tools (framed by tier; the game gives tools no rarity)', [...toolRows(rods), ...toolRows(weapons), ...toolRows(pickaxes), ...toolRows(shovels)]],

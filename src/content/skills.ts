@@ -56,15 +56,15 @@ export interface Area {
 
 /**
  * What every activity's areas share, by tier. Luck and wear stay small (at most +0.75 luck and
- * +8% wear) so tool wear stays at 10–15% of income and late-game daily income under +25% vs the 2a
+ * +6% wear) so tool wear stays at 10–15% of income and late-game daily income under +25% vs the 2a
  * baseline (BALANCE.md design targets; the doc's 1.6× wear would push wear to ~22% late game).
  */
 const tiers = [
   { tier: 1, level: 1, toolTier: 1, luck: 0, shiny: 1 / 256, wear: 1 },
   { tier: 2, level: 10, toolTier: 2, luck: 0.25, shiny: 1 / 224, wear: 1.03 },
-  { tier: 3, level: 20, toolTier: 3, luck: 0.5, shiny: 1 / 192, wear: 1.05 },
-  { tier: 4, level: 30, toolTier: 4, luck: 0.6, shiny: 1 / 160, wear: 1.07 },
-  { tier: 5, level: 45, toolTier: 5, luck: 0.75, shiny: 1 / 128, wear: 1.08 },
+  { tier: 3, level: 20, toolTier: 3, luck: 0.5, shiny: 1 / 192, wear: 1.04 },
+  { tier: 4, level: 30, toolTier: 4, luck: 0.6, shiny: 1 / 160, wear: 1.05 },
+  { tier: 5, level: 45, toolTier: 5, luck: 0.75, shiny: 1 / 128, wear: 1.06 },
 ] as const;
 
 const named = (list: [string, string, string][]): Area[] => list.map(([name, emoji, blurb], i) => ({ ...tiers[i]!, name, emoji, blurb }));

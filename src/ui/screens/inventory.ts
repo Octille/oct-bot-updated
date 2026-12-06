@@ -20,6 +20,7 @@ const FILTERS: { code: string; label: string; type?: ItemType }[] = [
   { code: 'fish', label: 'Fish', type: 'fish' },
   { code: 'material', label: 'Materials & trophies', type: 'material' },
   { code: 'collectible', label: 'Collectibles & treasure', type: 'collectible' },
+  { code: 'resource', label: 'Crafting materials', type: 'resource' },
   { code: 'consumable', label: 'Consumables', type: 'consumable' },
   { code: 'crate', label: 'Crates', type: 'crate' },
 ];

@@ -109,7 +109,7 @@ export async function useItem(userId: string, itemId: string, qty: number): Prom
 }
 
 /** Types /sell bulk can include. Consumables and crates are only sold one item at a time. */
-export const bulkTypes: ItemType[] = ['fish', 'material', 'collectible'];
+export const bulkTypes: ItemType[] = ['fish', 'material', 'collectible', 'resource'];
 
 export type BulkFilter = { type: ItemType } | { rarity: Rarity } | { everything: true };
 

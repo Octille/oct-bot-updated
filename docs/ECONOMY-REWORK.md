@@ -413,7 +413,7 @@ Same renderer as the rank card (`src/lib/cards.ts`, @napi-rs/canvas, Poppins).
 | 2 | Collection book | as section 5; **step 1 built 2026-12-06**: `/collection` (pages Fish, Wildlife, Gems, Treasures; 11 sets; shinies), backfill, book tile on the profile card (BALANCE.md "Collection book") |
 | 3 | Garden and pet expeditions | as section 3 |
 | 4 | Skills and areas | as section 2.1; veteran skill seeding capped at level 25; **built 2026-12-06 as phase 2 step 2** (smaller luck and wear than 2.1's table to keep BALANCE.md's targets; see BALANCE.md "Skills and areas") |
-| 5 | Materials and crafting | as section 2.2 |
+| 5 | Materials and crafting | as section 2.2; **built 2026-12-06 as phase 2 step 3** (shop prices unchanged instead of +25%; gems stay collectibles; upgrade slots later; BALANCE.md "Materials and crafting") |
 | 6 | Weekly world events | as section 8, after the winter event |
 | 7 | Server shop | as section 6.2 |
 | later | **Clans and market** | only once **weekly economy players pass ~50** (8 today), measured with the usage counter |

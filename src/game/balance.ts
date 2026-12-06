@@ -15,6 +15,9 @@ import { accountXp, totalXpForLevel } from '../content/levels';
 import { expectedCatchValue } from './fishing';
 import { expectedGemChance, expectedMineCoins, gemPool } from './mining';
 import { areaOf } from './skills';
+import { tunnels } from '../content/mining';
+import { expectedMaterialValue } from './materials';
+import { GATHER_PAY } from '../content/materials';
 import { PERFECT_BONUS } from './jobs';
 
 /** How a typical player performs. */
@@ -106,15 +109,18 @@ export function hourly(s: Scenario, opts: { noAreas?: boolean } = {}): HourlyBre
   const areaWearMult = (skill: 'fish' | 'mine' | 'hunt' | 'dig') => areaOf(skill, tier).wear;
 
   const work = workPerShift(s.job, s.shifts) * perHour(cooldowns.work);
-  const mine = (expectedMineCoins(pickaxe?.mult ?? 1) + gemValuePerMine(tier, areaLuck('mine'))) * perHour(cooldowns.mine);
-  const fish = expectedCatchValue((rod.luck ?? 0) + areaLuck('fish'), rod.valueMult ?? 1) * assumptions.fishCatch * perHour(cooldowns.fish);
+  // Gathering pays GATHER_PAY (96%) of the coins, plus crafting materials at their sell price (content/materials.ts)
+  const mat = expectedMaterialValue(tier);
+  const caveInShare = tunnels.reduce((s2, t) => s2 + t.caveIn, 0) / tunnels.length;
+  const mine = (expectedMineCoins((pickaxe?.mult ?? 1) * GATHER_PAY) + gemValuePerMine(tier, areaLuck('mine')) + mat * (1 - caveInShare)) * perHour(cooldowns.mine);
+  const fish = (expectedCatchValue((rod.luck ?? 0) + areaLuck('fish'), (rod.valueMult ?? 1) * GATHER_PAY) + mat) * assumptions.fishCatch * perHour(cooldowns.fish);
   const begH = begPerUse() * perHour(cooldowns.beg);
   const searchH = searchPerUse() * perHour(cooldowns.search);
 
   const weapon = findTool('weapon', s.weapon);
   const shovel = findTool('shovel', s.shovel);
-  const hunt = weapon ? expectedHuntValue((weapon.luck ?? 0) + areaLuck('hunt'), weapon.valueMult ?? 1) * assumptions.huntHit * perHour(moreCooldowns.hunt) : 0;
-  const dig = shovel ? expectedDigValue(shovel.digs ?? 2, (shovel.luck ?? 0) + areaLuck('dig'), shovel.valueMult ?? 1) * perHour(moreCooldowns.dig) : 0;
+  const hunt = weapon ? (expectedHuntValue((weapon.luck ?? 0) + areaLuck('hunt'), (weapon.valueMult ?? 1) * GATHER_PAY) + mat) * assumptions.huntHit * perHour(moreCooldowns.hunt) : 0;
+  const dig = shovel ? (expectedDigValue(shovel.digs ?? 2, (shovel.luck ?? 0) + areaLuck('dig'), (shovel.valueMult ?? 1) * GATHER_PAY) + mat) * perHour(moreCooldowns.dig) : 0;
   const crime = s.level >= crimeUnlockLevel
     ? (crimes.reduce((sum, c) => sum + expectedCrimeValue(c), 0) / crimes.length) * perHour(moreCooldowns.crime)
     : 0;

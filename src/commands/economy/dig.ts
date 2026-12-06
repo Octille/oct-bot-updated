@@ -1,3 +1,5 @@
+import { GATHER_PAY } from '../../content/materials';
+import { materialsLine, rollMaterials } from '../../game/materials';
 import { getProfile } from '../../services/economy';
 import { areaChoices, resolveArea, skillLines } from '../../services/skills';
 import { areaOf, areaWear, xpForAction } from '../../game/skills';
@@ -59,7 +61,7 @@ export default defineCommand({
     // The area (content/skills.ts): its own finds, a little more luck, better shiny odds, more wear
     const area = await resolveArea(userId, profile, 'dig', interaction.options.getString('area'));
     const place = areaOf('dig', area);
-    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile, 'dig') + place.luck, (shovel.tool.valueMult ?? 1) * incomeMult, undefined, area);
+    const plot = makePlot((shovel.tool.luck ?? 0) + luckBonus(profile, 'dig') + place.luck, (shovel.tool.valueMult ?? 1) * incomeMult * GATHER_PAY, undefined, area);
     const maxDigs = shovel.tool.digs ?? 2;
     const dug: number[] = [];
     const hints: string[] = [];
@@ -122,6 +124,9 @@ export default defineCommand({
       const used = Math.max(1, Math.min(areaWear(1, area, 'dig'), shovel.durability));
       const gained = xpForAction('dig', foundTreasure ? hidden.treasure.rarity : null, foundTreasure);
       const skill = skillLines(profile, 'dig', gained, area, userId, interaction.guildId);
+      // Crafting materials (content/materials.ts), graded by the area
+      const mats = rollMaterials('dig', area);
+      for (const [id, q] of Object.entries(mats)) items[id] = (items[id] ?? 0) + q;
       const { xp, levelUp } = await grant(userId, {
         wallet: wallet || undefined,
         items,
@@ -130,6 +135,8 @@ export default defineCommand({
       }, { source: 'dig', xp: 'dig', guildId: interaction.guildId, profile, meta: { digs: dug.length, treasure: foundTreasure } });
       const lvl = levelUpText(levelUp);
       if (lvl) lines.push(lvl);
+      const matLine = materialsLine(mats);
+      if (matLine) lines.push(matLine);
       lines.push(...skill);
 
       const next = await afterAction(userId, 'dig');

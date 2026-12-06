@@ -1,3 +1,5 @@
+import { GATHER_PAY } from '../../content/materials';
+import { materialsLine, rollMaterials } from '../../game/materials';
 import { getProfile } from '../../services/economy';
 import { areaChoices, resolveArea, skillLines } from '../../services/skills';
 import { areaOf, areaWear, xpForAction } from '../../game/skills';
@@ -63,17 +65,19 @@ export default defineCommand({
       chosen = true;
       (async () => {
         const tunnel = choices[Number(parseId(i.customId).args[0])]!;
-        const result = resolveMine(tunnel, toolMult, incomeMultiplier(profile), undefined, luckBonus(profile) ? boostEffect.gemMult : 1, area, place.luck);
+        const result = resolveMine(tunnel, toolMult * GATHER_PAY, incomeMultiplier(profile), undefined, luckBonus(profile) ? boostEffect.gemMult : 1, area, place.luck);
         const usesTool = !!pickaxe.tool && !pickaxe.broken;
         const used = usesTool ? Math.min(areaWear(result.durabilityUsed, area, 'mine'), pickaxe.durability) : 0;
 
         // Gems can be shiny (content/collection.ts), more often in higher areas
         const gemId = result.gemId ? rollShiny(result.gemId, profile, undefined, place.shiny) : null;
+        // Crafting materials (content/materials.ts), graded by the area; none from a cave-in
+        const mats = result.caveIn ? {} : rollMaterials('mine', area);
         const gained = xpForAction('mine', result.gemId ? getItem(result.gemId)?.rarity ?? null : null, !result.caveIn);
         const skill = skillLines(profile, 'mine', gained, area, userId, interaction.guildId);
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: result.coins,
-          items: gemId ? { [gemId]: 1 } : undefined,
+          items: { ...(gemId ? { [gemId]: 1 } : {}), ...mats },
           inc: {
             'stats.mined': 1,
             ...(result.caveIn ? { 'stats.caveIns': 1 } : {}),
@@ -96,6 +100,8 @@ export default defineCommand({
         if (usesTool && toolNow.broken) lines.push(`${icon('warning')} **Your pickaxe broke.** Repair it in /tools.`);
         const lvl = levelUpText(levelUp);
         if (lvl) lines.push(lvl);
+        const matLine = materialsLine(mats);
+        if (matLine) lines.push(matLine);
         lines.push(...skill);
         const next = await afterAction(userId, 'mine');
         if (next.note) lines.push(next.note);

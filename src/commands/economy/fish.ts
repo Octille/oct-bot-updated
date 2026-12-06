@@ -1,3 +1,5 @@
+import { GATHER_PAY } from '../../content/materials';
+import { materialsLine, rollMaterials } from '../../game/materials';
 import { itemLabel } from '../../content/items';
 import { rollShiny } from '../../game/collection';
 import { findLine } from '../../services/collection';
@@ -44,7 +46,7 @@ export default defineCommand({
     const area = await resolveArea(userId, profile, 'fish', interaction.options.getString('area'));
     const place = areaOf('fish', area);
 
-    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile, 'fish') + place.luck, rod.tool.valueMult ?? 1, undefined, area);
+    const catchRoll = rollCatch((rod.tool.luck ?? 0) + luckBonus(profile, 'fish') + place.luck, (rod.tool.valueMult ?? 1) * GATHER_PAY, undefined, area);
     const plan = planCast();
     const windowMs = reelWindow(catchRoll.species.rarity, rod.tool.windowBonusMs ?? 0);
     const id = (label: string, style: ButtonStyle, emoji?: string, disabled = false) =>
@@ -88,10 +90,12 @@ export default defineCommand({
 
         // 1 in 256 is shiny (content/collection.ts); the fishdex counts the species either way
         const got = rollShiny(fish.id, profile, undefined, place.shiny);
+        // Crafting materials (content/materials.ts), graded by the area
+        const mats = rollMaterials('fish', area);
         if (got !== fish.id) shownShiny = got;
         const { xp, levelUp, profile: after } = await grant(userId, {
           wallet: bonus + rewardCoins || undefined,
-          items: { [got]: 1 },
+          items: { [got]: 1, ...mats },
           inc: { ...durability, 'stats.fishCaught': 1, [`fishdex.${fish.id}.caught`]: 1, 'skills.fish': gained },
           max: { [`fishdex.${fish.id}.biggest`]: catchRoll.kg },
           addToSet: { fishdexRewards: rewards.map((r) => r.percent) },
@@ -108,6 +112,7 @@ export default defineCommand({
           ...rewards.map((r) => `${icon('success')} **Fishdex ${r.percent}% complete!** +${coins(r.coins)}`),
           equipped(after, 'rod').broken ? `${icon('warning')} **Your rod broke.** Repair it in /tools.` : null,
           levelUpText(levelUp),
+          materialsLine(mats),
           ...skill,
         ].filter(Boolean).join('\n');
         footerXp = `+${xp} XP`;

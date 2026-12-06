@@ -139,6 +139,15 @@ export const ITEM_ART: Record<string, ArtEntry> = {
   gem_blackpearl: { icon: 'oyster-pearl' },
   gem_starmetal: { icon: 'fragmented-meteor' },
   gem_octeye: { icon: 'crystal-eye' },
+  // Crafting materials (content/materials.ts): one icon per kind; the grade shows in the frame
+  mat_ore: { icon: 'stone-pile' }, mat_ore_f: { icon: 'stone-pile' }, mat_ore_x: { icon: 'stone-pile' },
+  mat_crystal: { icon: 'diamond-hard' }, mat_crystal_f: { icon: 'diamond-hard' }, mat_crystal_x: { icon: 'diamond-hard' },
+  mat_scales: { icon: 'fish-scales' }, mat_scales_f: { icon: 'fish-scales' }, mat_scales_x: { icon: 'fish-scales' },
+  mat_shells: { icon: 'triple-shells' }, mat_shells_f: { icon: 'triple-shells' }, mat_shells_x: { icon: 'triple-shells' },
+  mat_hide: { icon: 'animal-hide' }, mat_hide_f: { icon: 'animal-hide' }, mat_hide_x: { icon: 'animal-hide' },
+  mat_bone: { icon: 'crossed-bones' }, mat_bone_f: { icon: 'crossed-bones' }, mat_bone_x: { icon: 'crossed-bones' },
+  mat_clay: { icon: 'brick-pile' }, mat_clay_f: { icon: 'brick-pile' }, mat_clay_x: { icon: 'brick-pile' },
+  mat_wood: { icon: 'wood-pile' }, mat_wood_f: { icon: 'wood-pile' }, mat_wood_x: { icon: 'wood-pile' },
   // Crime
   crime_watch: { icon: 'pocket-watch' },
   crime_ring: { icon: 'diamond-ring' },
