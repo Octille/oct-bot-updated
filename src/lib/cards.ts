@@ -1,3 +1,4 @@
+import { pixelBookPage, pixelGardenCard } from './pixelCards';
 import { join } from 'node:path';
 import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from '@napi-rs/canvas';
 import { logError } from './logger';
@@ -477,7 +478,8 @@ async function itemArt(file: string): Promise<Image | null> {
  * in their rarity frames (shiny ones with the shiny frame), missing ones as dark silhouettes, the
  * page's count and a progress bar. Cached until the page's contents change.
  */
-export async function bookPageCard(d: BookPageCardData): Promise<Buffer> {
+/** The pre-pixel book page (kept for a rollback; not used). */
+export async function bookPageCardV1(d: BookPageCardData): Promise<Buffer> {
   const key = `book:${d.title}:${d.part ?? ''}:${d.items.map((id) => (d.shiny.has(id) ? 's' : d.found.has(id) ? 'f' : '-')).join('')}:${d.foundCount}/${d.total}:${d.accent}`;
   return cached(key, async () => {
     ensureFonts();
@@ -573,7 +575,8 @@ export const gardenArtReady = (): boolean => gardenArt.size > 0;
  * the bottom, name and timer below. Ready beds glow green with a ✓, wilted ones are brown and drooped,
  * giants are bigger with a tag. The tide pool is its own column of water beds. Synchronous: art is preloaded.
  */
-export function gardenCard(d: GardenCardData): Buffer {
+/** The pre-pixel garden card (kept for a rollback; not used). */
+export function gardenCardV1(d: GardenCardData): Buffer {
   ensureFonts();
   const BW = 184;
   const BH = 150;
@@ -803,4 +806,14 @@ export function gardenCard(d: GardenCardData): Buffer {
   else bed({ state: 'locked', name: 'Tide pool', sub: d.tideLocked ?? '' }, tideX, rowY(0), true);
   ctx.restore();
   return canvas.toBuffer('image/png');
+}
+
+/** The garden card: pixel art (src/lib/pixelCards.ts, docs/ART.md 0). */
+export function gardenCard(d: GardenCardData): Buffer {
+  return pixelGardenCard(d);
+}
+
+/** A collection book page: pixel art (src/lib/pixelCards.ts). */
+export async function bookPageCard(d: BookPageCardData): Promise<Buffer> {
+  return pixelBookPage(d);
 }
